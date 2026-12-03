@@ -822,7 +822,7 @@
         <div class="hero-kicker" id="heroKicker">HPUK SharePoint UI Design System v1.3 · WCAG 2.1 AA Compliant</div>
         <h2 class="hero-title" id="heroTitle">IT Governance &amp; Security Assurance Hub</h2>
         <p class="hero-desc" id="heroDesc">
-          Executive overview across SharePoint Online governance registers and SharePoint Advanced Management (SAM) permissions exports. Supports All-Sites visibility to surface non-compliant and legacy URLs alongside compliant HPUK sites.
+          Executive overview across SharePoint Online governance registers and SharePoint Advanced Management (SAM) permissions exports. Supports All-Sites visibility to surface non-compliant URLs alongside compliant HPUK sites. Existing sites keep their URLs: legacy names are authorised and count as compliant.
         </p>
       </div>
       <div class="hero-stat-box">
@@ -1033,7 +1033,7 @@
       var HERO_COPY = {
         hub: {
           title: "IT Governance & Security Assurance Hub",
-          desc: "Executive overview across SharePoint Online governance registers and SAM permissions exports. Defaults to All-Sites visibility so non-compliant and legacy URLs are never hidden."
+          desc: "Executive overview across SharePoint Online governance registers and SAM permissions exports. Defaults to All-Sites visibility so non-compliant URLs are never hidden. Existing sites keep their URLs: legacy names are authorised and count as compliant."
         },
         sites: {
           title: "SharePoint Site Register Overview",
@@ -1061,7 +1061,7 @@
         },
         sam: {
           title: "SAM Organization-Wide Permissions & URL Compliance (CSV)",
-          desc: "Import SharePoint Advanced Management (SAM) permissions CSVs (Dutch or English headers). Defaults to All Sites so legacy and non-compliant URLs are surfaced alongside compliant HPUK sites."
+          desc: "Import SharePoint Advanced Management (SAM) permissions CSVs (Dutch or English headers). Defaults to All Sites so every site is surfaced; existing sites' legacy URLs are authorised and count as compliant."
         }
       };
 
@@ -1173,10 +1173,10 @@
         if (isOtherTenant) {
           return { code: "NON_COMPLIANT", label: "Shared Tenant (ECT/Other)", pill: "pill-grey", isCompliant: false, isOtherTenant: true };
         }
-        if (u.indexOf("/teams/") !== -1) {
-          return { code: "NON_COMPLIANT", label: "Legacy /teams/ (G-08)", pill: "pill-amber", isCompliant: false, isOtherTenant: false };
-        }
-        return { code: "NON_COMPLIANT", label: "Non-Compliant URL", pill: "pill-red", isCompliant: false, isOtherTenant: false };
+        // Every existing site is authorised with the URL it has (service owner ruling, 3 December 2026):
+        // legacy /teams/, upper-case or non-hpuk aliases are not a G-08 failure and are never renamed.
+        // G-08 is checked on new site requests only (flow 03). Everything in these registers already exists.
+        return { code: "LEGACY_AUTHORISED", label: "Legacy, authorised (existing site)", pill: "pill-grey", isCompliant: true, isOtherTenant: false };
       }
 
       function inferPortFromText(text) {
@@ -1572,7 +1572,7 @@
 
         var nonCompSam = data.sam.filter(function (s) { return !evaluateUrlCompliance(s.url, s.admin).isCompliant; }).length;
         document.getElementById("heroStatVal").textContent = data.sites.length + " Register · " + data.sam.length + " SAM Sites";
-        document.getElementById("heroStatSub").textContent = nonCompSam + " non-compliant / legacy URLs visible in SAM";
+        document.getElementById("heroStatSub").textContent = nonCompSam + " non-compliant URLs visible in SAM";
       }
 
       function renderHub() {
@@ -1834,8 +1834,8 @@
 
         var html = '<div class="kpi-grid">';
         html += '<div class="kpi-card"><div class="kpi-label">Total SAM Sites</div><div class="kpi-value text-navy">' + allSam.length.toLocaleString() + '</div><div class="kpi-sub">All sites visible by default</div></div>';
-        html += '<div class="kpi-card"><div class="kpi-label">Compliant (hpuk-)</div><div class="kpi-value text-green">' + compliantCount.toLocaleString() + '</div><div class="kpi-sub">Matches naming standard</div></div>';
-        html += '<div class="kpi-card"><div class="kpi-label">Non-Compliant / Legacy</div><div class="kpi-value text-red">' + nonCompliantCount.toLocaleString() + '</div><div class="kpi-sub">Legacy /teams/ or non-hpuk URLs</div></div>';
+        html += '<div class="kpi-card"><div class="kpi-label">Compliant</div><div class="kpi-value text-green">' + compliantCount.toLocaleString() + '</div><div class="kpi-sub">Naming standard, or authorised legacy site</div></div>';
+        html += '<div class="kpi-card"><div class="kpi-label">Non-Compliant</div><div class="kpi-value text-red">' + nonCompliantCount.toLocaleString() + '</div><div class="kpi-sub">Other tenants on the shared tenant (ECT)</div></div>';
         html += '<div class="kpi-card"><div class="kpi-label">High Exposure (≥100 Users)</div><div class="kpi-value text-amber">' + highExpCount.toLocaleString() + '</div><div class="kpi-sub">Oversharing review candidates</div></div>';
         html += '<div class="kpi-card"><div class="kpi-label">External / Guests</div><div class="kpi-value text-info">' + extCount.toLocaleString() + ' sites</div><div class="kpi-sub">' + totalGuests.toLocaleString() + ' guest accounts total</div></div>';
         html += '</div>';
@@ -1846,8 +1846,8 @@
         html += '<div class="filter-bar-inline">';
         html += '<div class="pill-group" role="group" aria-label="URL Compliance Filter">';
         html += '<button class="filter-pill-btn ' + (ui.samComplianceFilter === "ALL" ? "active" : "") + '" data-sam-comp="ALL">All Sites (' + allSam.length + ')</button>';
-        html += '<button class="filter-pill-btn ' + (ui.samComplianceFilter === "COMPLIANT" ? "active-ok" : "") + '" data-sam-comp="COMPLIANT">Compliant hpuk- (' + compliantCount + ')</button>';
-        html += '<button class="filter-pill-btn ' + (ui.samComplianceFilter === "NON_COMPLIANT" ? "active-warn" : "") + '" data-sam-comp="NON_COMPLIANT">Non-Compliant / Legacy (' + nonCompliantCount + ')</button>';
+        html += '<button class="filter-pill-btn ' + (ui.samComplianceFilter === "COMPLIANT" ? "active-ok" : "") + '" data-sam-comp="COMPLIANT">Compliant (' + compliantCount + ')</button>';
+        html += '<button class="filter-pill-btn ' + (ui.samComplianceFilter === "NON_COMPLIANT" ? "active-warn" : "") + '" data-sam-comp="NON_COMPLIANT">Non-Compliant (' + nonCompliantCount + ')</button>';
         html += '</div>';
 
         html += '<div class="toolbar">';
@@ -1973,7 +1973,7 @@
         var riskPill = riskLevel === "HIGH" ? "pill-red" : riskLevel === "MEDIUM" ? "pill-amber" : "pill-green";
 
         var recs = [];
-        if (!comp.isCompliant && !comp.isOtherTenant) recs.push("Non-compliant URL naming: verify whether covered by Control Board blanket G-08 exception (/teams/) or schedule URL remediation.");
+        if (!comp.isCompliant && !comp.isOtherTenant) recs.push("URL not recognised as an HPUK site: check its owner and tenant.");
         if (s.users >= 100) recs.push("High permissioned user count (" + s.users.toLocaleString() + "): trigger SAM Site Access Review and apply Restricted Content Discovery (RCD) if sensitive.");
         if (String(s.external).toUpperCase() === "TRUE" || s.guests > 0) recs.push("External sharing / guests active (" + s.guests + " guests): verify 90-day guest expiry policy (Flow 02).");
         if (s.sensitivity.toLowerCase() === "not set") recs.push("Missing Purview Sensitivity Label: assign Internal, Confidential, or Highly Confidential.");
