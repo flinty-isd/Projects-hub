@@ -2,9 +2,10 @@
 
 The page template publishers start every HPUK News post from. It gives every
 post the same reading order (title, summary, main content, action required,
-attachments, contact) and no author byline, so posts read as from
-**HPUK News**, not from the person who published them. Who published each
-post stays in Page details and version history.
+attachments, contact) and **Internal Communications** as the author byline,
+so posts read as from Internal Communications, not from the person who
+published them. Who published each post stays in Page details and version
+history.
 
 `Provision-NewsSites.ps1 -CreateTemplates` builds the same template. Use these
 steps when the script can't be run. For Other News, repeat them on the Other
@@ -44,9 +45,10 @@ Who: a site owner or member of HPUK News publishers. Time: about 15 minutes.
    - **Show published date**: **On**.
    - Close the pane.
 
-3. **Remove the author byline.** In the title area, select the author name
-   under the title and remove it (the **X** next to the name), so the byline
-   is empty.
+3. **Set the author byline to Internal Communications.** In the title area,
+   select the author name under the title, remove yours (the **X**), then
+   type the Internal Communications mailbox's name and pick it from the list.
+   It's the shared mailbox the news emails are sent from.
 
 4. **Title.** Type: `Headline: who is affected and what is happening`
    (publishers overwrite it).
@@ -84,7 +86,10 @@ Who: a site owner or member of HPUK News publishers. Time: about 15 minutes.
 
 1. **+ New** → **News post**: **HPUK News post** appears under *Saved on this site*.
 2. Create a post from it: the five sections are there in order, the byline
-   is empty and the published date shows.
+   shows **Internal Communications** and the published date shows. If the
+   byline shows your own name instead, SharePoint didn't carry it over from
+   the template: tell publishers to change it to Internal Communications
+   before they publish (Publisher Guide).
 3. Open **Page details** on the new post: the required fields are empty, and
    Show in News, Status, roundup and Urgent have their defaults. If a value
    you set on the template didn't carry over, set it on the column's default
