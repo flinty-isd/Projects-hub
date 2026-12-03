@@ -268,7 +268,9 @@ every future build includes it.
   critical class (D-GSA-03).
 - **Naming standard**: flow 03 returns any request whose alias isn't lower
   case `[org]-[location]-[department]-[site]` with a known location code
-  (G-08), as *Returned - Naming standard*.
+  (G-08), as *Returned - Naming standard*. This applies to new sites only: existing sites on the
+  legacy `/teams/` or upper-case HPUK conventions are authorised as they are
+  (3 December 2026) and are never renamed.
 
 - **Synced AD groups**: permissions use the federated AD security groups
   (DEP003). These are mastered on-premises and cannot be changed from the
