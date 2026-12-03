@@ -28,6 +28,7 @@ Use this skill for the four flows in the **SharePoint News and Notices** solutio
 - **C1 News Expiry**: each morning moves posts past their Expiry Date to the site's **News archive** (Status Expired, Show in News No, no longer a news post, still published and readable). It never deletes or hides them; a publisher unpublishes a notice by hand to remove it completely.
   Runs daily at 06:00 UK time, or on demand.
 - For C1's steps, a normal run and what each email means, follow `C1-WALKTHROUGH.md` (in the solution folder and the deployment kit).
+- **C4 Publish request**: builds a news post from a Publisher app request (News Post Requests list on HPUK News) in the template layout, checks the requester is a direct member of the site's publisher group, and publishes it (AppAutoPublish = Yes, non-urgent) or leaves a draft. Urgent posts are always drafts for an urgent publisher to publish. Request status and the error are on the request item. App build: `pages/Publisher-App.md`.
 - **C2 News Port Roundup**: emails and posts a weekly digest to each port. Its week comes from the run's scheduled Monday, and the date in each Delivery Log key (`roundup|yyyy-MM-dd|...`) is that Monday. To resend a week after the next Monday has passed, set **Roundup replay week** to that date and run C2, then clear it (README: Replaying a roundup week).
   Mondays at 07:00 UK time.
 - **C3a News Urgent HPUK** and **C3b News Urgent Other**: send an urgent notice

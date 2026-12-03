@@ -17,7 +17,7 @@ It uses standard modern pages only, with no SPFx.
 > Monday processed the new week and left the failed one outstanding. 1.7.0.0
 > takes the week from the run's scheduled time and adds `RoundupReplayWeek`
 > (see *Replaying a roundup week*). The hold lifts only when the Testing
-> table passes in test on 1.8.0.0 (expired posts are now archived, decision 6c) (including *Reserved, never sent* and
+> table passes in test on 1.9.0.0 (expired posts are archived, decision 6c; the Publisher app and C4 are new, decision 6d) (including *Reserved, never sent* and
 > *Roundup across the Monday boundary*), the reviewer has re-reviewed
 > `SharePointNews-DeploymentKit_1_7_0_0.zip`,
 > and the release decision is recorded. Don't import into production before
@@ -29,7 +29,8 @@ It uses standard modern pages only, with no SPFx.
 | [`provisioning/Provision-NewsSites.ps1`](provisioning/Provision-NewsSites.ps1) | PnP script that applies the schema, views, permissions (with page approval off) and the Publisher Guide page to both sites |
 | [`provisioning/Set-NewsRetention.ps1`](provisioning/Set-NewsRetention.ps1) | Purview retention policy: 7 years on both sites |
 | [`pages/Publisher-Guide.html`](pages/Publisher-Guide.html) | Content of Publisher-Guide.aspx on HPUK News |
-| [`powerautomate/flows/`](powerautomate/flows) | C1 expiry, C2 weekly port roundup, C3a/C3b urgent notice (one per site) |
+| [`powerautomate/flows/`](powerautomate/flows) | C1 expiry, C2 weekly port roundup, C3a/C3b urgent notice (one per site), C4 publish a post from the Publisher app |
+| [`pages/Publisher-App.md`](pages/Publisher-App.md) | Build guide for the Publisher app (Power Apps) that publishers use to write and send a post |
 | [`pages/News-Archive-Page.md`](pages/News-Archive-Page.md) | The News archive page on each site: where expired posts stay readable (view, List web part, checks) |
 | [`pages/HPUK-News-Post-Template.md`](pages/HPUK-News-Post-Template.md) | Step-by-step build of the *HPUK News post* page template (and *Other News post*) in the SharePoint editor |
 | [`C1-WALKTHROUGH.md`](C1-WALKTHROUGH.md) | One-page walkthrough of C1 expiry: each step, a normal day, what each email means, how to check it |
@@ -55,6 +56,7 @@ if Communications or IT decide otherwise.
 | 6a | (found in testing) The Site Pages columns were made by hand, not by the provisioning script | The flows use the sites' own columns: **Show in News** (Yes/No, internal `ShowinNews`) instead of Status Live/Expired, **Expiry Date** (internal `Expiry_x0020_Date`), **Include in Weekly Roundup** (`Include_x0020_in_x0020_Weekly_x0020_Roundup`) and **Strategy Theme** (`Strategy_x0020_Theme`, a Choice column; theme grouping matches Choice values as well as managed metadata labels). Other News has different internal names for three of these: `ExpiryDate`, `StrategyTheme` and `InRoundup` (added by hand there), and the flows use each site's own names. **Urgent** and **Port** keep their names; **UrgentSent** and **NotificationRound** are added by hand. C1 sets Show in News to No on any published post past its Expiry Date unless it is already No, **blank included**. Set both columns as described under Testing. The News web part filter can't use Yes/No columns, so a **Status** Choice column (Live, Expired; default Live) is added by hand on both sites for the web parts to filter on; C1 sets it to Expired together with Show in News | PowerShell can't be run, so the flows follow the sites. C2 and C3 also need the Comms Distribution and Delivery Log lists on HPUK News, created by hand with the internal names in `sharepoint/list-schema.json` |
 | 6b | (found in UAT) Status and Show in News alone don't hide an expired post: hub and home-page news, the SharePoint start page and app, Viva Connections and the news digest ignore them, and search lags | **C1 unpublishes expired posts** (back to draft) after setting Status Expired and Show in News No, and confirms it by reading the page back. Site Pages needs draft versions with drafts visible only to editors, so readers can't open an expired post | Chosen by the service owner (option A). Links to an expired post stop working for readers; editors still see it; nothing is deleted and republishing restores it |
 | 6c | (27 November 2026) Expired posts must stay readable somewhere, separately from current news | **C1 archives instead of unpublishing** (1.8.0.0, replaces 6b's unpublish): it checks the page out, sets Status Expired, Show in News No and **PromotedState 0** (an ordinary page, no longer a news post), and checks it in published. The post leaves every news feed, hub news, Viva and the roundup, and is listed on each site's **News archive** page, where readers can open it. Confirmed by read-back. Posts unpublished before 1.8.0.0 stay hidden until `ArchiveUnpublishedExpired` is set to Yes for one run | Chosen by the service owner: every expired post stays readable by the site's readers. To remove a notice completely, a publisher unpublishes it by hand |
+| 6d | (3 December 2026) Publishers write and send a post from an app | **Publisher app** (Power Apps, built from the **News Post Requests** list) and flow **C4** (1.9.0.0), replacing the earlier decision that excluded a custom app. C4 checks the requester is a direct member of the target site's publisher group, creates the post in the HPUK News post template layout with its page details, and publishes it (`AppAutoPublish` = Yes, non-urgent only) or leaves a checked-in draft for the publisher to check. **Urgent posts are always drafts**, published by an urgent publisher, so C3's check of who published still applies | Requested by the service owner. The form takes plain text; pictures, video, formatting, Strategy theme and audience are added on the page. Each publisher sees only their own requests |
 | 7 | Frontline route for generic accounts | **Out of this build.** PID v3.1 prohibits shared and generic accounts in SharePoint. Its approved routes are the Employee App (view-only staff) and display-mode pages (screens) | Avoids a design that breaks the access model |
 | 8 | Everyone except external users as Visitors, to confirm | **A scoped reader group** is required by the script, and EEEU is never used | The tenant is shared with a peer company |
 | 9 | Compare the built-in news digest with C2 | C2 is built, with **Include in Weekly Roundup** and per-port routing that the built-in digest can't do | Pilot both. If the built-in digest is good enough, turn C2 off |
@@ -78,8 +80,8 @@ if Communications or IT decide otherwise.
 
 An independent review of the design (with a Power Apps source package)
 raised four points this build has adopted. Its other proposals were not
-adopted: a Power Apps publisher console (the design excludes a custom app;
-Quick Links on the Publisher Guide page do the same job), extra approval
+adopted: a Power Apps publisher console (later superseded by the Publisher
+app, decision 6d, which writes posts but approves nothing), extra approval
 flags on each post (publishers are pre-approved), and a blank Port meaning
 all ports (decision 1).
 
@@ -99,6 +101,7 @@ all ports (decision 1).
 ```mermaid
 flowchart LR
   P([Publisher publishes a post]) --> SP[("Site Pages<br/>both sites")]
+  APP([Publisher app]) --> REQ[("News Post Requests")] --> C4["C4 Publish request"] -- "post in the template layout:<br/>published, or a draft to check" --> SP
   SP -- "daily 06:00: Expiry Date passed" --> C1["C1 Expiry"] -- "Expired, no longer a news post:<br/>News archive" --> SP
   SP -- "Mondays 07:00: Show in News, Include in Weekly Roundup, last 7 days" --> C2["C2 Port roundup"]
   SP -- "published major version, Urgent, not yet sent,<br/>by an urgent publisher" --> C3["C3 Urgent notice"]
@@ -188,8 +191,8 @@ and isn't in this kit.)
    ```
    python solutions/SharePointGovernance/tools/build_solution.py --root solutions/SharePointNews
    ```
-   It needs three connections (SharePoint, Office 365 Outlook, Microsoft
-   Teams), signed in as the named news flow owner, and twelve environment variables,
+   It needs four connections (SharePoint, Office 365 Outlook, Microsoft
+   Teams, Office 365 Groups), signed in as the named news flow owner, and sixteen environment variables,
    including the Communications shared mailbox (`SupportOwnerEmail`) and the urgent publishers'
    addresses, separated by semicolons (`UrgentPublisherEmails`). None is
    mandatory at import: after importing, open the solution → **Environment
@@ -239,6 +242,14 @@ If C1 passes as a dry run but fails once `ExpiryWritesEnabled` is Yes
 is locked or full: follow
 [runbooks/Site-Write-Failure.md](runbooks/Site-Write-Failure.md).
 
+## Publisher app
+
+Build it after the flows are imported, following
+[`pages/Publisher-App.md`](pages/Publisher-App.md). Set `HPUKPublisherGroupId`
+and `OtherPublisherGroupId` (the publisher groups' Entra object IDs) first,
+and keep `AppAutoPublish` at No until the tests below pass. C4 checks direct
+membership of the group: people in a nested group are refused.
+
 ## Testing
 
 Use test sites, test groups and safe test recipients first: the PoC set-up
@@ -280,6 +291,13 @@ is not the production permission model.
 | Company-wide roundup | An enabled Comms Distribution row with Port All ports gets one digest listing every port's posts. An urgent post for All ports does **not** go to that row |
 | Roundup by theme | `RoundupGroupByTheme` = Yes: posts appear under their theme headings (a post with two themes under both), posts with no theme under Other news |
 | Roundup | Covers last Monday 00:00 to this Monday 00:00 UK time, for the right ports. A port with no posts gets nothing. A re-run later in the week sends nothing new |
+| Publisher app, draft | `AppAutoPublish` = No. A publisher submits a request for HPUK News: within a few minutes the request shows *Draft created* and the publisher gets an email with the link. The draft has Summary, Main content, Action required (only if filled in), Attachments (only if filled in, each line a link) and Contact sections, no author byline, Description = Summary, and the Department, Category, Port, Expiry Date (right day and month), roundup and Urgent values from the form; Status Live, Show in News Yes. A reader account can't see the draft. Publishing it by hand makes it a normal news post |
+| Publisher app, published | `AppAutoPublish` = Yes, non-urgent request: *Published*, the post is in the news web parts at once, and C1, C2 treat it like any other post |
+| Publisher app, urgent | Urgent request (either setting): always *Draft created*. An urgent publisher publishes it and C3 sends the alert once; a non-urgent publisher publishing it gets *Skipped - not an urgent publisher* as usual |
+| Publisher app, not a publisher | A person outside the target site's publisher group (and an HPUK News publisher asking for Other News) gets *Rejected - not a publisher* and an email; no page is created |
+| Publisher app, text is text | Main content containing `<script>alert(1)</script>` and `&` shows those characters as text on the page |
+| Publisher app, failure | In a test copy, make *Set fields* fail (e.g. a Department term from another term set): the request is *Failed* with the error, the support mailbox is told with any page link, and the publisher is emailed |
+| Publisher app, privacy | Publisher A can't see publisher B's requests in the app or the list |
 | Roundup across the Monday boundary | Week A: make one destination fail (e.g. a Teams channel the flow owner isn't in) so its row is *Failed*. After the next Monday's run (week B) has finished, fix the destination. (1) Resubmit week A's original run: its Current_week_key is A and only the failed row is sent, or it shows B and nothing is sent for A; record which. (2) Set `RoundupReplayWeek` to A's Monday and run C2: A's failed row is sent once, B's rows are not resent, and the support mailbox gets the replay reminder. (3) Run again with it still set: nothing is sent, the reminder repeats. (4) Set it to a Tuesday, a future Monday and a Monday 10 weeks back: each is ignored and reported, and only the run's own week is processed. Clear it |
 | Daylight saving | Runs in the week the clocks change still fire at 06:00 and 07:00 UK time |
 | Reader boundary | Someone outside the HPUK reader group can't open pages or attachments |

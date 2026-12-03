@@ -3,8 +3,20 @@
   "uniqueName": "SharePointNews",
   "displayName": "SharePoint News and Notices",
   "description": "Expiry, weekly port roundup and urgent notice flows for the HPUK News and Other News sites.",
-  "version": "1.8.0.0",
-  "kitInclude": ["README.md", "C1-WALKTHROUGH.md", "solution-config.json", "powerautomate", "provisioning", "runbooks", "sharepoint", "pages", "taxonomy", "skills", "tools"],
+  "version": "1.9.0.0",
+  "kitInclude": [
+    "README.md",
+    "C1-WALKTHROUGH.md",
+    "solution-config.json",
+    "powerautomate",
+    "provisioning",
+    "runbooks",
+    "sharepoint",
+    "pages",
+    "taxonomy",
+    "skills",
+    "tools"
+  ],
   "publisher": {
     "uniqueName": "HPUKIT",
     "displayName": "HPUK IT",
@@ -72,12 +84,26 @@
       "displayName": "Group roundup by strategy theme",
       "description": "Yes: the Monday roundup lists posts under Our People, Our Business, Our Environment and One TEAM, then Other news (a post with two themes appears under both). No (default): one list.",
       "default": false
+    },
+    "HPUKPublisherGroupId": {
+      "displayName": "HPUK News publishers group ID",
+      "description": "Entra object ID of the HPUK News publishers security group. C4 publishes a request on HPUK News only if the requester is a direct member of this group."
+    },
+    "OtherPublisherGroupId": {
+      "displayName": "Other News publishers group ID",
+      "description": "Entra object ID of the Other News publishers security group. C4 publishes a request on Other News only if the requester is a direct member of this group."
+    },
+    "AppAutoPublish": {
+      "displayName": "Publisher app: publish straight away",
+      "description": "No (the default): C4 creates every request as a draft news post and emails the publisher a link to check and publish it. Yes: non-urgent requests are published straight away. Urgent requests are always left as a draft for an urgent publisher to publish.",
+      "default": false
     }
   },
   "connectionReferenceTag": "news",
   "connectionReferences": {
     "shared_sharepointonline": "SharePoint (news)",
     "shared_office365": "Office 365 Outlook (news)",
-    "shared_teams": "Microsoft Teams (news)"
+    "shared_teams": "Microsoft Teams (news)",
+    "shared_office365groups": "Office 365 Groups (news)"
   }
 }

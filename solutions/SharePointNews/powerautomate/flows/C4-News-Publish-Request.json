@@ -1,0 +1,852 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "C4 Publish a news post from the Publisher app",
+  "description": "Runs when a publisher submits a request in the Publisher app (News Post Requests list on HPUK News). Checks the requester is a direct member of the target site's publisher group; creates the news post on HPUK News or Other News in the HPUK News post template layout (Summary, Main content, Action required and deadline, Attachments, Contact; no author byline) and sets its page details (Department, Category, Port, expiry, roundup, Status Live, Show in News Yes, Urgent). With AppAutoPublish = Yes it publishes non-urgent posts; otherwise, and always for urgent posts, it leaves a checked-in draft for the publisher to check and publish, so C3's urgent publisher check still applies. Reads the page back, writes RequestStatus and PageUrl, and emails the requester. Anything not confirmed is marked Failed and reported to the support mailbox.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    },
+    "shared_office365": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    "shared_office365groups": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365groups"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "HPUKNewsSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{hpuk-news}"
+    },
+    "OtherNewsSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{other-news}"
+    },
+    "CommsSenderMailbox": {
+      "type": "String",
+      "defaultValue": "{communications-shared-mailbox}@{domain}"
+    },
+    "SupportOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{news-support-owner}@{domain}"
+    },
+    "HPUKPublisherGroupId": {
+      "type": "String",
+      "defaultValue": ""
+    },
+    "OtherPublisherGroupId": {
+      "type": "String",
+      "defaultValue": ""
+    },
+    "AppAutoPublish": {
+      "type": "Bool",
+      "defaultValue": false
+    }
+  },
+  "triggers": {
+    "When_a_post_request_is_submitted": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetOnNewItems",
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+        },
+        "parameters": {
+          "dataset": "@parameters('HPUKNewsSiteUrl')",
+          "table": "News Post Requests"
+        }
+      },
+      "recurrence": {
+        "frequency": "Minute",
+        "interval": 1
+      },
+      "splitOn": "@triggerOutputs()?['body/value']",
+      "runtimeConfiguration": {
+        "concurrency": {
+          "runs": 1
+        }
+      }
+    }
+  },
+  "actions": {
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Target": {
+          "type": "Compose",
+          "description": "The site the request is for, with that site's publisher group and column names.",
+          "inputs": {
+            "key": "@{if(equals(triggerBody()?['TargetSite']?['Value'], 'Other News'), 'Other News', 'HPUK News')}",
+            "url": "@{if(equals(triggerBody()?['TargetSite']?['Value'], 'Other News'), parameters('OtherNewsSiteUrl'), parameters('HPUKNewsSiteUrl'))}",
+            "groupId": "@{if(equals(triggerBody()?['TargetSite']?['Value'], 'Other News'), parameters('OtherPublisherGroupId'), parameters('HPUKPublisherGroupId'))}",
+            "expiryColumn": "@{if(equals(triggerBody()?['TargetSite']?['Value'], 'Other News'), 'ExpiryDate', 'Expiry_x0020_Date')}",
+            "roundupColumn": "@{if(equals(triggerBody()?['TargetSite']?['Value'], 'Other News'), 'InRoundup', 'Include_x0020_in_x0020_Weekly_x0020_Roundup')}"
+          },
+          "runAfter": {}
+        },
+        "Requester": {
+          "type": "Compose",
+          "inputs": "@toLower(trim(coalesce(triggerBody()?['Author']?['Email'], '')))",
+          "runAfter": {
+            "Target": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Get_publishers": {
+          "type": "OpenApiConnection",
+          "description": "Direct members of the target site's publisher group (nested groups are not expanded).",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365groups",
+              "operationId": "ListGroupMembers",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365groups"
+            },
+            "parameters": {
+              "groupId": "@outputs('Target')?['groupId']",
+              "$top": 999
+            }
+          },
+          "runAfter": {
+            "Requester": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Filter_requester": {
+          "type": "Query",
+          "inputs": {
+            "from": "@coalesce(body('Get_publishers')?['value'], json('[]'))",
+            "where": "@or(equals(toLower(coalesce(item()?['mail'], '')), outputs('Requester')), equals(toLower(coalesce(item()?['userPrincipalName'], '')), outputs('Requester')))"
+          },
+          "runAfter": {
+            "Get_publishers": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Condition_is_publisher": {
+          "type": "If",
+          "expression": {
+            "and": [
+              {
+                "greater": [
+                  "@length(body('Filter_requester'))",
+                  0
+                ]
+              },
+              {
+                "not": {
+                  "equals": [
+                    "@outputs('Requester')",
+                    ""
+                  ]
+                }
+              }
+            ]
+          },
+          "actions": {
+            "Lines_attachments": {
+              "type": "Query",
+              "inputs": {
+                "from": "@split(replace(coalesce(triggerBody()?['AttachmentLinks'], ''), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'))",
+                "where": "@not(empty(trim(item())))"
+              },
+              "runAfter": {}
+            },
+            "Select_attachment_items": {
+              "type": "Select",
+              "inputs": {
+                "from": "@body('Lines_attachments')",
+                "select": "@if(startsWith(toLower(trim(item())), 'https://'), concat('<li><a href=\"', replace(replace(replace(replace(trim(item()), '&', '&amp;'), '\"', '&quot;'), '<', '&lt;'), '>', '&gt;'), '\">', replace(replace(replace(trim(item()), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '</a></li>'), concat('<li>', replace(replace(replace(trim(item()), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '</li>'))"
+              },
+              "runAfter": {
+                "Lines_attachments": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Sections": {
+              "type": "Compose",
+              "description": "The HPUK News post template's sections, in order. Optional sections are left out when empty.",
+              "inputs": [
+                {
+                  "keep": true,
+                  "zone": 1,
+                  "html": "@{concat('<h2>Summary</h2>', concat('<p>', replace(replace(replace(replace(replace(coalesce(triggerBody()?['Summary'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'), '</p><p>'), '</p>'))}"
+                },
+                {
+                  "keep": true,
+                  "zone": 2,
+                  "html": "@{concat('<h2>Main content</h2>', concat('<p>', replace(replace(replace(replace(replace(coalesce(triggerBody()?['MainContent'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'), '</p><p>'), '</p>'))}"
+                },
+                {
+                  "keep": "@not(empty(trim(coalesce(triggerBody()?['ActionRequired'], ''))))",
+                  "zone": 3,
+                  "html": "@{concat('<h2>Action required and deadline</h2>', concat('<p>', replace(replace(replace(replace(replace(coalesce(triggerBody()?['ActionRequired'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'), '</p><p>'), '</p>'), if(empty(triggerBody()?['ActionDeadline']), '', concat('<p><strong>Deadline: ', formatDateTime(triggerBody()?['ActionDeadline'], 'd MMMM yyyy'), '</strong></p>')))}"
+                },
+                {
+                  "keep": "@greater(length(body('Select_attachment_items')), 0)",
+                  "zone": 4,
+                  "html": "@{concat('<h2>Attachments</h2><ul>', join(body('Select_attachment_items'), ''), '</ul>')}"
+                },
+                {
+                  "keep": true,
+                  "zone": 5,
+                  "html": "@{concat('<h2>Contact</h2><p>', replace(replace(replace(coalesce(triggerBody()?['ContactName'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), if(empty(triggerBody()?['ContactDetails']), '', concat(', ', replace(replace(replace(coalesce(triggerBody()?['ContactDetails'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'))), '</p>')}"
+                }
+              ],
+              "runAfter": {
+                "Select_attachment_items": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Filter_sections": {
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('Sections')",
+                "where": "@equals(item()?['keep'], true)"
+              },
+              "runAfter": {
+                "Sections": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Select_canvas": {
+              "type": "Select",
+              "inputs": {
+                "from": "@body('Filter_sections')",
+                "select": {
+                  "controlType": 4,
+                  "id": "@{guid()}",
+                  "position": {
+                    "zoneIndex": "@item()?['zone']",
+                    "sectionIndex": 1,
+                    "controlIndex": 1,
+                    "sectionFactor": 12,
+                    "layoutIndex": 1
+                  },
+                  "emphasis": {},
+                  "displayMode": 2,
+                  "innerHTML": "@item()?['html']",
+                  "editorType": "CKEditor"
+                }
+              },
+              "runAfter": {
+                "Filter_sections": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Canvas": {
+              "type": "Compose",
+              "inputs": "@string(union(body('Select_canvas'), createArray(json('{\"controlType\":0,\"pageSettingsSlice\":{\"isDefaultDescription\":true,\"isDefaultThumbnail\":true}}'))))",
+              "runAfter": {
+                "Select_canvas": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Title_area": {
+              "type": "Compose",
+              "description": "Title area as in the HPUK News post template: image and title, published date shown, no author byline.",
+              "inputs": [
+                {
+                  "id": "cbe7b0a9-3504-44dd-a3a3-0e5cacd07788",
+                  "instanceId": "cbe7b0a9-3504-44dd-a3a3-0e5cacd07788",
+                  "title": "Title area",
+                  "description": "Title Region Description",
+                  "serverProcessedContent": {
+                    "htmlStrings": {},
+                    "searchablePlainTexts": {},
+                    "imageSources": {},
+                    "links": {}
+                  },
+                  "dataVersion": "1.4",
+                  "properties": {
+                    "title": "@{triggerBody()?['Title']}",
+                    "imageSourceType": 4,
+                    "layoutType": "FullWidthImage",
+                    "textAlignment": "Left",
+                    "showTopicHeader": false,
+                    "showPublishDate": true,
+                    "topicHeader": "",
+                    "enableGradientEffect": true,
+                    "authors": [],
+                    "authorByline": []
+                  },
+                  "reservedHeight": 280
+                }
+              ],
+              "runAfter": {
+                "Canvas": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Select_ports": {
+              "type": "Select",
+              "inputs": {
+                "from": "@coalesce(triggerBody()?['Port'], json('[]'))",
+                "select": "@item()?['Value']"
+              },
+              "runAfter": {
+                "Title_area": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Create_page": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@outputs('Target')?['url']",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/sitepages/pages",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=verbose",
+                    "Content-Type": "application/json;odata=verbose"
+                  },
+                  "parameters/body": {
+                    "__metadata": {
+                      "type": "SP.Publishing.SitePage"
+                    },
+                    "PageLayoutType": "Article",
+                    "PromotedState": 1,
+                    "Title": "@{triggerBody()?['Title']}"
+                  }
+                }
+              },
+              "runAfter": {
+                "Select_ports": [
+                  "Succeeded"
+                ]
+              },
+              "description": "A news post draft (PromotedState 1) on the target site."
+            },
+            "Page_id": {
+              "type": "Compose",
+              "inputs": "@body('Create_page')?['d']?['Id']",
+              "runAfter": {
+                "Create_page": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Save_page": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@outputs('Target')?['url']",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/sitepages/pages(@{outputs('Page_id')})/savepage",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=verbose",
+                    "Content-Type": "application/json;odata=verbose"
+                  },
+                  "parameters/body": {
+                    "__metadata": {
+                      "type": "SP.Publishing.SitePage"
+                    },
+                    "Title": "@{triggerBody()?['Title']}",
+                    "Description": "@{take(coalesce(triggerBody()?['Summary'], ''), 255)}",
+                    "CanvasContent1": "@{outputs('Canvas')}",
+                    "LayoutWebpartsContent": "@{string(outputs('Title_area'))}"
+                  }
+                }
+              },
+              "runAfter": {
+                "Page_id": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Set_fields": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@outputs('Target')?['url']",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Site Pages')/items(@{outputs('Page_id')})/ValidateUpdateListItem",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  },
+                  "parameters/body": {
+                    "formValues": [
+                      {
+                        "FieldName": "Department",
+                        "FieldValue": "@{concat(triggerBody()?['Department']?['Label'], '|', triggerBody()?['Department']?['TermGuid'], ';')}"
+                      },
+                      {
+                        "FieldName": "Category",
+                        "FieldValue": "@{concat(triggerBody()?['Category']?['Label'], '|', triggerBody()?['Category']?['TermGuid'], ';')}"
+                      },
+                      {
+                        "FieldName": "Port",
+                        "FieldValue": "@{join(body('Select_ports'), ';#')}"
+                      },
+                      {
+                        "FieldName": "@{outputs('Target')?['expiryColumn']}",
+                        "FieldValue": "@{if(empty(triggerBody()?['ExpiryDate']), '', formatDateTime(triggerBody()?['ExpiryDate'], 'dd/MM/yyyy'))}"
+                      },
+                      {
+                        "FieldName": "@{outputs('Target')?['roundupColumn']}",
+                        "FieldValue": "@{if(equals(triggerBody()?['IncludeInRoundup'], false), '0', '1')}"
+                      },
+                      {
+                        "FieldName": "Status",
+                        "FieldValue": "Live"
+                      },
+                      {
+                        "FieldName": "ShowinNews",
+                        "FieldValue": "1"
+                      },
+                      {
+                        "FieldName": "Urgent",
+                        "FieldValue": "@{if(equals(triggerBody()?['Urgent'], true), '1', '0')}"
+                      },
+                      {
+                        "FieldName": "UrgentSent",
+                        "FieldValue": "0"
+                      },
+                      {
+                        "FieldName": "NotificationRound",
+                        "FieldValue": "1"
+                      }
+                    ],
+                    "bNewDocumentUpdate": false
+                  }
+                }
+              },
+              "runAfter": {
+                "Save_page": [
+                  "Succeeded"
+                ]
+              },
+              "description": "Page details, as a publisher would set them. Dates in the site's format (en-GB)."
+            },
+            "Condition_fields_ok": {
+              "type": "If",
+              "expression": {
+                "not": {
+                  "contains": [
+                    "@string(body('Set_fields'))",
+                    "\"HasException\":true"
+                  ]
+                }
+              },
+              "actions": {
+                "Condition_publish": {
+                  "type": "If",
+                  "description": "Published straight away only when AppAutoPublish is Yes and the post isn't urgent. Urgent posts are published by an urgent publisher, which is what C3 checks.",
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@parameters('AppAutoPublish')",
+                          true
+                        ]
+                      },
+                      {
+                        "not": {
+                          "equals": [
+                            "@triggerBody()?['Urgent']",
+                            true
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Publish_page": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@outputs('Target')?['url']",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/sitepages/pages(@{outputs('Page_id')})/publish",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=verbose",
+                            "Content-Type": "application/json;odata=verbose"
+                          }
+                        }
+                      },
+                      "runAfter": {}
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Check_in_draft": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_sharepointonline",
+                            "operationId": "HttpRequest",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                          },
+                          "parameters": {
+                            "dataset": "@outputs('Target')?['url']",
+                            "parameters/method": "POST",
+                            "parameters/uri": "_api/web/lists/GetByTitle('Site Pages')/items(@{outputs('Page_id')})/File/CheckIn(comment='Draft from the Publisher app',checkintype=0)",
+                            "parameters/headers": {
+                              "Accept": "application/json;odata=nometadata",
+                              "Content-Type": "application/json;odata=nometadata"
+                            }
+                          }
+                        },
+                        "runAfter": {},
+                        "description": "Leaves the draft checked in so the publisher can edit it. Fails harmlessly if it wasn't checked out."
+                      }
+                    }
+                  },
+                  "runAfter": {}
+                }
+              },
+              "runAfter": {
+                "Set_fields": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Read_back": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@outputs('Target')?['url']",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Site Pages')/items(@{outputs('Page_id')})?$select=Title,PromotedState,Status,ShowinNews,FileRef,File/Level&$expand=File",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                }
+              },
+              "runAfter": {
+                "Condition_fields_ok": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Published_expected": {
+              "type": "Compose",
+              "inputs": "@and(equals(parameters('AppAutoPublish'), true), not(equals(triggerBody()?['Urgent'], true)))",
+              "runAfter": {
+                "Read_back": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Page_url": {
+              "type": "Compose",
+              "inputs": "@{if(empty(body('Read_back')?['FileRef']), '', concat('https://', uriHost(outputs('Target')?['url']), body('Read_back')?['FileRef']))}",
+              "runAfter": {
+                "Published_expected": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_confirmed": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@actions('Read_back')?['status']",
+                      "Succeeded"
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@body('Read_back')?['Status']",
+                      "Live"
+                    ]
+                  },
+                  {
+                    "not": {
+                      "contains": [
+                        "@string(body('Set_fields'))",
+                        "\"HasException\":true"
+                      ]
+                    }
+                  },
+                  {
+                    "equals": [
+                      "@if(outputs('Published_expected'), and(equals(body('Read_back')?['PromotedState'], 2), equals(body('Read_back')?['File']?['Level'], 1)), and(equals(body('Read_back')?['PromotedState'], 1), not(equals(body('Read_back')?['File']?['Level'], 255))))",
+                      true
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Mark_done": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "PatchItem",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('HPUKNewsSiteUrl')",
+                      "table": "News Post Requests",
+                      "id": "@triggerBody()?['ID']",
+                      "item/RequestStatus/Value": "@{if(outputs('Published_expected'), 'Published', 'Draft created')}",
+                      "item/PageUrl": "@{outputs('Page_url')}",
+                      "item/FlowRunId": "@{workflow()?['run']?['name']}"
+                    }
+                  },
+                  "runAfter": {}
+                },
+                "Email_requester_done": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SharedMailboxSendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/MailboxAddress": "@parameters('CommsSenderMailbox')",
+                      "emailMessage/To": "@triggerBody()?['Author']?['Email']",
+                      "emailMessage/Subject": "@{concat(if(outputs('Published_expected'), 'Published: ', 'Draft ready to check: '), triggerBody()?['Title'])}",
+                      "emailMessage/Body": "<p>Your news post <b>@{triggerBody()?['Title']}</b> @{if(outputs('Published_expected'), 'is published on ', 'is ready as a draft on ')}@{outputs('Target')?['key']}.</p><p><a href=\"@{outputs('Page_url')}\">Open the post</a></p>@{if(outputs('Published_expected'), '<p>It is in the news now. To change it, edit the page and republish.</p>', concat('<p>Check it, add a banner image with alt text, set a Strategy theme if one fits, then select <b>Post news</b> (or Republish).</p>', if(equals(triggerBody()?['Urgent'], true), '<p><b>Urgent:</b> the alert goes out only when an urgent publisher (Chloe, Rachel or Toby) publishes the page. If that is not you, ask one of them to open the link and publish it.</p>', '')))}",
+                      "emailMessage/Importance": "Normal"
+                    }
+                  },
+                  "runAfter": {
+                    "Mark_done": [
+                      "Succeeded",
+                      "Failed"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Failure_detail": {
+                    "type": "Compose",
+                    "inputs": "@{concat('Read-back: status ', coalesce(string(body('Read_back')?['Status']), 'unknown'), ', promoted state ', coalesce(string(body('Read_back')?['PromotedState']), 'unknown'), ', level ', coalesce(string(body('Read_back')?['File']?['Level']), 'unknown'), '. ', concat('Create_page: ', coalesce(actions('Create_page')?['status'], 'not run'), ' ', take(string(coalesce(actions('Create_page')?['outputs']?['body']?['error']?['innerError']?['message'], actions('Create_page')?['outputs']?['body']?['error']?['message'], actions('Create_page')?['outputs']?['body']?['odata.error'], '')), 400)), '. ', concat('Save_page: ', coalesce(actions('Save_page')?['status'], 'not run'), ' ', take(string(coalesce(actions('Save_page')?['outputs']?['body']?['error']?['innerError']?['message'], actions('Save_page')?['outputs']?['body']?['error']?['message'], actions('Save_page')?['outputs']?['body']?['odata.error'], '')), 400)), '. ', concat('Set_fields: ', coalesce(actions('Set_fields')?['status'], 'not run'), ' ', take(string(coalesce(actions('Set_fields')?['outputs']?['body']?['error']?['innerError']?['message'], actions('Set_fields')?['outputs']?['body']?['error']?['message'], actions('Set_fields')?['outputs']?['body']?['odata.error'], '')), 400)), ' ', take(string(body('Set_fields')), 600), '. ', concat('Publish_page: ', coalesce(actions('Publish_page')?['status'], 'not run'), ' ', take(string(coalesce(actions('Publish_page')?['outputs']?['body']?['error']?['innerError']?['message'], actions('Publish_page')?['outputs']?['body']?['error']?['message'], actions('Publish_page')?['outputs']?['body']?['odata.error'], '')), 400)), '. ', concat('Check_in_draft: ', coalesce(actions('Check_in_draft')?['status'], 'not run'), ' ', take(string(coalesce(actions('Check_in_draft')?['outputs']?['body']?['error']?['innerError']?['message'], actions('Check_in_draft')?['outputs']?['body']?['error']?['message'], actions('Check_in_draft')?['outputs']?['body']?['odata.error'], '')), 400)))}",
+                    "runAfter": {}
+                  },
+                  "Mark_failed": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_sharepointonline",
+                        "operationId": "PatchItem",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                      },
+                      "parameters": {
+                        "dataset": "@parameters('HPUKNewsSiteUrl')",
+                        "table": "News Post Requests",
+                        "id": "@triggerBody()?['ID']",
+                        "item/RequestStatus/Value": "Failed",
+                        "item/ErrorDetail": "@{outputs('Failure_detail')}",
+                        "item/PageUrl": "@{outputs('Page_url')}",
+                        "item/FlowRunId": "@{workflow()?['run']?['name']}"
+                      }
+                    },
+                    "runAfter": {
+                      "Failure_detail": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Alert_support_failed": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_office365",
+                        "operationId": "SharedMailboxSendEmailV2",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                      },
+                      "parameters": {
+                        "emailMessage/MailboxAddress": "@parameters('CommsSenderMailbox')",
+                        "emailMessage/To": "@parameters('SupportOwnerEmail')",
+                        "emailMessage/Subject": "@{concat('Publisher app: post not created as asked: ', triggerBody()?['Title'])}",
+                        "emailMessage/Body": "<p>The Publisher app request <a href=\"@{triggerBody()?['{Link}']}\">@{triggerBody()?['Title']}</a> from @{triggerBody()?['Author']?['Email']} for @{outputs('Target')?['key']} wasn't confirmed.</p><p>@{outputs('Failure_detail')}</p><p>Page created: @{if(empty(outputs('Page_url')), 'no', outputs('Page_url'))}. If a page was created, check it and delete or finish it by hand. To try again, the publisher submits a new request.</p>",
+                        "emailMessage/Importance": "High"
+                      }
+                    },
+                    "runAfter": {
+                      "Mark_failed": [
+                        "Succeeded",
+                        "Failed"
+                      ]
+                    }
+                  },
+                  "Email_requester_failed": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_office365",
+                        "operationId": "SharedMailboxSendEmailV2",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                      },
+                      "parameters": {
+                        "emailMessage/MailboxAddress": "@parameters('CommsSenderMailbox')",
+                        "emailMessage/To": "@triggerBody()?['Author']?['Email']",
+                        "emailMessage/Subject": "@{concat('Not published: ', triggerBody()?['Title'])}",
+                        "emailMessage/Body": "<p>Your news post couldn't be created automatically. Communications support has the details and will be in touch; you can also create it from the HPUK News post template.</p>",
+                        "emailMessage/Importance": "Normal"
+                      }
+                    },
+                    "runAfter": {
+                      "Alert_support_failed": [
+                        "Succeeded",
+                        "Failed"
+                      ]
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Page_url": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Mark_rejected": {
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_sharepointonline",
+                    "operationId": "PatchItem",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                  },
+                  "parameters": {
+                    "dataset": "@parameters('HPUKNewsSiteUrl')",
+                    "table": "News Post Requests",
+                    "id": "@triggerBody()?['ID']",
+                    "item/RequestStatus/Value": "Rejected - not a publisher",
+                    "item/ErrorDetail": "@{concat(outputs('Requester'), ' is not a direct member of the ', outputs('Target')?['key'], ' publishers group.')}",
+                    "item/FlowRunId": "@{workflow()?['run']?['name']}"
+                  }
+                },
+                "runAfter": {}
+              },
+              "Email_rejected": {
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_office365",
+                    "operationId": "SharedMailboxSendEmailV2",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                  },
+                  "parameters": {
+                    "emailMessage/MailboxAddress": "@parameters('CommsSenderMailbox')",
+                    "emailMessage/To": "@triggerBody()?['Author']?['Email']",
+                    "emailMessage/Subject": "@{concat('Not published: ', triggerBody()?['Title'])}",
+                    "emailMessage/Body": "<p>Your request <b>@{triggerBody()?['Title']}</b> wasn't published: only members of the @{outputs('Target')?['key']} publishers group can publish there. If you should be a publisher, ask Communications to add you.</p>",
+                    "emailMessage/Importance": "Normal"
+                  }
+                },
+                "runAfter": {
+                  "Mark_rejected": [
+                    "Succeeded",
+                    "Failed"
+                  ]
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Filter_requester": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {}
+    },
+    "Catch_run_failed": {
+      "type": "Scope",
+      "description": "Run-level failure alert: any error in Scope_Main that no step handled.",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat('<li><b>', item()?['name'], '</b>: ', item()?['status'], ' ', coalesce(item()?['error']?['code'], item()?['outputs']?['statusCode'], ''), ' ', coalesce(item()?['error']?['message'], ''), '</li>')"
+          },
+          "runAfter": {}
+        },
+        "Alert_run_failed": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SharedMailboxSendEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "emailMessage/MailboxAddress": "@parameters('CommsSenderMailbox')",
+              "emailMessage/To": "@parameters('SupportOwnerEmail')",
+              "emailMessage/Subject": "@{concat('Flow failed: ', workflow()?['tags']?['flowDisplayName'])}",
+              "emailMessage/Body": "<p>The flow <b>@{workflow()?['tags']?['flowDisplayName']}</b> stopped with an error it did not handle, so some of its work may not have been done. Nothing has been retried.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a> (started @{workflow()?['run']?['startTime']})</p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>Open the run, find the failed step and its raw output, fix the cause, then resubmit the run or deal with the items by hand. Check for partial changes first (see Stopping and recovery in the deployment guide).</p>",
+              "emailMessage/Importance": "High"
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}
