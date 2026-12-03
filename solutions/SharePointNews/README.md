@@ -22,7 +22,7 @@ It uses standard modern pages only, with no SPFx.
 > confirmed it works (3 December 2026). The hold lifts only when the Testing
 > table passes in test on 1.9.0.0 (the Publisher app and C4 are new, decision 6d) (including *Reserved, never sent* and
 > *Roundup across the Monday boundary*), the reviewer has re-reviewed
-> `SharePointNews-DeploymentKit_1_9_0_0.zip`,
+> `SharePointNews-DeploymentKit_1_9_1_0.zip`,
 > and the release decision is recorded. Don't import into production before
 > then.
 
@@ -161,10 +161,12 @@ and isn't in this kit.)
    Action required and deadline, Attachments, Contact; the Summary hint
    reminds publishers to fill in Page details before publishing); run it once per
    site, and use `-RefreshTemplates` to rebuild them after a layout change.
-   The templates have no author byline, so posts read as from the site
-   rather than the publisher (who published stays in version history).
-   Afterwards open each template, add a banner image, check the byline is
-   empty and republish. Then have a Purview compliance admin run
+   Add `-CommsMailbox <Internal Communications mailbox address>` so the
+   templates carry **Internal Communications** as the author byline: posts
+   read as from Internal Communications rather than the publisher (who
+   published stays in version history). Afterwards open each template, add
+   a banner image, check the byline shows Internal Communications and
+   republish. Then have a Purview compliance admin run
    `provisioning/Set-NewsRetention.ps1` for the 7-year retention: first with
    no switches, which only compares the tenant with the intended policy and
    prints a plan; then with `-Apply -ApprovalReference <records owner's
@@ -179,7 +181,7 @@ and isn't in this kit.)
      *HPUK News post* and *Other News post* by hand, following
      [`pages/HPUK-News-Post-Template.md`](pages/HPUK-News-Post-Template.md)
      (sections Summary, Main content, Action required and deadline,
-     Attachments, Contact; no author byline; saved as a template).
+     Attachments, Contact; Internal Communications as the author byline; saved as a template).
    - Home pages: set up the News web parts as listed below, and build the
      **News archive** page on each site ([`pages/News-Archive-Page.md`](pages/News-Archive-Page.md)).
 4. **Comms Distribution.** Add one row per port, with its email group, Team ID
@@ -293,7 +295,7 @@ is not the production permission model.
 | Company-wide roundup | An enabled Comms Distribution row with Port All ports gets one digest listing every port's posts. An urgent post for All ports does **not** go to that row |
 | Roundup by theme | `RoundupGroupByTheme` = Yes: posts appear under their theme headings (a post with two themes under both), posts with no theme under Other news |
 | Roundup | Covers last Monday 00:00 to this Monday 00:00 UK time, for the right ports. A port with no posts gets nothing. A re-run later in the week sends nothing new |
-| Publisher app, draft | `AppAutoPublish` = No. A publisher submits a request for HPUK News: within a few minutes the request shows *Draft created* and the publisher gets an email with the link. The draft has Summary, Main content, Action required (only if filled in), Attachments (only if filled in, each line a link) and Contact sections, no author byline, Description = Summary, and the Department, Category, Port, Expiry Date (right day and month), roundup and Urgent values from the form; Status Live, Show in News Yes. A reader account can't see the draft. Publishing it by hand makes it a normal news post |
+| Publisher app, draft | `AppAutoPublish` = No. A publisher submits a request for HPUK News: within a few minutes the request shows *Draft created* and the publisher gets an email with the link. The draft has Summary, Main content, Action required (only if filled in), Attachments (only if filled in, each line a link) and Contact sections, author byline Internal Communications (the `CommsSenderMailbox` mailbox; if it can't be resolved on the site the post is still created with no byline), Description = Summary, and the Department, Category, Port, Expiry Date (right day and month), roundup and Urgent values from the form; Status Live, Show in News Yes. A reader account can't see the draft. Publishing it by hand makes it a normal news post |
 | Publisher app, published | `AppAutoPublish` = Yes, non-urgent request: *Published*, the post is in the news web parts at once, and C1, C2 treat it like any other post |
 | Publisher app, urgent | Urgent request (either setting): always *Draft created*. An urgent publisher publishes it and C3 sends the alert once; a non-urgent publisher publishing it gets *Skipped - not an urgent publisher* as usual |
 | Publisher app, not a publisher | A person outside the target site's publisher group (and an HPUK News publisher asking for Other News) gets *Rejected - not a publisher* and an email; no page is created |
