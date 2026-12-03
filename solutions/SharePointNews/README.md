@@ -18,7 +18,8 @@ It uses standard modern pages only, with no SPFx.
 > takes the week from the run's scheduled time and adds `RoundupReplayWeek`
 > (see *Replaying a roundup week*). 1.8.0.0 (28 November 2026) changes C1
 > to **remove expired posts from news** instead of unpublishing them
-> (decision 6b, option B). The hold lifts only when the Testing
+> (decision 6b, option B); the service owner tested it in the tenant and
+> confirmed it works (3 December 2026). The hold lifts only when the Testing
 > table passes in test on 1.8.0.0 (including *Reserved, never sent* and
 > *Roundup across the Monday boundary*), the reviewer has re-reviewed
 > `SharePointNews-DeploymentKit_1_8_0_0.zip`,
