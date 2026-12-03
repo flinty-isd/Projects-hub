@@ -16,10 +16,13 @@ It uses standard modern pages only, with no SPFx.
 > from the time it ran, so a failed roundup resubmitted after the next
 > Monday processed the new week and left the failed one outstanding. 1.7.0.0
 > takes the week from the run's scheduled time and adds `RoundupReplayWeek`
-> (see *Replaying a roundup week*). The hold lifts only when the Testing
-> table passes in test on 1.9.0.0 (expired posts are archived, decision 6c; the Publisher app and C4 are new, decision 6d) (including *Reserved, never sent* and
+> (see *Replaying a roundup week*). 1.8.0.0 (28 November 2026) changes C1
+> to **remove expired posts from news** instead of unpublishing them
+> (decision 6b, option B); the service owner tested it in the tenant and
+> confirmed it works (3 December 2026). The hold lifts only when the Testing
+> table passes in test on 1.9.0.0 (the Publisher app and C4 are new, decision 6d) (including *Reserved, never sent* and
 > *Roundup across the Monday boundary*), the reviewer has re-reviewed
-> `SharePointNews-DeploymentKit_1_7_0_0.zip`,
+> `SharePointNews-DeploymentKit_1_9_0_0.zip`,
 > and the release decision is recorded. Don't import into production before
 > then.
 
@@ -31,7 +34,7 @@ It uses standard modern pages only, with no SPFx.
 | [`pages/Publisher-Guide.html`](pages/Publisher-Guide.html) | Content of Publisher-Guide.aspx on HPUK News |
 | [`powerautomate/flows/`](powerautomate/flows) | C1 expiry, C2 weekly port roundup, C3a/C3b urgent notice (one per site), C4 publish a post from the Publisher app |
 | [`pages/Publisher-App.md`](pages/Publisher-App.md) | Build guide for the Publisher app (Power Apps) that publishers use to write and send a post |
-| [`pages/News-Archive-Page.md`](pages/News-Archive-Page.md) | The News archive page on each site: where expired posts stay readable (view, List web part, checks) |
+| [`pages/News-Archive-Page.md`](pages/News-Archive-Page.md) | The News archive page on each site: where expired posts (removed from news by C1, still published) are listed for readers |
 | [`pages/HPUK-News-Post-Template.md`](pages/HPUK-News-Post-Template.md) | Step-by-step build of the *HPUK News post* page template (and *Other News post*) in the SharePoint editor |
 | [`C1-WALKTHROUGH.md`](C1-WALKTHROUGH.md) | One-page walkthrough of C1 expiry: each step, a normal day, what each email means, how to check it |
 | [`taxonomy/`](taxonomy) | Department and Category term sets (term-store import files) |
@@ -54,8 +57,7 @@ if Communications or IT decide otherwise.
 | 5 | UrgentSent is not the sole duplicate control | The trigger runs only for **major versions** (`x.0`) with UrgentSent = No, one at a time. Each port and channel is **reserved** in the Delivery Log before sending (see the safeguards below) | Retries send only definite failures; an unknown outcome waits for a person. Setting UrgentSent cannot re-trigger the flow |
 | 6 | Expiry boundary to confirm | **Expiry Date is the last current day.** C1 runs 06:00 UK time and expires dates before today (UK date, so BST is handled) | Matches the design's proposed rule |
 | 6a | (found in testing) The Site Pages columns were made by hand, not by the provisioning script | The flows use the sites' own columns: **Show in News** (Yes/No, internal `ShowinNews`) instead of Status Live/Expired, **Expiry Date** (internal `Expiry_x0020_Date`), **Include in Weekly Roundup** (`Include_x0020_in_x0020_Weekly_x0020_Roundup`) and **Strategy Theme** (`Strategy_x0020_Theme`, a Choice column; theme grouping matches Choice values as well as managed metadata labels). Other News has different internal names for three of these: `ExpiryDate`, `StrategyTheme` and `InRoundup` (added by hand there), and the flows use each site's own names. **Urgent** and **Port** keep their names; **UrgentSent** and **NotificationRound** are added by hand. C1 sets Show in News to No on any published post past its Expiry Date unless it is already No, **blank included**. Set both columns as described under Testing. The News web part filter can't use Yes/No columns, so a **Status** Choice column (Live, Expired; default Live) is added by hand on both sites for the web parts to filter on; C1 sets it to Expired together with Show in News | PowerShell can't be run, so the flows follow the sites. C2 and C3 also need the Comms Distribution and Delivery Log lists on HPUK News, created by hand with the internal names in `sharepoint/list-schema.json` |
-| 6b | (found in UAT) Status and Show in News alone don't hide an expired post: hub and home-page news, the SharePoint start page and app, Viva Connections and the news digest ignore them, and search lags | **C1 unpublishes expired posts** (back to draft) after setting Status Expired and Show in News No, and confirms it by reading the page back. Site Pages needs draft versions with drafts visible only to editors, so readers can't open an expired post | Chosen by the service owner (option A). Links to an expired post stop working for readers; editors still see it; nothing is deleted and republishing restores it |
-| 6c | (27 November 2026) Expired posts must stay readable somewhere, separately from current news | **C1 archives instead of unpublishing** (1.8.0.0, replaces 6b's unpublish): it checks the page out, sets Status Expired, Show in News No and **PromotedState 0** (an ordinary page, no longer a news post), and checks it in published. The post leaves every news feed, hub news, Viva and the roundup, and is listed on each site's **News archive** page, where readers can open it. Confirmed by read-back. Posts unpublished before 1.8.0.0 stay hidden until `ArchiveUnpublishedExpired` is set to Yes for one run | Chosen by the service owner: every expired post stays readable by the site's readers. To remove a notice completely, a publisher unpublishes it by hand |
+| 6b | (found in UAT) Status and Show in News alone don't hide an expired post: hub and home-page news, the SharePoint start page and app, Viva Connections and the news digest ignore them, and search lags | **C1 removes expired posts from news** (`PromotedState` 0) in the same ValidateUpdateListItem call that sets Status Expired and Show in News No, and confirms it by reading the page back. The page **stays published** | Chosen by the service owner on 28 November 2026 (option B, replacing option A, unpublishing). The post drops out of every news feed once search catches up; links in old emails and Teams posts still work; nothing is deleted. Pages unpublished by 1.3 to 1.7 stay drafts until someone republishes them |
 | 6d | (3 December 2026) Publishers write and send a post from an app | **Publisher app** (Power Apps, built from the **News Post Requests** list) and flow **C4** (1.9.0.0), replacing the earlier decision that excluded a custom app. C4 checks the requester is a direct member of the target site's publisher group, creates the post in the HPUK News post template layout with its page details, and publishes it (`AppAutoPublish` = Yes, non-urgent only) or leaves a checked-in draft for the publisher to check. **Urgent posts are always drafts**, published by an urgent publisher, so C3's check of who published still applies | Requested by the service owner. The form takes plain text; pictures, video, formatting, Strategy theme and audience are added on the page. Each publisher sees only their own requests |
 | 7 | Frontline route for generic accounts | **Out of this build.** PID v3.1 prohibits shared and generic accounts in SharePoint. Its approved routes are the Employee App (view-only staff) and display-mode pages (screens) | Avoids a design that breaks the access model |
 | 8 | Everyone except external users as Visitors, to confirm | **A scoped reader group** is required by the script, and EEEU is never used | The tenant is shared with a peer company |
@@ -102,7 +104,7 @@ all ports (decision 1).
 flowchart LR
   P([Publisher publishes a post]) --> SP[("Site Pages<br/>both sites")]
   APP([Publisher app]) --> REQ[("News Post Requests")] --> C4["C4 Publish request"] -- "post in the template layout:<br/>published, or a draft to check" --> SP
-  SP -- "daily 06:00: Expiry Date passed" --> C1["C1 Expiry"] -- "Expired, no longer a news post:<br/>News archive" --> SP
+  SP -- "daily 06:00: Expiry Date passed" --> C1["C1 Expiry"] -- "removed from news, still published" --> SP
   SP -- "Mondays 07:00: Show in News, Include in Weekly Roundup, last 7 days" --> C2["C2 Port roundup"]
   SP -- "published major version, Urgent, not yet sent,<br/>by an urgent publisher" --> C3["C3 Urgent notice"]
   CD[("Comms Distribution<br/>port → email group, Teams channel")] --> C2 & C3
@@ -192,7 +194,7 @@ and isn't in this kit.)
    python solutions/SharePointGovernance/tools/build_solution.py --root solutions/SharePointNews
    ```
    It needs four connections (SharePoint, Office 365 Outlook, Microsoft
-   Teams, Office 365 Groups), signed in as the named news flow owner, and sixteen environment variables,
+   Teams, Office 365 Groups), signed in as the named news flow owner, and fifteen environment variables,
    including the Communications shared mailbox (`SupportOwnerEmail`) and the urgent publishers'
    addresses, separated by semicolons (`UrgentPublisherEmails`). None is
    mandatory at import: after importing, open the solution → **Environment
@@ -257,13 +259,13 @@ is not the production permission model.
 
 | Test | Pass condition |
 |------|----------------|
-| Expiry | A post with yesterday's Expiry Date, after the 06:00 run: Status Expired, Show in News No, **no longer a news post** (Page details shows it as a page), still published; listed under *Archived* in the report. It has gone from the site and intranet home news, hub news and the next roundup, and appears on the **News archive** page, where a reader account can open it. A blank date stays as news. Adding the post to a C3 test: archiving it sends no urgent alert |
-| Expiry re-run | Run C1 again straight away: the archived post isn't picked up again and nothing changes |
-| Expiry, earlier unpublished posts | A past-expiry news post that is a draft (unpublished earlier) is listed under *left hidden* and not changed. Set `ArchiveUnpublishedExpired` = Yes and run C1: it is archived (published as a page, on the News archive). Set it back to No |
-| Expiry failure leaves no checkout | In a test copy, make *Update fields* fail (e.g. a column name that doesn't exist): the page is reported, is **not** left checked out, and is unchanged |
+| Expiry | A post with yesterday's Expiry Date is **no longer a news post** (Page details no longer show it as news; `PromotedState` 0), Status Expired and Show in News No after the 06:00 run, and listed under *Removed from news* in the report. It is still **published** and a reader account can open its link. Within a few hours it is gone from the home page, hub news and the SharePoint start page. The page version doesn't change and no draft appears. A blank date stays news |
+| News archive page | After C1 has removed a post from news, it is listed on the site's **News archive** page (newest first) and a reader account can open it from there; searching and filtering by Port find it |
+| Expiry re-run | Run C1 again straight away: the post is no longer news, so it isn't picked up and nothing changes |
+| Expiry, earlier draft | A post unpublished by an earlier version (1.3 to 1.7) and still news: C1 removes it from news and lists it under *Still a draft*. Republishing it afterwards does not put it back in the news |
 | Expiry checked out | Check a past-expiry post out to another account, run C1: it is reported as checked out and left alone |
 | Expiry site locked | On a locked or read-only site, C1 reports each page with SharePoint's message (*Additions to this Web site have been blocked*) and carries on |
-| Site Pages columns | On each site: Library settings → **Show in News**: default **Yes**, then **OK** (re-save even if it already says Yes). **Expiry Date**: Date and Time Format **Date Only**. A new News post must show Show in News = Yes in Page details before you publish it. In grid view, set any blank Show in News to Yes. Create **Status** (type the name exactly): Choice, Live and Expired, default **Live**, **OK**, then open it again and **OK**; set any blank Status to Live. **Versioning settings**: *Create major and minor (draft) versions*, and *Draft item security*: **Only users who can edit items** (keeps work-in-progress drafts away from readers; C1 itself no longer depends on it) |
+| Site Pages columns | On each site: Library settings → **Show in News**: default **Yes**, then **OK** (re-save even if it already says Yes). **Expiry Date**: Date and Time Format **Date Only**. A new News post must show Show in News = Yes in Page details before you publish it. In grid view, set any blank Show in News to Yes. Create **Status** (type the name exactly): Choice, Live and Expired, default **Live**, **OK**, then open it again and **OK**; set any blank Status to Live. **Versioning settings**: *Create major and minor (draft) versions*, and *Draft item security*: **Only users who can edit items** (keeps publishers' drafts out of readers' sight) |
 | Urgent, happy path | One email and one Teams post per matching port. Delivery Log has one *Sent* row per port and channel. UrgentSent = Yes |
 | Urgent, edit | Editing and republishing a sent urgent post sends nothing |
 | Urgent, correction | Round + 1 and UrgentSent = No, then republish. Exactly one new alert per destination |

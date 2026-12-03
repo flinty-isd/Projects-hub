@@ -111,13 +111,12 @@ change.
 
 ## 5. Rerun the flow safely
 
-C1 is safe to rerun. It only picks **news posts** whose Expiry Date has
-passed. A post it has archived is no longer a news post, so it isn't picked
-up again and nothing is changed twice. If a run stopped part-way, no page is
-left checked out by C1: a failed step undoes the check-out.
+C1 is safe to rerun. It only picks pages that are still news posts with an
+Expiry Date in the past. Once a page has been removed from news it isn't
+picked up again, so nothing is changed twice.
 
 1. **Dry run first.** Leave `ExpiryWritesEnabled` at **No** (solution →
-   **Environment variables**). Open **C1 News Expiry** → **Run**. Check the
+   **Environment variables**). Open **C1 Expire news posts** → **Run**. Check the
    dry-run email from the Communications mailbox lists the pages you expect,
    and only those.
 2. **Switch writes on.** Set `ExpiryWritesEnabled` to **Yes**. If you
@@ -126,12 +125,12 @@ left checked out by C1: a failed step undoes the check-out.
 3. **Run C1 manually** and watch it. It should finish in a few minutes.
 4. **Check the result:**
    - The expiry report (sent to `ExpiryReportEmail`, if set) lists the pages
-     under *Archived*, and *Could not be confirmed* says None.
+     under *Removed from news*, and *Could not be confirmed* says None.
    - On each page in **Site Pages**: Status = *Expired*, Show in News = No,
-     Page details shows it as a page (not a news post), and it is published
-     (a new major version with the comment *ArchivedByC1*).
-   - The posts no longer appear in the news web parts and are listed on the
-     site's **News archive** page.
+     and it is no longer a news post. It is still published, the page
+     version hasn't changed and no draft has appeared.
+   - Within a few hours the posts no longer appear in the news web parts,
+     but their links still open them.
 5. **If it still fails:** set `ExpiryWritesEnabled` back to **No**, open the
    failed action's raw outputs again and escalate to the news flow owner
    with the `innerError` message and the `source` URL.

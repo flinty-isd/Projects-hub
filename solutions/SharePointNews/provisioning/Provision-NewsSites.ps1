@@ -32,14 +32,14 @@
         in Members (never "Everyone except external users": the tenant is shared)
       * makes the Delivery Log dispatch key (Title) unique and indexed, and adds a
         Needs checking view (rows that are Reserved or Reconcile)
+      * adds a News archive view to Site Pages on both sites (Status = Expired,
+        newest first), shown on the News archive page (pages/News-Archive-Page.md)
       * creates News Post Requests on HPUK News (the Publisher app's list): both
         publisher groups contribute, each sees only their own requests
       * locks Notices Archive, Comms Distribution and Delivery Log to the
         configuration maintainers group (and the named flow owner where it writes)
       * turns on draft (minor) versions on Site Pages, with drafts visible only to
-        editors (work in progress stays away from readers)
-      * adds a News archive view to Site Pages on both sites (Status = Expired,
-        newest first), shown on the News archive page (pages/News-Archive-Page.md)
+        editors, so publishers' drafts stay out of readers' sight
       * keeps content approval off on Site Pages: publishers are pre-approved,
         so a published page is live straight away (turns it off if it was on)
       * creates and publishes Publisher-Guide.aspx on HPUK News from
@@ -322,8 +322,8 @@ foreach ($site in $sites) {
         Write-Output '  ~ Site Pages: content approval turned off'
     }
 
-    # Drafts are visible only to people who can edit, so work in progress stays away from readers.
-    # (C1 archives expired posts as published ordinary pages; it doesn't rely on drafts.)
+    # Draft versions on Site Pages, visible only to people who can edit, so readers never see
+    # a publisher's unfinished draft. (C1 removes expired posts from news; it no longer unpublishes.)
     $pages = Get-PnPList -Identity 'Site Pages' -Connection $conn
     if (-not $pages.EnableMinorVersions -or "$($pages.DraftVersionVisibility)" -ne 'Author') {
         Set-PnPList -Identity 'Site Pages' -EnableVersioning $true -EnableMinorVersions $true -Connection $conn | Out-Null
@@ -334,7 +334,7 @@ foreach ($site in $sites) {
         Write-Output '  ~ Site Pages: draft versions on, drafts visible to editors only'
     }
 
-    # News archive: expired posts (C1 makes them ordinary pages with Status Expired), newest first.
+    # News archive: posts C1 has removed from news (Status Expired, still published), newest first.
     $expiryField = if ($site.Key -eq 'Other News') { 'ExpiryDate' } else { 'Expiry_x0020_Date' }
     if (-not (Get-PnPView -List 'Site Pages' -Identity 'News archive' -Connection $conn -ErrorAction SilentlyContinue)) {
         Add-PnPView -List 'Site Pages' -Title 'News archive' `

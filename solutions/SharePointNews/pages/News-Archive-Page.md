@@ -1,10 +1,10 @@
 # News archive page: build it on each site
 
-From news 1.8.0.0, C1 doesn't hide expired posts. The morning after a post's
-Expiry Date it turns the post into an ordinary page (Status *Expired*, Show in
-News *No*, no longer a news post) and keeps it published. It drops out of
-every news feed and the roundup, and this page lists it so staff can still
-read it.
+From news 1.8.0.0, C1 removes expired posts from news instead of hiding
+them. The morning after a post's Expiry Date it sets Status *Expired* and Show
+in News *No* and makes it an ordinary page (no longer a news post), still
+published. It drops out of every news feed and the roundup; this page lists
+it so staff can still find and read it.
 
 Build one on **HPUK News** and one on **Other News**. Who: a site owner. Time:
 about 10 minutes per site.
@@ -53,7 +53,8 @@ archive**, **Public**:
   ordinary page: anyone who can read the site can open it. A notice that
   must not be read after expiry should be unpublished by hand instead (see
   the Publisher Guide).
-- Posts unpublished by C1 before 1.8.0.0 stay hidden until C1 runs once with
-  **Archive unpublished expired posts** = Yes (README, decision 6c). Check
-  the *left hidden* list in the expiry report first.
+- Posts unpublished by C1 before 1.8.0.0 are removed from news but stay
+  drafts (the expiry report lists them under *Still a draft*), so readers
+  can't open them. Republish one by hand to make it readable in the archive;
+  it doesn't go back into the news.
 - Nothing is deleted. Everything stays for the 7-year retention.
