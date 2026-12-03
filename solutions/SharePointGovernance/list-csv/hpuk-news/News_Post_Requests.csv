@@ -1,0 +1,6 @@
+﻿Title,TargetSite,Summary,MainContent,ActionRequired,ActionDeadline,AttachmentLinks,ContactName,ContactDetails,Port,ExpiryDate,IncludeInRoundup,Urgent,RequestStatus,PageUrl,ErrorDetail,FlowRunId
+EXAMPLE 1 - delete after import,HPUK News,Example text,Example text,Example text,2026-12-01,Example text,Example,Example,All ports,2026-12-01,Yes,No,Submitted,Example,Example text,Example
+EXAMPLE 2 - delete after import,Other News,Example text,Example text,Example text,2026-12-01,Example text,Example,Example,Felixstowe,2026-12-01,Yes,No,Published,Example,Example text,Example
+EXAMPLE 3 - delete after import,HPUK News,Example text,Example text,Example text,2026-12-01,Example text,Example,Example,Harwich,2026-12-01,Yes,No,Draft created,Example,Example text,Example
+EXAMPLE 4 - delete after import,Other News,Example text,Example text,Example text,2026-12-01,Example text,Example,Example,Thamesport,2026-12-01,Yes,No,Rejected - not a publisher,Example,Example text,Example
+EXAMPLE 5 - delete after import,HPUK News,Example text,Example text,Example text,2026-12-01,Example text,Example,Example,All ports,2026-12-01,Yes,No,Failed,Example,Example text,Example

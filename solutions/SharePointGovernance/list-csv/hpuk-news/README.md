@@ -125,3 +125,30 @@ One row per dispatch key from C2 and C3. Title is the dispatch key, unique and i
 | `DeliveredAt` | Date and time (include time) | Delivered at | Yes |  |  |
 | `ErrorDetail` | Multiple lines of text | Error detail |  |  |  |
 | `FlowRunId` | Single line of text | Flow run ID |  |  |  |
+
+### News Post Requests
+
+What publishers submit from the Publisher app (pages/Publisher-App.md). Flow C4 checks the requester is in the target site's publisher group, creates the news post in the HPUK News post template layout with its page details, publishes it (or leaves it a draft) and writes back RequestStatus and PageUrl. Item-level security: each publisher sees and edits only their own requests. Edit rights: configuration maintainers and the flow identity; both publisher groups contribute.
+
+**CSV:** `News_Post_Requests.csv`. *New > List > From CSV*, name the list exactly **News Post Requests**, then set each column's type as below. After it's created, delete the 5 EXAMPLE rows.
+
+**Add by hand after the import** (a CSV can't create these): `Department` (managed metadata, term set Communications|Department); `Category` (managed metadata, term set Communications|Category).
+
+| CSV header = internal name | Type to choose | Then rename to | Required | Choices / default | After import |
+|---|---|---|---|---|---|
+| `TargetSite` | Choice | Publish on | Yes | HPUK News, Other News; default HPUK News |  |
+| `Summary` | Multiple lines of text |  | Yes |  |  |
+| `MainContent` | Multiple lines of text | Main content | Yes |  |  |
+| `ActionRequired` | Multiple lines of text | Action required |  |  |  |
+| `ActionDeadline` | Date and time (date only) | Action deadline |  |  |  |
+| `AttachmentLinks` | Multiple lines of text | Attachment links |  |  |  |
+| `ContactName` | Single line of text | Contact name | Yes |  |  |
+| `ContactDetails` | Single line of text | Contact details |  |  |  |
+| `Port` | Choice (allow multiple selections) |  | Yes | All ports, Felixstowe, Harwich, Thamesport |  |
+| `ExpiryDate` | Date and time (date only) | Expiry date |  |  |  |
+| `IncludeInRoundup` | Yes/No | Include in weekly roundup |  | default Yes |  |
+| `Urgent` | Yes/No |  |  | default No |  |
+| `RequestStatus` | Choice | Request status | Yes | Submitted, Published, Draft created, Rejected - not a publisher, Failed; default Submitted |  |
+| `PageUrl` | Single line of text | Page URL |  |  |  |
+| `ErrorDetail` | Multiple lines of text | Error detail |  |  |  |
+| `FlowRunId` | Single line of text | Flow run ID |  |  |  |

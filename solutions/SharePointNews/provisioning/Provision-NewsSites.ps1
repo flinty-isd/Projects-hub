@@ -34,6 +34,8 @@
         Needs checking view (rows that are Reserved or Reconcile)
       * adds a News archive view to Site Pages on both sites (Status = Expired,
         newest first), shown on the News archive page (pages/News-Archive-Page.md)
+      * creates News Post Requests on HPUK News (the Publisher app's list): both
+        publisher groups contribute, each sees only their own requests
       * locks Notices Archive, Comms Distribution and Delivery Log to the
         configuration maintainers group (and the named flow owner where it writes)
       * turns on draft (minor) versions on Site Pages, with drafts visible only to
@@ -204,8 +206,8 @@ function Get-UniqueItems($conn, [string] $listTitle) {
 }
 
 # Checks a restricted list against its intended grants; changes it only with -RepairPermissions.
-function Restrict-List($conn, [string] $listTitle, [string[]] $editors, [string[]] $readers) {
-    $want = @($editors | ForEach-Object { "$_=edit".ToLowerInvariant() }) + @($readers | ForEach-Object { "$_=read".ToLowerInvariant() })
+function Restrict-List($conn, [string] $listTitle, [string[]] $editors, [string[]] $readers, [string[]] $contributors = @()) {
+    $want = @($editors | ForEach-Object { "$_=edit".ToLowerInvariant() }) + @($readers | ForEach-Object { "$_=read".ToLowerInvariant() }) + @($contributors | ForEach-Object { "$_=contribute".ToLowerInvariant() })
     $now = Get-ListGrants $conn $listTitle
     $wantNorm = $want | ForEach-Object { $_ -replace '^i:0#\.f\|membership\|', '' }
     $haveNorm = $now.Grants | ForEach-Object { $_ -replace '^i:0#\.f\|membership\|', '' }
@@ -226,6 +228,7 @@ function Restrict-List($conn, [string] $listTitle, [string[]] $editors, [string[
     Set-PnPList -Identity $listTitle -BreakRoleInheritance -CopyRoleAssignments:$false -ClearSubscopes:([bool]$ClearItemPermissions) -Connection $conn | Out-Null
     foreach ($e in $editors) { Set-PnPListPermission -Identity $listTitle -User $e -AddRole 'Edit' -Connection $conn }
     foreach ($r in $readers) { Set-PnPListPermission -Identity $listTitle -User $r -AddRole 'Read' -Connection $conn }
+    foreach ($c in $contributors) { Set-PnPListPermission -Identity $listTitle -User $c -AddRole 'Contribute' -Connection $conn }
     # Breaking inheritance grants the person running this Full Control; site admins keep access anyway.
     $me = (Get-PnPProperty -ClientObject (Get-PnPWeb -Connection $conn) -Property CurrentUser -Connection $conn).LoginName
     Set-PnPListPermission -Identity $listTitle -User $me -RemoveRole 'Full Control' -Connection $conn -ErrorAction SilentlyContinue
@@ -381,6 +384,15 @@ foreach ($site in $sites) {
         Restrict-List $conn 'Notices Archive'    @($maint)                    @((Get-GroupClaim $ReaderGroupId))
         Restrict-List $conn 'Comms Distribution' @($maint)                    @($FlowIdentityUpn)
         Restrict-List $conn 'Delivery Log'       @($maint, $FlowIdentityUpn)  @()
+
+        # Publisher app requests: both publisher groups add requests (Contribute, so item-level security
+        # applies to them) and each sees and edits only their own; maintainers and the flow identity see all.
+        Restrict-List $conn 'News Post Requests' @($maint, $FlowIdentityUpn) @() @((Get-GroupClaim $HPUKPublisherGroupId), (Get-GroupClaim $OtherPublisherGroupId))
+        $req = Get-PnPList -Identity 'News Post Requests' -Includes ReadSecurity, WriteSecurity -Connection $conn
+        if ($req.ReadSecurity -ne 2 -or $req.WriteSecurity -ne 2) {
+            Set-PnPList -Identity 'News Post Requests' -ReadSecurity AllUsersReadAccessOnItemsTheyCreate -WriteSecurity WriteOnlyMyItems -Connection $conn | Out-Null
+            Write-Output '  ~ News Post Requests: each person sees and edits only their own requests'
+        }
 
         $guide = Get-PnPPage -Identity 'Publisher-Guide' -Connection $conn -ErrorAction SilentlyContinue
         if (-not $guide -or $RefreshPublisherGuide) {

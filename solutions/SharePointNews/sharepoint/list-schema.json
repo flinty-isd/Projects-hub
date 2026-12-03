@@ -410,6 +410,157 @@
           "required": false
         }
       ]
+    },
+    {
+      "listTitle": "News Post Requests",
+      "listDescription": "What publishers submit from the Publisher app (pages/Publisher-App.md). Flow C4 checks the requester is in the target site's publisher group, creates the news post in the HPUK News post template layout with its page details, publishes it (or leaves it a draft) and writes back RequestStatus and PageUrl. Item-level security: each publisher sees and edits only their own requests. Edit rights: configuration maintainers and the flow identity; both publisher groups contribute.",
+      "sites": [
+        "HPUK News"
+      ],
+      "fields": [
+        {
+          "internalName": "TargetSite",
+          "displayName": "Publish on",
+          "type": "Choice",
+          "required": true,
+          "choices": [
+            "HPUK News",
+            "Other News"
+          ],
+          "default": "HPUK News",
+          "notes": "Which news site the post goes on. The requester must be in that site's publisher group."
+        },
+        {
+          "internalName": "Summary",
+          "displayName": "Summary",
+          "type": "Note",
+          "required": true,
+          "notes": "One or two sentences: who is affected and what they need to know. Becomes the page Description (shown in emails, Teams and news views) and the Summary section."
+        },
+        {
+          "internalName": "MainContent",
+          "displayName": "Main content",
+          "type": "Note",
+          "required": true,
+          "notes": "The detail, as plain text; each new line becomes a paragraph. Pictures, video and formatting are added on the page afterwards."
+        },
+        {
+          "internalName": "ActionRequired",
+          "displayName": "Action required",
+          "type": "Note",
+          "required": false,
+          "notes": "What readers must do. Leave blank if no action is needed (the section is left out)."
+        },
+        {
+          "internalName": "ActionDeadline",
+          "displayName": "Action deadline",
+          "type": "DateOnly",
+          "required": false
+        },
+        {
+          "internalName": "AttachmentLinks",
+          "displayName": "Attachment links",
+          "type": "Note",
+          "required": false,
+          "notes": "Links to files in Notices and Attachments, one per line. Leave blank if none (the section is left out)."
+        },
+        {
+          "internalName": "ContactName",
+          "displayName": "Contact name",
+          "type": "Text",
+          "required": true
+        },
+        {
+          "internalName": "ContactDetails",
+          "displayName": "Contact details",
+          "type": "Text",
+          "required": false,
+          "notes": "Email address or phone number."
+        },
+        {
+          "internalName": "Department",
+          "displayName": "Department",
+          "type": "Taxonomy",
+          "required": true,
+          "termSet": "Communications|Department",
+          "notes": "Same term set as Site Pages, so the term carries over to the page."
+        },
+        {
+          "internalName": "Category",
+          "displayName": "Category",
+          "type": "Taxonomy",
+          "required": true,
+          "termSet": "Communications|Category"
+        },
+        {
+          "internalName": "Port",
+          "displayName": "Port",
+          "type": "MultiChoice",
+          "required": true,
+          "choices": [
+            "All ports",
+            "Felixstowe",
+            "Harwich",
+            "Thamesport"
+          ]
+        },
+        {
+          "internalName": "ExpiryDate",
+          "displayName": "Expiry date",
+          "type": "DateOnly",
+          "required": false,
+          "notes": "Last day the post is current. Blank means it doesn't expire."
+        },
+        {
+          "internalName": "IncludeInRoundup",
+          "displayName": "Include in weekly roundup",
+          "type": "Boolean",
+          "required": false,
+          "default": true
+        },
+        {
+          "internalName": "Urgent",
+          "displayName": "Urgent",
+          "type": "Boolean",
+          "required": false,
+          "default": false,
+          "notes": "An urgent post is always created as a draft: an urgent publisher (UrgentPublisherEmails) opens it and publishes it, which is what C3 checks before sending."
+        },
+        {
+          "internalName": "RequestStatus",
+          "displayName": "Request status",
+          "type": "Choice",
+          "required": true,
+          "default": "Submitted",
+          "choices": [
+            "Submitted",
+            "Published",
+            "Draft created",
+            "Rejected - not a publisher",
+            "Failed"
+          ],
+          "notes": "Set by C4."
+        },
+        {
+          "internalName": "PageUrl",
+          "displayName": "Page URL",
+          "type": "Text",
+          "required": false,
+          "notes": "Set by C4: the news post it created."
+        },
+        {
+          "internalName": "ErrorDetail",
+          "displayName": "Error detail",
+          "type": "Note",
+          "required": false
+        },
+        {
+          "internalName": "FlowRunId",
+          "displayName": "Flow run ID",
+          "type": "Text",
+          "required": false
+        }
+      ]
     }
   ]
 }
