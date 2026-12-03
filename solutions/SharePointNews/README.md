@@ -196,7 +196,8 @@ and isn't in this kit.)
    variables** and set the four whose description starts "Set after import".
    The two site URLs come preset for the `hphneu` tenant
    (`https://hphneu.sharepoint.com/teams/hpuk-pof-HPUKNEWS` and
-   `.../hpuk-pof-OTHERNEWS`); only override them in a test environment. If a
+   `.../hpuk-pof-OTHERNEWS`); only override them in a test environment. Both
+   are legacy `/teams/` URLs with upper-case aliases. They don't follow the G-08 naming standard, but the service owner has authorised them as they are (3 December 2026) and they **will not be renamed or moved**: an accepted exception, not an open item. If a
    site URL has a **Current value**, it replaces the preset, so check its
    spelling or remove it.
    To get a report after every expiry run, put your address in

@@ -12,7 +12,7 @@ with the list however the display names are set. Fill one row per item.
 
 ## Which to fill first
 
-1. **Site_Register.csv**: every existing site (migrated sites, the news sites, the governance site). Flows 01 and 02 only see sites listed here. Two news site rows are started: add owners, groups, sensitivity and NextAccessReview. Their URLs use upper case and `/teams/`, which doesn't meet G-08: record an exception in the Decision Log or rename them before launch.
+1. **Site_Register.csv**: every existing site (migrated sites, the news sites, the governance site). Flows 01 and 02 only see sites listed here. Two news site rows are started (their legacy `/teams/` URLs and upper-case aliases are an authorised G-08 exception and stay as they are): add owners, groups, sensitivity and NextAccessReview. Their URLs use upper case and `/teams/`, which doesn't meet G-08: record an exception in the Decision Log or rename them before launch.
 2. **Guest_Access_Register.csv**: any contractor guests who already have access, with an end date no more than 90 days ahead.
 3. **File_Share_Register.csv**: remaining file shares, if that work is still open.
 4. **Decision_Log.csv**: earlier governance decisions you want on record.
