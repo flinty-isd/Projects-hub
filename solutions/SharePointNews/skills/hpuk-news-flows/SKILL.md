@@ -43,7 +43,7 @@ It isn't for other flows or other solutions. Say so and stop.
 - HPUK News: `https://hphneu.sharepoint.com/teams/hpuk-pof-HPUKNEWS`
 - Other News: `https://hphneu.sharepoint.com/teams/hpuk-pof-OTHERNEWS`
 
-Both are legacy `/teams/` URLs with upper-case aliases. Like every existing site on the legacy conventions, they are authorised as they are (service owner ruling, 3 December 2026) and **will not be renamed or moved**; G-08 naming applies to new sites only. Don't flag them or propose a rename.
+Both are legacy `/teams/` URLs with upper-case aliases. Like every existing site, they are authorised as they are (service owner ruling, 3 December 2026) and **will not be renamed or moved**; G-08 naming applies to new sites only. Don't flag them or propose a rename.
 
 The tenant is spelled **hphneu**. A site URL spelled `hpneu` is wrong.
 
