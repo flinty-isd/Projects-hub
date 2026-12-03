@@ -32,6 +32,8 @@
         in Members (never "Everyone except external users": the tenant is shared)
       * makes the Delivery Log dispatch key (Title) unique and indexed, and adds a
         Needs checking view (rows that are Reserved or Reconcile)
+      * adds a News archive view to Site Pages on both sites (Status = Expired,
+        newest first), shown on the News archive page (pages/News-Archive-Page.md)
       * locks Notices Archive, Comms Distribution and Delivery Log to the
         configuration maintainers group (and the named flow owner where it writes)
       * turns on draft (minor) versions on Site Pages, with drafts visible only to
@@ -327,6 +329,15 @@ foreach ($site in $sites) {
         $pages.Update()
         Invoke-PnPQuery -Connection $conn
         Write-Output '  ~ Site Pages: draft versions on, drafts visible to editors only'
+    }
+
+    # News archive: posts C1 has removed from news (Status Expired, still published), newest first.
+    $expiryField = if ($site.Key -eq 'Other News') { 'ExpiryDate' } else { 'Expiry_x0020_Date' }
+    if (-not (Get-PnPView -List 'Site Pages' -Identity 'News archive' -Connection $conn -ErrorAction SilentlyContinue)) {
+        Add-PnPView -List 'Site Pages' -Title 'News archive' `
+            -Query '<Where><Eq><FieldRef Name="Status"/><Value Type="Choice">Expired</Value></Eq></Where><OrderBy><FieldRef Name="FirstPublishedDate" Ascending="FALSE"/></OrderBy>' `
+            -Fields 'LinkFilename', 'Title', 'Description', 'Department', 'Category', 'Port', 'FirstPublishedDate', $expiryField -RowLimit 50 -Paged -Connection $conn | Out-Null
+        Write-Output '  + view Site Pages: News archive'
     }
 
     # Video for news posts: same permissions as the site, plays through Stream.

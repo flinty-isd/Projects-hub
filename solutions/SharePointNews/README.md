@@ -33,6 +33,7 @@ It uses standard modern pages only, with no SPFx.
 | [`provisioning/Set-NewsRetention.ps1`](provisioning/Set-NewsRetention.ps1) | Purview retention policy: 7 years on both sites |
 | [`pages/Publisher-Guide.html`](pages/Publisher-Guide.html) | Content of Publisher-Guide.aspx on HPUK News |
 | [`powerautomate/flows/`](powerautomate/flows) | C1 expiry, C2 weekly port roundup, C3a/C3b urgent notice (one per site) |
+| [`pages/News-Archive-Page.md`](pages/News-Archive-Page.md) | The News archive page on each site: where expired posts (removed from news by C1, still published) are listed for readers |
 | [`pages/HPUK-News-Post-Template.md`](pages/HPUK-News-Post-Template.md) | Step-by-step build of the *HPUK News post* page template (and *Other News post*) in the SharePoint editor |
 | [`C1-WALKTHROUGH.md`](C1-WALKTHROUGH.md) | One-page walkthrough of C1 expiry: each step, a normal day, what each email means, how to check it |
 | [`taxonomy/`](taxonomy) | Department and Category term sets (term-store import files) |
@@ -176,7 +177,8 @@ and isn't in this kit.)
      [`pages/HPUK-News-Post-Template.md`](pages/HPUK-News-Post-Template.md)
      (sections Summary, Main content, Action required and deadline,
      Attachments, Contact; no author byline; saved as a template).
-   - Home pages: set up the News web parts as listed below.
+   - Home pages: set up the News web parts as listed below, and build the
+     **News archive** page on each site ([`pages/News-Archive-Page.md`](pages/News-Archive-Page.md)).
 4. **Comms Distribution.** Add one row per port, with its email group, Team ID
    and Channel ID. For a company-wide roundup, add a row with Port **All
    ports** (for example an all-HPUK list or a corporate Teams channel): it
@@ -227,6 +229,9 @@ and isn't in this kit.)
 | Intranet home | News (secondary) | Other News | Status = Live; audience targeting on | List, lower on the page |
 | Intranet home (optional) | News, one per theme: Our People, Our Business, Our Environment, One TEAM | HPUK News and Other News | Status = Live **and** Strategy theme = that theme | Side-by-side or carousel |
 
+| HPUK News and Other News | **News archive** page: List web part showing the Site Pages **News archive** view | This site | Status = Expired (in the view) | List, newest first; see [`pages/News-Archive-Page.md`](pages/News-Archive-Page.md) |
+| Intranet home (optional) | Quick link *News archive* to each site's archive page | — | — | — |
+
 If the News web part can't filter on the managed metadata Category in your
 tenant, use a Category view of Site Pages in a Highlighted content web part
 for the Safety section instead.
@@ -244,6 +249,7 @@ is not the production permission model.
 | Test | Pass condition |
 |------|----------------|
 | Expiry | A post with yesterday's Expiry Date is **no longer a news post** (Page details no longer show it as news; `PromotedState` 0), Status Expired and Show in News No after the 06:00 run, and listed under *Removed from news* in the report. It is still **published** and a reader account can open its link. Within a few hours it is gone from the home page, hub news and the SharePoint start page. The page version doesn't change and no draft appears. A blank date stays news |
+| News archive page | After C1 has removed a post from news, it is listed on the site's **News archive** page (newest first) and a reader account can open it from there; searching and filtering by Port find it |
 | Expiry re-run | Run C1 again straight away: the post is no longer news, so it isn't picked up and nothing changes |
 | Expiry, earlier draft | A post unpublished by an earlier version (1.3 to 1.7) and still news: C1 removes it from news and lists it under *Still a draft*. Republishing it afterwards does not put it back in the news |
 | Expiry checked out | Check a past-expiry post out to another account, run C1: it is reported as checked out and left alone |
