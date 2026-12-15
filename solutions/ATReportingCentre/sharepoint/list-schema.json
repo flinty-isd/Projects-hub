@@ -1,0 +1,165 @@
+{
+  "$comment": "Single source of truth for the AT Reporting Centre. tools/build_page.py embeds this file in the page; provisioning/Provision-ATReportingCentre.ps1 creates the lists from it. Column names match the CSV headers that SharePoint exports, so a list's CSV export loads straight back into the page. Types: Text, Note (multi-line plain text), Number, Date (date only), Boolean, Choice (fill-in allowed, so unexpected source values are kept, not rejected). 'Title' is the built-in Title column, made optional.",
+  "version": "1.0.0",
+  "datasets": [
+    {
+      "id": "weekly",
+      "name": "Weekly Ops",
+      "list": "AT Weekly Ops",
+      "key": "WeekKey",
+      "order": "WeekStartDate",
+      "fields": [
+        {"name": "WeekLabel", "type": "Text"},
+        {"name": "WeekKey", "type": "Text"},
+        {"name": "WeekStartDate", "type": "Date"},
+        {"name": "WeekEndDate", "type": "Date"},
+        {"name": "TotalContainers", "type": "Number"},
+        {"name": "AvgMPH", "type": "Number"},
+        {"name": "Utilisation", "type": "Text"},
+        {"name": "AvgCycle", "type": "Number"},
+        {"name": "ShiftTargetContainers", "type": "Number"},
+        {"name": "ShiftTargetMPH", "type": "Number"},
+        {"name": "ShiftTargetUtilisation", "type": "Text"},
+        {"name": "WeekType", "type": "Choice", "choices": ["Current", "Previous", "Historic"]},
+        {"name": "DataStatus", "type": "Choice", "choices": ["Actual", "Forecast", "Draft"]},
+        {"name": "LastUpdated", "type": "Date"}
+      ]
+    },
+    {
+      "id": "monthly",
+      "name": "Monthly Performance",
+      "list": "AT Monthly Performance",
+      "key": "MonthKey",
+      "order": "MonthKey",
+      "fields": [
+        {"name": "Month", "type": "Text"},
+        {"name": "MonthKey", "type": "Text"},
+        {"name": "TotalContainers", "type": "Number"},
+        {"name": "SingleMoves", "type": "Number"},
+        {"name": "TwinMoves", "type": "Number"},
+        {"name": "TEU", "type": "Number"},
+        {"name": "MIR", "type": "Text"},
+        {"name": "AvgCycle", "type": "Number"},
+        {"name": "MonthTarget", "type": "Number"},
+        {"name": "VarianceToTarget", "type": "Number"},
+        {"name": "DataStatus", "type": "Choice", "choices": ["Actual", "Forecast", "Draft"]},
+        {"name": "LastUpdated", "type": "Date"}
+      ]
+    },
+    {
+      "id": "blockers",
+      "name": "Blockers",
+      "list": "AT Blockers",
+      "key": "BlockerID",
+      "order": "RaisedDate",
+      "fields": [
+        {"name": "Title", "type": "Text"},
+        {"name": "BlockerID", "type": "Text"},
+        {"name": "Description", "type": "Note"},
+        {"name": "Impact", "type": "Note"},
+        {"name": "Category", "type": "Choice", "choices": ["Operations", "Technology", "Infrastructure", "Commercial", "People", "Safety"]},
+        {"name": "Status", "type": "Choice", "choices": ["Open", "In progress", "Planned", "Resolved", "Closed"]},
+        {"name": "Severity", "type": "Choice", "choices": ["Low", "Medium", "High", "Critical"]},
+        {"name": "Owner", "type": "Text"},
+        {"name": "DueDate", "type": "Date"},
+        {"name": "Mitigation", "type": "Note"},
+        {"name": "Escalated", "type": "Choice", "choices": ["No", "Yes"]},
+        {"name": "RaisedDate", "type": "Date"},
+        {"name": "LastUpdated", "type": "Date"},
+        {"name": "Escalated1", "type": "Boolean"}
+      ]
+    },
+    {
+      "id": "audit",
+      "name": "Audit Evidence",
+      "list": "AT Audit Evidence",
+      "key": "EvidenceID",
+      "order": "RunDateTime",
+      "fields": [
+        {"name": "Title", "type": "Text"},
+        {"name": "EvidenceID", "type": "Text"},
+        {"name": "RunType", "type": "Choice", "choices": ["Sync", "Import", "Validation", "Manual"]},
+        {"name": "RunDateTime", "type": "Date"},
+        {"name": "RunStatus", "type": "Choice", "choices": ["Success", "Partial", "Failed"]},
+        {"name": "SourceSystem", "type": "Text"},
+        {"name": "RecordCount", "type": "Number"},
+        {"name": "ErrorCount", "type": "Number"},
+        {"name": "ValidationNotes", "type": "Note"},
+        {"name": "PerformedBy", "type": "Text"}
+      ]
+    },
+    {
+      "id": "boardpack",
+      "name": "BoardPack Runs",
+      "list": "AT BoardPack Runs",
+      "key": "RunID",
+      "order": "RunDateTime",
+      "fields": [
+        {"name": "Title", "type": "Text"},
+        {"name": "RunID", "type": "Text"},
+        {"name": "RunDateTime", "type": "Date"},
+        {"name": "RunStatus", "type": "Choice", "choices": ["Success", "Partial", "Failed"]},
+        {"name": "SnapshotID", "type": "Text"},
+        {"name": "OpenDecisionCount", "type": "Number"},
+        {"name": "OpenBlockerCount", "type": "Number"},
+        {"name": "ValidationSummary", "type": "Note"},
+        {"name": "GeneratedBy", "type": "Text"},
+        {"name": "EvidenceLink", "type": "Text"},
+        {"name": "PPTXUrl", "type": "Text"},
+        {"name": "PDFUrl", "type": "Text"}
+      ]
+    },
+    {
+      "id": "issues",
+      "name": "Top Issues",
+      "list": "AT Top Issues",
+      "key": "IssueID",
+      "order": "RaisedDate",
+      "fields": [
+        {"name": "Title", "type": "Text"},
+        {"name": "IssueID", "type": "Text"},
+        {"name": "Detail", "type": "Note"},
+        {"name": "WeekLabel", "type": "Text"},
+        {"name": "Occurrences", "type": "Number"},
+        {"name": "Status", "type": "Choice", "choices": ["Open", "In progress", "Planned", "Resolved", "Closed"]},
+        {"name": "RaisedDate", "type": "Date"}
+      ]
+    },
+    {
+      "id": "roadmap",
+      "name": "Roadmap",
+      "list": "AT Roadmap",
+      "key": "Workstream",
+      "order": "StartDate",
+      "fields": [
+        {"name": "Workstream", "type": "Text"},
+        {"name": "StartDate", "type": "Date"},
+        {"name": "EndDate", "type": "Date"},
+        {"name": "BarLabel", "type": "Text"},
+        {"name": "Status", "type": "Choice", "choices": ["Planned", "In progress", "Complete", "At risk", "Late"]}
+      ]
+    },
+    {
+      "id": "decisions",
+      "name": "Decisions",
+      "list": "AT Decisions",
+      "key": "DecisionID",
+      "order": "LastUpdated",
+      "fields": [
+        {"name": "Title", "type": "Text"},
+        {"name": "DecisionID", "type": "Text"},
+        {"name": "Authority", "type": "Text"},
+        {"name": "Options", "type": "Note"},
+        {"name": "RecommendedOption", "type": "Text"},
+        {"name": "SelectedOption", "type": "Text"},
+        {"name": "Status", "type": "Choice", "choices": ["Draft", "Awaiting approval", "Approved", "Approved with conditions", "Declined", "Further information required", "Conditions verified"]},
+        {"name": "Rationale", "type": "Note"},
+        {"name": "ConditionOwner", "type": "Text"},
+        {"name": "ConditionDue", "type": "Date"},
+        {"name": "ConditionEvidence", "type": "Text"},
+        {"name": "AuditLog", "type": "Note"},
+        {"name": "LastUpdated", "type": "Date"}
+      ]
+    }
+  ]
+}

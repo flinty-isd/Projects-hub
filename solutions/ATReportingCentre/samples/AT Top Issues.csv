@@ -1,0 +1,6 @@
+﻿"Title","IssueID","Detail","WeekLabel","Occurrences","Status","RaisedDate"
+"AT module crashes","ISS-001","20 crashes (Wk16); top-5 issue 8 weeks running. Phase-2 HW fix planned.","Week 16","20","Open","4/13/2026"
+"BSS failures","ISS-002","12 charging issues; impacts efficiency and growing fleet utilisation.","Week 16","12","Open","4/13/2026"
+"GPS / GNSS disconnections","ISS-003","Sun 12th: multiple AT deviations, vessel ops stopped 10hrs. Priority.","Week 16","","In progress","4/12/2026"
+"YC detection / block changes","ISS-004","Rear-leg detection + 95 YC block changes in one shift caused congestion.","Week 16","95","Open","4/13/2026"
+"SACS setup / moving","ISS-005","QC crane-hanging delays: 167 mins (Wk16), 618 mins (Wk15).","Week 16","","In progress","4/6/2026"

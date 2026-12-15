@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HPUK | AT Reporting Centre</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#25374b;background:#f2f4f7}
+a{color:#00599e}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;padding:8px;z-index:9}
+header{background:#fff;padding:18px max(20px,calc((100% - 1260px)/2));border-bottom:4px solid #009bde;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:20px;flex-wrap:wrap}.brand img{width:200px;max-width:60vw;height:auto}
+h1{font-size:clamp(20px,3vw,28px);margin:0;color:#002e6d}h1+p{margin:2px 0 0;color:#526378}
+h2{font-size:20px;color:#002e6d;margin:0 0 12px}h3{font-size:16px;color:#002e6d;margin:0 0 10px}
+.status{font-size:13px;color:#526378;text-align:right;max-width:460px}.status b{color:#002e6d}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.pill.live{background:#e3f7ea;color:#0d5c32;border-color:#9fd8b5}.pill.csv{background:#e6f3fb;color:#00476f;border-color:#9dcfee}
+.pill.sample{background:#fff4dc;color:#6b4500;border-color:#f0c56a}.pill.none{background:#eef1f5;color:#526378;border-color:#cfd8e2}.pill.error{background:#fbe2e2;color:#7a1f1f;border-color:#eaa}
+.pill.high{background:#fbe2e2;color:#7a1f1f}.pill.medium{background:#fff4dc;color:#6b4500}.pill.info{background:#eef1f5;color:#3b4b5e}
+.pill.ok{background:#e3f7ea;color:#0d5c32}
+nav{background:#002e6d;display:flex;flex-wrap:wrap;padding:8px max(12px,calc((100% - 1260px)/2));gap:4px;position:sticky;top:0;z-index:5}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:1px solid #b9c8d6;background:#fff;color:#002e6d;border-radius:5px;padding:8px 13px}
+button:hover{background:#eef5fb}button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{background:#002e6d;color:#fff;border-color:#002e6d}button.primary:hover{background:#00418f}
+button.danger{color:#8b1d1d;border-color:#e0a8a8}
+nav button{background:transparent;color:#fff;border-color:transparent;padding:8px 11px}nav button:hover{background:#0a3f86}
+nav button[aria-current=page]{background:#fff;color:#002e6d;font-weight:700}
+:focus-visible{outline:3px solid #009bde;outline-offset:2px}
+main{max-width:1300px;margin:auto;padding:22px 20px 40px}
+.notice{background:#fff8e9;border-left:4px solid #ad7100;padding:12px 16px;margin:0 0 18px;color:#694600;border-radius:0 6px 6px 0}
+.notice.ok{background:#e3f7ea;border-left-color:#1ea05a;color:#0d5c32}.notice.err{background:#fbe2e2;border-left-color:#d23b3b;color:#7a1f1f}
+.notice.info{background:#e6f3fb;border-left-color:#009bde;color:#00476f}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin:12px 0 18px}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.card,.panel{background:#fff;border:1px solid #dce3eb;border-radius:8px;padding:18px;min-width:0}
+.card small{color:#526378}.value{font-size:28px;font-weight:700;color:#002e6d;margin:4px 0;overflow-wrap:anywhere}
+.card.alert{border-left:5px solid #d23b3b}.card.warn{border-left:5px solid #e0a100}.card.good{border-left:5px solid #1ea05a}
+.panel{margin:16px 0}.panel>h2:first-child,.panel>h3:first-child{margin-top:0}
+.scroll{overflow:auto;max-width:100%}
+table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #e1e6ec;vertical-align:top}
+td{white-space:pre-wrap;overflow-wrap:break-word;min-width:90px;max-width:340px}td.long{min-width:280px;max-width:420px}
+th{background:#002e6d;color:#fff;white-space:nowrap;position:sticky;top:0}
+th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid #fff}
+tbody tr:nth-child(even){background:#f5f7fa}tr.blankkey td{color:#7a8696;font-style:italic}
+td.empty:after{content:'—';color:#8a97a8}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}
+input[type=search],input[type=text],input[type=url],input[type=date],select,textarea{padding:8px 10px;border:1px solid #b9c8d6;border-radius:5px;max-width:100%;background:#fff}
+label.inline{display:inline-flex;align-items:center;gap:6px}
+.form label{display:block;margin:12px 0 4px;font-weight:600;color:#002e6d}
+.form input,.form select,.form textarea{width:100%;max-width:560px}
+.hint{font-size:12px;color:#526378;margin-top:3px}
+.finding{padding:12px 0;border-bottom:1px solid #e1e6ec}.finding:last-child{border:none}.finding strong{color:#002e6d}
+.finding p{margin:4px 0 0}
+.drop{border:2px dashed #8fb3d1;border-radius:8px;padding:26px;text-align:center;background:#f8fbfe;color:#335}
+.drop.over{background:#e6f3fb;border-color:#009bde}
+.chart{margin:0}.chart figcaption{font-weight:600;color:#002e6d;margin-bottom:6px}
+.chart svg{width:100%;height:auto;display:block}
+.legend{font-size:12px;color:#526378;display:flex;gap:16px;margin-top:4px}.legend i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:4px;border-radius:2px}
+.gantt{position:relative;margin-top:8px}.grow{display:grid;grid-template-columns:minmax(120px,220px) 1fr;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid #eef1f5}
+.gtrack{position:relative;height:24px;background:#f5f7fa;border-radius:4px}
+.gbar{position:absolute;top:3px;height:18px;border-radius:4px;background:#009bde;color:#fff;font-size:11px;padding:0 6px;overflow:hidden;white-space:nowrap;line-height:18px}
+.gbar.done{background:#1ea05a}.gbar.risk{background:#d23b3b}.gbar.planned{background:#7da7cf}
+.gtoday{position:absolute;top:0;bottom:0;width:2px;background:#d23b3b;z-index:2}
+.dlist{display:grid;gap:10px}.dcase{display:block;width:100%;text-align:left;border:1px solid #dce3eb;border-radius:8px;padding:12px;background:#fff}
+.dcase[aria-current=true]{border:2px solid #009bde;background:#f2f9fe}
+.audit{list-style:none;padding:0;margin:0}.audit li{padding:8px 0;border-bottom:1px solid #e1e6ec;font-size:13px;overflow-wrap:anywhere}
+.audit time{color:#526378;display:block;font-size:12px}
+ol.opts{padding-left:20px}ol.opts li{margin:8px 0}
+#toast{position:fixed;right:16px;bottom:16px;max-width:420px;z-index:20}
+#toast div{background:#002e6d;color:#fff;padding:12px 16px;border-radius:6px;margin-top:8px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+#toast div.err{background:#8b1d1d}
+progress{width:100%;max-width:420px}
+footer{padding:18px;text-align:center;color:#526378;font-size:12px}
+body.embed header .brand img,body.embed footer{display:none}body.embed header{padding:10px 16px}body.embed main{padding:14px}
+[hidden]{display:none!important}
+.muted{color:#526378}.btnlink{border:1px solid #b9c8d6;background:#fff;color:#002e6d;border-radius:5px;padding:8px 13px;text-decoration:none}.btnlink:hover{background:#eef5fb}
+h4{color:#002e6d;margin:14px 0 6px}
+@media(max-width:640px){main{padding:12px}.panel,.card{padding:13px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.value{font-size:22px}.status{text-align:left}.grow{grid-template-columns:1fr}}
+@media print{nav,.toolbar,button,#toast,.noprint{display:none!important}body{background:#fff}.panel,.card{break-inside:avoid}.scroll{overflow:visible}th{position:static}}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <div class="brand"><img alt="Hutchison Ports" src="data:image/png;base64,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">
+    <div><h1>Autonomous Trucks | Reporting Centre</h1><p>Operational performance · Blockers · Decisions · Reporting assurance</p></div></div>
+  <div id="status" class="status" role="status" aria-live="polite">Starting…</div>
+</header>
+<nav id="nav" aria-label="Dashboard views"></nav>
+<main id="content" tabindex="-1">
+  <noscript><div class="notice err">This dashboard needs JavaScript. Open it in a browser, or from the SharePoint site where it is published.</div></noscript>
+</main>
+<div id="toast" aria-live="polite"></div>
+<footer>HPUK · AT Reporting Centre · Reads CSV files and SharePoint lists · Source values are shown as supplied and are not corrected</footer>
+<script>
+const SCHEMA = {"version":"1.0.0","datasets":[{"id":"weekly","name":"Weekly Ops","list":"AT Weekly Ops","key":"WeekKey","order":"WeekStartDate","fields":[{"name":"WeekLabel","type":"Text"},{"name":"WeekKey","type":"Text"},{"name":"WeekStartDate","type":"Date"},{"name":"WeekEndDate","type":"Date"},{"name":"TotalContainers","type":"Number"},{"name":"AvgMPH","type":"Number"},{"name":"Utilisation","type":"Text"},{"name":"AvgCycle","type":"Number"},{"name":"ShiftTargetContainers","type":"Number"},{"name":"ShiftTargetMPH","type":"Number"},{"name":"ShiftTargetUtilisation","type":"Text"},{"name":"WeekType","type":"Choice","choices":["Current","Previous","Historic"]},{"name":"DataStatus","type":"Choice","choices":["Actual","Forecast","Draft"]},{"name":"LastUpdated","type":"Date"}]},{"id":"monthly","name":"Monthly Performance","list":"AT Monthly Performance","key":"MonthKey","order":"MonthKey","fields":[{"name":"Month","type":"Text"},{"name":"MonthKey","type":"Text"},{"name":"TotalContainers","type":"Number"},{"name":"SingleMoves","type":"Number"},{"name":"TwinMoves","type":"Number"},{"name":"TEU","type":"Number"},{"name":"MIR","type":"Text"},{"name":"AvgCycle","type":"Number"},{"name":"MonthTarget","type":"Number"},{"name":"VarianceToTarget","type":"Number"},{"name":"DataStatus","type":"Choice","choices":["Actual","Forecast","Draft"]},{"name":"LastUpdated","type":"Date"}]},{"id":"blockers","name":"Blockers","list":"AT Blockers","key":"BlockerID","order":"RaisedDate","fields":[{"name":"Title","type":"Text"},{"name":"BlockerID","type":"Text"},{"name":"Description","type":"Note"},{"name":"Impact","type":"Note"},{"name":"Category","type":"Choice","choices":["Operations","Technology","Infrastructure","Commercial","People","Safety"]},{"name":"Status","type":"Choice","choices":["Open","In progress","Planned","Resolved","Closed"]},{"name":"Severity","type":"Choice","choices":["Low","Medium","High","Critical"]},{"name":"Owner","type":"Text"},{"name":"DueDate","type":"Date"},{"name":"Mitigation","type":"Note"},{"name":"Escalated","type":"Choice","choices":["No","Yes"]},{"name":"RaisedDate","type":"Date"},{"name":"LastUpdated","type":"Date"},{"name":"Escalated1","type":"Boolean"}]},{"id":"audit","name":"Audit Evidence","list":"AT Audit Evidence","key":"EvidenceID","order":"RunDateTime","fields":[{"name":"Title","type":"Text"},{"name":"EvidenceID","type":"Text"},{"name":"RunType","type":"Choice","choices":["Sync","Import","Validation","Manual"]},{"name":"RunDateTime","type":"Date"},{"name":"RunStatus","type":"Choice","choices":["Success","Partial","Failed"]},{"name":"SourceSystem","type":"Text"},{"name":"RecordCount","type":"Number"},{"name":"ErrorCount","type":"Number"},{"name":"ValidationNotes","type":"Note"},{"name":"PerformedBy","type":"Text"}]},{"id":"boardpack","name":"BoardPack Runs","list":"AT BoardPack Runs","key":"RunID","order":"RunDateTime","fields":[{"name":"Title","type":"Text"},{"name":"RunID","type":"Text"},{"name":"RunDateTime","type":"Date"},{"name":"RunStatus","type":"Choice","choices":["Success","Partial","Failed"]},{"name":"SnapshotID","type":"Text"},{"name":"OpenDecisionCount","type":"Number"},{"name":"OpenBlockerCount","type":"Number"},{"name":"ValidationSummary","type":"Note"},{"name":"GeneratedBy","type":"Text"},{"name":"EvidenceLink","type":"Text"},{"name":"PPTXUrl","type":"Text"},{"name":"PDFUrl","type":"Text"}]},{"id":"issues","name":"Top Issues","list":"AT Top Issues","key":"IssueID","order":"RaisedDate","fields":[{"name":"Title","type":"Text"},{"name":"IssueID","type":"Text"},{"name":"Detail","type":"Note"},{"name":"WeekLabel","type":"Text"},{"name":"Occurrences","type":"Number"},{"name":"Status","type":"Choice","choices":["Open","In progress","Planned","Resolved","Closed"]},{"name":"RaisedDate","type":"Date"}]},{"id":"roadmap","name":"Roadmap","list":"AT Roadmap","key":"Workstream","order":"StartDate","fields":[{"name":"Workstream","type":"Text"},{"name":"StartDate","type":"Date"},{"name":"EndDate","type":"Date"},{"name":"BarLabel","type":"Text"},{"name":"Status","type":"Choice","choices":["Planned","In progress","Complete","At risk","Late"]}]},{"id":"decisions","name":"Decisions","list":"AT Decisions","key":"DecisionID","order":"LastUpdated","fields":[{"name":"Title","type":"Text"},{"name":"DecisionID","type":"Text"},{"name":"Authority","type":"Text"},{"name":"Options","type":"Note"},{"name":"RecommendedOption","type":"Text"},{"name":"SelectedOption","type":"Text"},{"name":"Status","type":"Choice","choices":["Draft","Awaiting approval","Approved","Approved with conditions","Declined","Further information required","Conditions verified"]},{"name":"Rationale","type":"Note"},{"name":"ConditionOwner","type":"Text"},{"name":"ConditionDue","type":"Date"},{"name":"ConditionEvidence","type":"Text"},{"name":"AuditLog","type":"Note"},{"name":"LastUpdated","type":"Date"}]}]};
+const SAMPLES = [{"name":"AT Weekly Ops.csv","text":"\"WeekLabel\",\"WeekKey\",\"WeekStartDate\",\"WeekEndDate\",\"TotalContainers\",\"AvgMPH\",\"Utilisation\",\"AvgCycle\",\"ShiftTargetContainers\",\"ShiftTargetMPH\",\"ShiftTargetUtilisation\",\"WeekType\",\"DataStatus\",\"LastUpdated\"\r\n\"Week 25\",\"2026-W25\",\"6/15/2026\",\"6/21/2026\",\"0\",\"0\",\"0%\",\"0\",\"700\",\"25\",\"8,500%\",\"Current\",\"Actual\",\"6/19/2026\"\r\n,,,,\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",\"0%\",,,\r\n,,,,\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",\"0%\",,,\r\n,,,,\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",\"0%\",,,\r\n"},{"name":"AT Monthly Performance.csv","text":"\"Month\",\"MonthKey\",\"TotalContainers\",\"SingleMoves\",\"TwinMoves\",\"TEU\",\"MIR\",\"AvgCycle\",\"MonthTarget\",\"VarianceToTarget\",\"DataStatus\",\"LastUpdated\"\r\n\"June 2026\",\"2026-06\",\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"40\",\"0\",\"Actual\",\"6/19/2026\"\r\n,,\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",,\r\n,,\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",,\r\n,,\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",,\r\n,,\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",,\r\n,,\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",,\r\n,,\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",,\r\n,,\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",,\r\n,,\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",,\r\n,,\"0\",\"0\",\"0\",\"0\",\"0%\",\"0\",\"0\",\"0\",,\r\n"},{"name":"AT Blockers.csv","text":"\"Title\",\"BlockerID\",\"Description\",\"Impact\",\"Category\",\"Status\",\"Severity\",\"Owner\",\"DueDate\",\"Mitigation\",\"Escalated\",\"RaisedDate\",\"LastUpdated\",\"Escalated1\"\r\n,\"BLK-001\",\"0\",\"0\",\"Open\",\"Operations\",\"Medium\",,,\"0\",\"No\",\"6/19/2026\",\"6/19/2026\",\"False\"\r\n,,\"0\",\"0\",,,,,,\"0\",,,,\"False\"\r\n,,\"0\",\"0\",,,,,,\"0\",,,,\"False\"\r\n"},{"name":"AT Audit Evidence.csv","text":"\"Title\",\"EvidenceID\",\"RunType\",\"RunDateTime\",\"RunStatus\",\"SourceSystem\",\"RecordCount\",\"ErrorCount\",\"ValidationNotes\",\"PerformedBy\"\r\n,\"EVD-001\",\"Sync\",\"2026-06-19\",\"Success\",\"SharePoint\",\"0\",\"0\",\"0\",\"0\"\r\n,,,,,,\"0\",\"0\",\"0\",\"0\"\r\n,,,,,,\"0\",\"0\",\"0\",\"0\"\r\n,,,,,,\"0\",\"0\",\"0\",\"0\"\r\n"},{"name":"AT BoardPack Runs.csv","text":"\"Title\",\"RunID\",\"RunDateTime\",\"RunStatus\",\"SnapshotID\",\"OpenDecisionCount\",\"OpenBlockerCount\",\"ValidationSummary\",\"GeneratedBy\",\"EvidenceLink\",\"PPTXUrl\",\"PDFUrl\"\r\n,\"RUN-2026-06-19-001\",\"6/19/2026\",\"Success\",\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",,\r\n,,,,\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",,\r\n,,,,\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",,\r\n,,,,\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",,\r\n,,,,\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",,\r\n"},{"name":"AT Blockers 1.csv","text":"\"Title\",\"BlockerID\",\"Description\",\"Impact\",\"Category\",\"Status\",\"Severity\",\"Owner\",\"DueDate\",\"Mitigation\",\"Escalated\",\"RaisedDate\",\"LastUpdated\",\"Escalated1\"\r\n,\"BLK-001\",\"0\",\"0\",\"Open\",\"Operations\",\"Medium\",,,\"0\",\"No\",\"6/19/2026\",\"6/19/2026\",\"False\"\r\n,,\"0\",\"0\",,,,,,\"0\",,,,\"False\"\r\n,,\"0\",\"0\",,,,,,\"0\",,,,\"False\"\r\n"},{"name":"AT Top Issues.csv","text":"\"Title\",\"IssueID\",\"Detail\",\"WeekLabel\",\"Occurrences\",\"Status\",\"RaisedDate\"\r\n\"AT module crashes\",\"ISS-001\",\"20 crashes (Wk16); top-5 issue 8 weeks running. Phase-2 HW fix planned.\",\"Week 16\",\"20\",\"Open\",\"4/13/2026\"\r\n\"BSS failures\",\"ISS-002\",\"12 charging issues; impacts efficiency and growing fleet utilisation.\",\"Week 16\",\"12\",\"Open\",\"4/13/2026\"\r\n\"GPS / GNSS disconnections\",\"ISS-003\",\"Sun 12th: multiple AT deviations, vessel ops stopped 10hrs. Priority.\",\"Week 16\",\"\",\"In progress\",\"4/12/2026\"\r\n\"YC detection / block changes\",\"ISS-004\",\"Rear-leg detection + 95 YC block changes in one shift caused congestion.\",\"Week 16\",\"95\",\"Open\",\"4/13/2026\"\r\n\"SACS setup / moving\",\"ISS-005\",\"QC crane-hanging delays: 167 mins (Wk16), 618 mins (Wk15).\",\"Week 16\",\"\",\"In progress\",\"4/6/2026\"\r\n"},{"name":"AT Roadmap.csv","text":"\"Workstream\",\"StartDate\",\"EndDate\",\"BarLabel\",\"Status\"\r\n\"Berths 4 & 5\",\"4/13/2026\",\"5/4/2026\",\"UAT to live\",\"In progress\"\r\n\"New Fork Park W&Y\",\"4/20/2026\",\"5/18/2026\",\"UAT from 27 Apr\",\"Planned\"\r\n\"Endurance yard blocks\",\"4/13/2026\",\"6/1/2026\",\"35% complete\",\"In progress\"\r\n\"Yard marshalling (PRD2)\",\"4/27/2026\",\"6/8/2026\",\"\",\"Planned\"\r\n\"Berth 6 & 7 (PRD2)\",\"5/4/2026\",\"6/15/2026\",\"\",\"Planned\"\r\n\"NRT\",\"8/31/2026\",\"9/21/2026\",\"late Aug\",\"Planned\"\r\n\"Phase 1 to 2 trucks\",\"6/29/2026\",\"9/14/2026\",\"WW retrofit + FXT\",\"Planned\"\r\n"},{"name":"AT Decisions.csv","text":"\"Title\",\"DecisionID\",\"Authority\",\"Options\",\"RecommendedOption\",\"SelectedOption\",\"Status\",\"Rationale\",\"ConditionOwner\",\"ConditionDue\",\"ConditionEvidence\",\"AuditLog\",\"LastUpdated\"\r\n\"Rollout sequencing\",\"AT-D-001\",\"Programme sponsor + Operations (proposed)\",\"Retain baseline rollout | Preserves baseline; dependency exposure remains\nPhase rollout by readiness | Reduces dependency exposure; coordination increases\nDefer rollout | Allows more assurance; delays benefits\",\"Phase rollout by readiness\",\"\",\"Draft\",\"\",\"\",\"\",\"\",\"\",\"6/19/2026\"\r\n\"Supplier change request\",\"AT-D-002\",\"Delegated commercial authority (proposed)\",\"Reject change and retain scope | Protects baseline; may delay supplier delivery\nApprove revised scope | May resolve dependency; cost and scope impact need validation\nRequest revised quotation | Improves evidence; delays decision\",\"Request revised quotation\",\"\",\"Draft\",\"\",\"\",\"\",\"\",\"\",\"6/19/2026\"\r\n\"Operational readiness gate\",\"AT-D-003\",\"Operations + designated safety authority (proposed)\",\"Hold pending evidence | Retains hold; schedule impact\nApprove non-operational preparation only | Preparation only; no live operation authorised\nReturn evidence pack for review | Clarifies gaps; review effort required\",\"Hold pending evidence\",\"\",\"Draft\",\"\",\"\",\"\",\"\",\"\",\"6/19/2026\"\r\n"}];
+</script>
+<script>
+'use strict';
+/* ========================================================================
+   Utilities
+   ======================================================================== */
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s ?? '').replace(/_x0020_/gi, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const isBlank = v => v === null || v === undefined || String(v).trim() === '';
+const num = v => { if (isBlank(v)) return NaN; return Number(String(v).replace(/[,%\s£$€]/g, '')); };
+const pad = n => String(n).padStart(2, '0');
+const isoDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const noonUtc = d => `${isoDay(d)}T12:00:00Z`;
+const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const fmtDay = d => d ? d.toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : '';
+const fmtTime = d => d ? d.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}) : '';
+const CLOSED = ['resolved', 'closed', 'complete', 'completed', 'done', 'cancelled', 'canceled'];
+const isClosed = s => CLOSED.includes(String(s || '').trim().toLowerCase());
+const DEFS = SCHEMA.datasets;
+const DEF = Object.fromEntries(DEFS.map(d => [d.id, d]));
+const ftype = (def, name) => (def.fields.find(f => f.name === name) || {}).type;
+const safeUrl = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16) + ':' + s.length; }
+
+/* Dates: ISO (2026-06-19), or day/month/year in either order. When both parts
+   are 12 or less, the configured order decides (SharePoint CSV exports from a
+   US-locale site use month/day/year). */
+function parseDate(s, order) {
+  if (isBlank(s)) return null;
+  s = String(s).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
+  if (m) {
+    let a = +m[1], b = +m[2], y = +m[3]; if (y < 100) y += 2000;
+    let mo, d;
+    if (a > 12) { d = a; mo = b; } else if (b > 12) { mo = a; d = b; } else if ((order || 'MDY') === 'DMY') { d = a; mo = b; } else { mo = a; d = b; }
+    const dt = new Date(y, mo - 1, d);
+    return isNaN(dt) || dt.getMonth() !== mo - 1 ? null : dt;
+  }
+  return null;
+}
+
+/* RFC 4180 CSV with BOM removal, quoted line breaks and delimiter detection
+   (comma, semicolon or tab, from the header row). */
+function parseCSV(text) {
+  text = String(text).replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/, 1)[0] || '';
+  const count = ch => { let n = 0, q = false; for (const c of first) { if (c === '"') q = !q; else if (!q && c === ch) n++; } return n; };
+  const c1 = count(','), c2 = count(';'), c3 = count('\t');
+  const delim = c2 > c1 && c2 >= c3 ? ';' : c3 > c1 ? '\t' : ',';
+  const out = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
+    if (c === '"') q = true;
+    else if (c === delim) { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f.replace(/\r$/, '')); out.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f.replace(/\r$/, '')); out.push(row); }
+  return out.filter(r => r.some(v => v !== '')).map(r => r.map(v => v.replace(/\r\n/g, '\n')));
+}
+function toCSV(headers, rows) {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  return '\uFEFF' + [headers.map(q).join(','), ...rows.map(r => headers.map(h => q(r[h])).join(','))].join('\r\n') + '\r\n';
+}
+function downloadText(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], {type: type || 'text/csv;charset=utf-8'}));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+function toast(msg, isErr) {
+  const d = document.createElement('div'); if (isErr) d.className = 'err'; d.textContent = msg; $('toast').appendChild(d);
+  while ($('toast').children.length > 3) $('toast').firstChild.remove();
+  setTimeout(() => d.remove(), isErr ? 9000 : 4500);
+}
+
+/* ========================================================================
+   Configuration and state
+   ======================================================================== */
+const CFG_KEY = 'ATRC_CONFIG_V1', CSV_KEY = 'ATRC_CSV_V1';
+const CFG_DEFAULT = {site: '', lists: Object.fromEntries(DEFS.map(d => [d.id, d.list])), dateOrder: 'MDY', remember: false, refresh: 0, actor: ''};
+let CFG = loadCfg();
+function loadCfg() {
+  try { const s = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); return {...CFG_DEFAULT, ...s, lists: {...CFG_DEFAULT.lists, ...(s.lists || {})}}; }
+  catch (e) { return JSON.parse(JSON.stringify(CFG_DEFAULT)); }
+}
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) {} }
+function storedCsv() { try { return JSON.parse(localStorage.getItem(CSV_KEY) || '[]'); } catch (e) { return []; } }
+function storeCsv(files) {
+  if (!CFG.remember) return;
+  const keep = storedCsv().filter(s => !files.some(f => f.name === s.name));
+  try { localStorage.setItem(CSV_KEY, JSON.stringify([...keep, ...files.map(f => ({name: f.name, text: f.text}))])); }
+  catch (e) { toast('Could not remember the CSV files on this device (browser storage is full or blocked).', true); }
+}
+
+const emptyDs = () => ({rows: [], source: {kind: 'none', label: 'No source loaded'}, warnings: [], list: null, file: null});
+const STATE = {
+  data: Object.fromEntries(DEFS.map(d => [d.id, emptyDs()])),
+  extras: [], dupFiles: [],
+  sp: {site: '', title: '', ok: false, user: null, lists: null, digest: '', digestExp: 0, error: ''},
+  view: 'overview', sort: {}, search: {}, blank: {}, decision: null, refreshTimer: null, lastRefresh: null
+};
+
+function hydrate(def, r) {
+  r._d = r._d || {};
+  def.fields.forEach(f => { if (f.type === 'Date' && !r._d[f.name]) { const d = parseDate(r[f.name], CFG.dateOrder); if (d) r._d[f.name] = d; } });
+  return r;
+}
+const keyed = (def, rows) => rows.filter(r => !isBlank(r[def.key]));
+function sortVal(def, r, field) {
+  if (r._d && r._d[field]) return r._d[field].getTime();
+  const t = ftype(def, field), v = r[field];
+  if (t === 'Number') { const n = num(v); return isNaN(n) ? -Infinity : n; }
+  return String(v ?? '').toLowerCase();
+}
+function ordered(def, rows) { const f = def.order || def.key; return [...rows].sort((a, b) => { const x = sortVal(def, a, f), y = sortVal(def, b, f); return x < y ? -1 : x > y ? 1 : 0; }); }
+const latest = def => { const k = ordered(def, keyed(def, STATE.data[def.id].rows)); return k[k.length - 1] || null; };
+
+/* ========================================================================
+   CSV ingestion
+   ======================================================================== */
+function detect(headers, fname) {
+  const hs = new Set(headers.map(norm));
+  const base = norm(String(fname).replace(/\.csv$/i, '').replace(/\s*\(\d+\)$/, '').replace(/\s+\d+$/, ''));
+  let best = null, score = 0;
+  for (const d of DEFS) {
+    let s = d.fields.filter(f => hs.has(norm(f.name))).length / d.fields.length;
+    if (norm(d.list) === base || norm(d.name) === base) s += 0.5;
+    if (!hs.has(norm(d.key))) s -= 1;
+    if (s > score) { score = s; best = d; }
+  }
+  return score >= 0.6 ? best : null;
+}
+function ingest(files, kind) {
+  const report = [], seen = new Map();
+  STATE.dupFiles = STATE.dupFiles.filter(d => !files.some(f => f.name === d.name));
+  // Names that look like copies ("x 1.csv", "x (2).csv") go last, so the original keeps its name.
+  const copy = n => /(\s\d+|\s?\(\d+\))\.\w+$/.test(n) ? 1 : 0;
+  files = [...files].sort((x, y) => copy(x.name) - copy(y.name));
+  for (const f of files) {
+    const h = hash(String(f.text).replace(/^\uFEFF/, ''));
+    if (seen.has(h)) { STATE.dupFiles.push({name: f.name, of: seen.get(h)}); report.push(`${f.name}: identical to ${seen.get(h)}, not loaded again`); continue; }
+    seen.set(h, f.name);
+    const t = parseCSV(f.text);
+    if (!t.length) { report.push(`${f.name}: empty file`); continue; }
+    const headers = t[0].map(x => x.trim());
+    const raw = t.slice(1).map(r => Object.fromEntries(headers.map((hd, i) => [hd, r[i] ?? ''])));
+    const def = detect(headers, f.name);
+    if (!def) {
+      STATE.extras = STATE.extras.filter(x => x.name !== f.name);
+      STATE.extras.push({name: f.name, headers, rows: raw, text: f.text, loadedAt: new Date(), kind});
+      report.push(`${f.name}: columns not recognised; shown as its own table`);
+      continue;
+    }
+    const map = {};
+    headers.forEach(hd => { const fd = def.fields.find(x => norm(x.name) === norm(hd)); if (fd && !Object.values(map).includes(fd.name)) map[hd] = fd.name; });
+    const rows = raw.map(o => { const r = {}; def.fields.forEach(fd => r[fd.name] = ''); for (const k in o) if (map[k]) r[map[k]] = o[k]; return hydrate(def, r); });
+    const missing = def.fields.filter(fd => !Object.values(map).includes(fd.name)).map(fd => fd.name);
+    const extra = headers.filter(hd => !map[hd]);
+    const prev = STATE.data[def.id];
+    const warnings = [];
+    if (missing.length) warnings.push(`Columns missing from ${f.name} (shown blank): ${missing.join(', ')}`);
+    if (extra.length) warnings.push(`Columns in ${f.name} not used by this view: ${extra.join(', ')}`);
+    if (prev.source.kind === 'csv' && prev.source.label !== f.name && files.includes(prev.file)) warnings.push(`${prev.source.label} was also loaded for ${def.name}; ${f.name} replaced it`);
+    STATE.data[def.id] = {rows, source: {kind, label: f.name, loadedAt: new Date()}, warnings, list: null, file: f};
+    report.push(`${f.name}: loaded as ${def.name} (${rows.length} rows, ${keyed(def, rows).length} keyed)`);
+  }
+  return report;
+}
+function loadSample() { ingest(SAMPLES, 'sample'); }
+function readFiles(fileList) {
+  return Promise.all([...fileList].filter(f => /\.(csv|txt|tsv)$/i.test(f.name) || /csv|text/.test(f.type)).map(f => new Promise((res, rej) => {
+    const r = new FileReader(); r.onload = () => res({name: f.name, text: r.result}); r.onerror = () => rej(r.error); r.readAsText(f);
+  })));
+}
+async function loadCsvFiles(fileList) {
+  const files = await readFiles(fileList);
+  if (!files.length) { toast('No CSV files found in that selection.', true); return; }
+  const report = ingest(files, 'csv');
+  storeCsv(files.filter(f => !STATE.dupFiles.some(d => d.name === f.name)));
+  STATE.lastReport = report;
+  toast(report.length + ' file(s) processed. See Data sources for details.');
+  render();
+}
+
+/* ========================================================================
+   SharePoint REST (same-origin, signed-in user's own permissions)
+   ======================================================================== */
+const lp = title => `${STATE.sp.site}/_api/web/lists/getbytitle('${encodeURIComponent(String(title).replace(/'/g, "''"))}')`;
+async function digest() {
+  if (STATE.sp.digest && Date.now() < STATE.sp.digestExp) return STATE.sp.digest;
+  const r = await fetch(STATE.sp.site + '/_api/contextinfo', {method: 'POST', credentials: 'same-origin', headers: {Accept: 'application/json;odata=nometadata'}});
+  if (!r.ok) throw new Error(`Could not get a request digest (HTTP ${r.status}). You may not have edit rights on this site.`);
+  const j = await r.json();
+  STATE.sp.digest = j.FormDigestValue; STATE.sp.digestExp = Date.now() + ((j.FormDigestTimeoutSeconds || 1800) - 60) * 1000;
+  return STATE.sp.digest;
+}
+async function spReq(url, opt) {
+  opt = opt || {};
+  const method = opt.method || 'GET';
+  const h = {Accept: 'application/json;odata=nometadata', ...(opt.headers || {})};
+  if (method !== 'GET') { h['X-RequestDigest'] = await digest(); if (opt.body !== undefined) h['Content-Type'] = 'application/json;odata=verbose'; }
+  const r = await fetch(url, {method, credentials: 'same-origin', headers: h, body: opt.body === undefined ? undefined : JSON.stringify(opt.body)});
+  if (!r.ok) {
+    let m = '';
+    try { const j = await r.json(); const e = j['odata.error'] || j.error; m = e && e.message ? (e.message.value || e.message) : ''; } catch (e) {}
+    const err = new Error(`HTTP ${r.status}${m ? ': ' + m : ''}`); err.status = r.status; throw err;
+  }
+  const t = await r.text(); return t ? JSON.parse(t) : null;
+}
+async function detectSite() {
+  const tryWeb = async base => {
+    try {
+      const r = await fetch(base.replace(/\/+$/, '') + '/_api/web?$select=Url,Title', {credentials: 'same-origin', headers: {Accept: 'application/json;odata=nometadata'}});
+      if (!r.ok) return null; const j = await r.json(); return j && j.Url ? j : null;
+    } catch (e) { return null; }
+  };
+  if (CFG.site) { const w = await tryWeb(CFG.site); if (w) return w; throw new Error(`Could not reach the SharePoint site ${CFG.site}. Check the URL and that you are signed in.`); }
+  if (!/^https?:$/.test(location.protocol)) return null;
+  if (typeof _spPageContextInfo !== 'undefined' && _spPageContextInfo.webAbsoluteUrl) { const w = await tryWeb(_spPageContextInfo.webAbsoluteUrl); if (w) return w; }
+  const parts = location.pathname.split('/').filter(Boolean); parts.pop();
+  const tried = new Set();
+  for (let n = parts.length; n >= 0 && tried.size < 6; n--) {
+    const base = location.origin + (n ? '/' + parts.slice(0, n).join('/') : '');
+    if (tried.has(base)) continue; tried.add(base);
+    const w = await tryWeb(base); if (w) return w;
+  }
+  return null;
+}
+async function connectSite() {
+  STATE.sp = {...STATE.sp, ok: false, site: '', title: '', user: null, lists: null, digest: '', error: ''};
+  const web = await detectSite();
+  if (!web) return false;
+  STATE.sp.site = web.Url.replace(/\/+$/, ''); STATE.sp.title = web.Title; STATE.sp.ok = true;
+  try { STATE.sp.user = await spReq(STATE.sp.site + '/_api/web/currentuser?$select=Title,Email,Id'); } catch (e) {}
+  await refreshListCatalogue();
+  return true;
+}
+async function refreshListCatalogue() {
+  try { const j = await spReq(STATE.sp.site + "/_api/web/lists?$select=Title,ItemCount,BaseTemplate&$filter=Hidden eq false"); STATE.sp.lists = j.value || []; }
+  catch (e) { STATE.sp.lists = null; }
+}
+const listExists = title => !STATE.sp.lists || STATE.sp.lists.some(l => l.Title.toLowerCase() === String(title).toLowerCase());
+const listInfo = title => spReq(lp(title) + '?$select=Title,Id,ItemCount,DefaultDisplayFormUrl,DefaultNewFormUrl,DefaultViewUrl,ListItemEntityTypeFullName');
+async function listFields(title) {
+  const j = await spReq(lp(title) + '/fields?$select=InternalName,EntityPropertyName,Title,TypeAsString,LookupField,Hidden,ReadOnlyField&$filter=Hidden eq false');
+  return j.value || [];
+}
+function mapFields(def, fields) {
+  const m = {}, missing = [], used = new Set();
+  const usable = fields.filter(f => !f.ReadOnlyField || f.InternalName === 'Title');
+  for (const fd of def.fields) {
+    const n = norm(fd.name);
+    const f = [x => norm(x.Title) === n, x => norm(x.InternalName) === n, x => norm(x.EntityPropertyName) === n]
+      .map(p => usable.find(x => p(x) && !used.has(x.InternalName))).find(Boolean);
+    if (f) { m[fd.name] = f; used.add(f.InternalName); } else missing.push(fd.name);
+  }
+  return {m, missing};
+}
+async function listItems(title, map) {
+  const sel = ['ID', 'Modified', 'FieldValuesAsText'], exp = ['FieldValuesAsText'];
+  for (const k in map) {
+    const f = map[k], p = f.EntityPropertyName || f.InternalName;
+    if (/^User/.test(f.TypeAsString)) { sel.push(p + '/Title'); exp.push(p); }
+    else if (/^Lookup/.test(f.TypeAsString)) { sel.push(p + '/' + (f.LookupField || 'Title')); exp.push(p); }
+    else sel.push(p);
+  }
+  let url = lp(title) + `/items?$select=${[...new Set(sel)].join(',')}&$expand=${[...new Set(exp)].join(',')}&$top=2000`;
+  const out = []; let guard = 0;
+  while (url && guard++ < 100) { const j = await spReq(url); out.push(...(j.value || [])); url = j['odata.nextLink'] || j['@odata.nextLink'] || null; }
+  return out;
+}
+function fromItem(def, map, it) {
+  const r = {_id: it.ID, _modified: it.Modified, _d: {}};
+  const fv = it.FieldValuesAsText || {};
+  for (const fd of def.fields) {
+    const f = map[fd.name]; if (!f) { r[fd.name] = ''; continue; }
+    const p = f.EntityPropertyName || f.InternalName, v = it[p], t = f.TypeAsString;
+    let s;
+    if (t === 'DateTime') { s = v ? (fv[p] || fv[f.InternalName] || fv[f.InternalName.replace(/_/g, '_x005f_')] || fmtDay(new Date(v))) : ''; if (v) r._d[fd.name] = new Date(v); }
+    else if (t === 'Boolean') s = v === true ? 'True' : v === false ? 'False' : '';
+    else if (/^User|^Lookup/.test(t)) { const look = /^User/.test(t) ? 'Title' : (f.LookupField || 'Title'); const arr = Array.isArray(v) ? v : (v && v.results) ? v.results : v ? [v] : []; s = arr.map(x => x && x[look]).filter(Boolean).join('; '); }
+    else if (Array.isArray(v)) s = v.join('; ');
+    else if (v && typeof v === 'object') s = v.Url || v.Label || v.Description || '';
+    else s = v === null || v === undefined ? '' : String(v);
+    r[fd.name] = s;
+  }
+  return hydrate(def, r);
+}
+async function loadFromSharePoint(def) {
+  const title = CFG.lists[def.id];
+  const [info, fields] = await Promise.all([listInfo(title), listFields(title)]);
+  const {m, missing} = mapFields(def, fields);
+  const rows = (await listItems(title, m)).map(it => fromItem(def, m, it));
+  STATE.data[def.id] = {
+    rows, source: {kind: 'sharepoint', label: title, loadedAt: new Date()},
+    warnings: missing.length ? [`List "${title}" has no column for: ${missing.join(', ')} (shown blank). "Create or repair lists" adds them.`] : [],
+    list: {title, info, fields, map: m}, file: null
+  };
+}
+async function loadAllSharePoint(opts) {
+  opts = opts || {};
+  const results = [];
+  for (const def of DEFS) {
+    const title = CFG.lists[def.id];
+    if (!title) continue;
+    if (!listExists(title)) {
+      if (opts.reportMissing) results.push(`${def.name}: list "${title}" not found on this site`);
+      continue;
+    }
+    try { await loadFromSharePoint(def); results.push(`${def.name}: ${STATE.data[def.id].rows.length} items from "${title}"`); }
+    catch (e) { STATE.data[def.id] = {...emptyDs(), source: {kind: 'error', label: title, loadedAt: new Date()}, warnings: [`Could not read list "${title}": ${e.message}`]}; results.push(`${def.name}: ${e.message}`); }
+  }
+  STATE.lastRefresh = new Date();
+  return results;
+}
+
+/* Values written to SharePoint, by the list column's actual type. */
+function toSp(f, v, d) {
+  const t = f.TypeAsString;
+  if (t === 'DateTime') { if (isBlank(v) && !d) return {v: null}; const dt = d || parseDate(v, CFG.dateOrder); return dt ? {v: noonUtc(dt)} : {skip: `"${v}" is not a date`}; }
+  if (t === 'Number' || t === 'Currency') { if (isBlank(v)) return {v: null}; const n = num(v); return isNaN(n) ? {skip: `"${v}" is not a number`} : {v: n}; }
+  if (t === 'Boolean') return {v: /^(true|yes|y|1)$/i.test(String(v ?? '').trim())};
+  if (t === 'MultiChoice') return {v: {__metadata: {type: 'Collection(Edm.String)'}, results: String(v ?? '').split(';').map(s => s.trim()).filter(Boolean)}};
+  if (/^User|^Lookup|^Taxonomy|^URL|^Computed|^Calculated/.test(t)) return {skip: `column type ${t} is not written by this page`};
+  const s = String(v ?? '');
+  if (t === 'Text' && s.length > 255) return {skip: 'longer than 255 characters'};
+  return {v: s};
+}
+function itemBody(def, list, r, onSkip) {
+  const body = {__metadata: {type: list.info.ListItemEntityTypeFullName}};
+  for (const fd of def.fields) {
+    const f = list.map[fd.name]; if (!f) continue;
+    const res = toSp(f, r[fd.name], r._d && r._d[fd.name]);
+    if (res.skip) { onSkip && onSkip(fd.name, res.skip); continue; }
+    body[f.EntityPropertyName || f.InternalName] = res.v;
+  }
+  const titleMapped = Object.values(list.map).some(f => f.InternalName === 'Title');
+  if (!titleMapped && list.fields.some(f => f.InternalName === 'Title')) body.Title = String(r[def.key] ?? '').slice(0, 255);
+  return body;
+}
+async function pushToList(def, includeBlank, onProgress) {
+  const title = CFG.lists[def.id];
+  const [info, fields] = await Promise.all([listInfo(title), listFields(title)]);
+  const {m} = mapFields(def, fields);
+  const keyF = m[def.key];
+  if (!keyF) throw new Error(`List "${title}" has no ${def.key} column. Use "Create or repair lists" first.`);
+  const list = {title, info, fields, map: m};
+  const byKey = new Map();
+  (await listItems(title, {[def.key]: keyF})).forEach(it => { const k = String(it[keyF.EntityPropertyName] ?? '').trim(); if (k && !byKey.has(k)) byKey.set(k, it.ID); });
+  const rows = STATE.data[def.id].rows.filter(r => includeBlank || !isBlank(r[def.key]));
+  const out = {created: 0, updated: 0, failed: [], skipped: []};
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i], key = String(r[def.key] ?? '').trim();
+    const body = itemBody(def, list, r, (col, why) => out.skipped.push(`${key || 'row ' + (i + 1)} · ${col}: ${why}`));
+    try {
+      if (key && byKey.has(key)) { await spReq(lp(title) + `/items(${byKey.get(key)})`, {method: 'POST', headers: {'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*'}, body}); out.updated++; }
+      else { const res = await spReq(lp(title) + '/items', {method: 'POST', body}); out.created++; if (key && res) byKey.set(key, res.ID || res.Id); }
+    } catch (e) { out.failed.push(`${key || 'row ' + (i + 1)}: ${e.message}`); }
+    onProgress && onProgress(i + 1, rows.length);
+  }
+  return out;
+}
+const escX = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function fieldXml(fd) {
+  const n = fd.name.replace(/[^A-Za-z0-9]/g, '');
+  const a = `Name="${n}" StaticName="${n}" DisplayName="${escX(fd.name)}"`;
+  switch (fd.type) {
+    case 'Note': return `<Field Type="Note" ${a} NumLines="6" RichText="FALSE" />`;
+    case 'Number': return `<Field Type="Number" ${a} />`;
+    case 'Date': return `<Field Type="DateTime" ${a} Format="DateOnly" />`;
+    case 'Boolean': return `<Field Type="Boolean" ${a}><Default>0</Default></Field>`;
+    case 'Choice': return `<Field Type="Choice" ${a} Format="Dropdown" FillInChoice="TRUE"><CHOICES>${(fd.choices || []).map(c => `<CHOICE>${escX(c)}</CHOICE>`).join('')}</CHOICES></Field>`;
+    default: return `<Field Type="Text" ${a} MaxLength="255" />`;
+  }
+}
+async function ensureList(def) {
+  const title = CFG.lists[def.id] || def.list;
+  let created = false;
+  try { await listInfo(title); }
+  catch (e) {
+    if (e.status !== 404) throw e;
+    await spReq(STATE.sp.site + '/_api/web/lists', {method: 'POST', body: {__metadata: {type: 'SP.List'}, Title: title, BaseTemplate: 100, Description: 'AT Reporting Centre: ' + def.name, AllowContentTypes: true}});
+    created = true;
+  }
+  try { await spReq(lp(title) + "/fields/getbyinternalnameortitle('Title')", {method: 'POST', headers: {'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*'}, body: {__metadata: {type: 'SP.Field'}, Required: false}}); } catch (e) {}
+  const {missing} = mapFields(def, await listFields(title));
+  for (const name of missing) {
+    const fd = def.fields.find(f => f.name === name);
+    await spReq(lp(title) + '/fields/createfieldasxml', {method: 'POST', body: {parameters: {__metadata: {type: 'SP.XmlSchemaFieldCreationInformation'}, SchemaXml: fieldXml(fd), Options: 25}}});
+  }
+  return {title, created, added: missing};
+}
+
+/* ========================================================================
+   Data quality rules (findings only: source values are never changed)
+   ======================================================================== */
+function findings() {
+  const out = [];
+  const add = (sev, ds, title, detail) => out.push({sev, ds, title, detail});
+  const D = id => STATE.data[id];
+  const loaded = id => D(id).source.kind !== 'none' && D(id).source.kind !== 'error';
+  const today = today0();
+  for (const def of DEFS) {
+    const ds = D(def.id);
+    ds.warnings.forEach(w => add(ds.source.kind === 'error' ? 'High' : 'Medium', def.name, 'Source', w));
+    if (!loaded(def.id)) continue;
+    const blank = ds.rows.length - keyed(def, ds.rows).length;
+    if (blank) add('Info', def.name, 'Blank-key rows', `${blank} row(s) have no ${def.key}. They are kept, shown on request, and left out of summaries.`);
+    const seen = {}; keyed(def, ds.rows).forEach(r => { const k = String(r[def.key]).trim(); seen[k] = (seen[k] || 0) + 1; });
+    const dups = Object.keys(seen).filter(k => seen[k] > 1);
+    if (dups.length) add('Medium', def.name, 'Duplicate keys', `${def.key} repeated: ${dups.join(', ')}. Summaries use the latest record.`);
+    def.fields.filter(f => f.type === 'Number').forEach(f => {
+      const bad = keyed(def, ds.rows).filter(r => !isBlank(r[f.name]) && isNaN(num(r[f.name])));
+      if (bad.length) add('Medium', def.name, 'Non-numeric values', `${f.name} has values that are not numbers: ${bad.slice(0, 3).map(r => `${r[def.key]} = "${r[f.name]}"`).join('; ')}.`);
+    });
+    def.fields.filter(f => f.type === 'Date').forEach(f => {
+      const bad = keyed(def, ds.rows).filter(r => !isBlank(r[f.name]) && !(r._d && r._d[f.name]));
+      if (bad.length) add('Medium', def.name, 'Unreadable dates', `${f.name} could not be read as a date for ${bad.slice(0, 3).map(r => r[def.key]).join(', ')}.`);
+    });
+    if ((def.id === 'weekly' || def.id === 'monthly') && keyed(def, ds.rows).length < 2) add('Info', def.name, 'History', `Only ${keyed(def, ds.rows).length} keyed record(s). Trends cannot be established yet.`);
+  }
+  STATE.dupFiles.forEach(d => add('Info', 'Source files', 'Duplicate export', `${d.name} is byte-identical to ${d.of}; it was not loaded a second time.`));
+  STATE.extras.forEach(x => add('Info', 'Source files', 'Unrecognised CSV', `${x.name} does not match a known dataset; it is shown as its own table.`));
+
+  const pctOver = (id, fields) => keyed(DEF[id], D(id).rows).forEach(r => fields.forEach(f => {
+    const n = num(r[f]); if (!isNaN(n) && /%/.test(r[f]) && n > 100) add('High', DEF[id].name, 'Percentage over 100%', `${r[DEF[id].key]}: ${f} = ${r[f]}. Verify the scaling; the value is shown as supplied.`);
+  }));
+  if (loaded('weekly')) {
+    pctOver('weekly', ['Utilisation', 'ShiftTargetUtilisation']);
+    keyed(DEF.weekly, D('weekly').rows).forEach(r => { if (r._d.WeekStartDate && r._d.WeekEndDate && r._d.WeekEndDate < r._d.WeekStartDate) add('Medium', 'Weekly Ops', 'Week dates', `${r.WeekKey}: WeekEndDate is before WeekStartDate.`); });
+  }
+  if (loaded('monthly')) {
+    pctOver('monthly', ['MIR']);
+    keyed(DEF.monthly, D('monthly').rows).forEach(r => {
+      const t = num(r.TotalContainers), g = num(r.MonthTarget), v = num(r.VarianceToTarget);
+      if ([t, g, v].every(x => !isNaN(x)) && v !== t - g && v !== g - t) add('Medium', 'Monthly Performance', 'Variance to target', `${r.MonthKey}: target ${r.MonthTarget}, containers ${r.TotalContainers}, variance ${r.VarianceToTarget}. Expected ${t - g}. Verify the formula and units.`);
+    });
+  }
+  if (loaded('blockers')) {
+    const st = DEF.blockers.fields.find(f => f.name === 'Status').choices.map(s => s.toLowerCase());
+    const cat = DEF.blockers.fields.find(f => f.name === 'Category').choices.map(s => s.toLowerCase());
+    keyed(DEF.blockers, D('blockers').rows).forEach(r => {
+      const id = r.BlockerID;
+      if (st.includes(String(r.Category).toLowerCase()) || cat.includes(String(r.Status).toLowerCase())) add('High', 'Blockers', 'Category and status look swapped', `${id}: Category = ${r.Category || '(blank)'}, Status = ${r.Status || '(blank)'}. Confirm the column mapping; no status is inferred.`);
+      if (!isClosed(r.Status) && (isBlank(r.Owner) || isBlank(r.DueDate))) add('High', 'Blockers', 'Missing accountability', `${id} has no ${[isBlank(r.Owner) ? 'Owner' : '', isBlank(r.DueDate) ? 'DueDate' : ''].filter(Boolean).join(' or ')}.`);
+      if (!isClosed(r.Status) && r._d.DueDate && r._d.DueDate < today) add('High', 'Blockers', 'Overdue', `${id} was due ${fmtDay(r._d.DueDate)} and is not resolved.`);
+      const zero = ['Description', 'Impact', 'Mitigation'].filter(f => String(r[f]).trim() === '0');
+      if (zero.length) add('Medium', 'Blockers', 'Placeholder text', `${id}: ${zero.join(', ')} recorded as 0.`);
+      const e1 = String(r.Escalated).toLowerCase(), e2 = String(r.Escalated1).toLowerCase();
+      if (e1 && e2 && ((e1 === 'yes') !== (e2 === 'true'))) add('Info', 'Blockers', 'Escalation flags disagree', `${id}: Escalated = ${r.Escalated}, Escalated1 = ${r.Escalated1}.`);
+    });
+  }
+  if (loaded('audit')) keyed(DEF.audit, D('audit').rows).forEach(r => {
+    const ok = String(r.RunStatus).toLowerCase() === 'success';
+    if (ok && num(r.RecordCount) === 0) add('Medium', 'Audit Evidence', 'Success with no records', `${r.EvidenceID}: RunStatus = Success with RecordCount = 0. This does not show that data was processed.`);
+    if (ok && num(r.ErrorCount) > 0) add('High', 'Audit Evidence', 'Success with errors', `${r.EvidenceID}: RunStatus = Success but ErrorCount = ${r.ErrorCount}.`);
+    if (String(r.PerformedBy).trim() === '0') add('Medium', 'Audit Evidence', 'Placeholder text', `${r.EvidenceID}: PerformedBy recorded as 0.`);
+  });
+  if (loaded('boardpack')) keyed(DEF.boardpack, D('boardpack').rows).forEach(r => {
+    if (String(r.RunStatus).toLowerCase() === 'success' && !safeUrl(r.PPTXUrl) && !safeUrl(r.PDFUrl)) add('High', 'BoardPack Runs', 'Output not evidenced', `${r.RunID}: RunStatus = Success but PPTXUrl and PDFUrl are blank.`);
+    if (!isBlank(r.EvidenceLink) && !safeUrl(r.EvidenceLink)) add('Medium', 'BoardPack Runs', 'Evidence link', `${r.RunID}: EvidenceLink = "${r.EvidenceLink}" is not a link.`);
+  });
+  if (loaded('roadmap')) keyed(DEF.roadmap, D('roadmap').rows).forEach(r => {
+    if (r._d.StartDate && r._d.EndDate && r._d.EndDate < r._d.StartDate) add('Medium', 'Roadmap', 'Dates', `${r.Workstream}: EndDate is before StartDate.`);
+    if (r._d.EndDate && r._d.EndDate < today && !isClosed(r.Status)) add('Medium', 'Roadmap', 'Past end date', `${r.Workstream} ended ${fmtDay(r._d.EndDate)}; status is ${r.Status || '(blank)'}.`);
+  });
+  if (loaded('decisions')) keyed(DEF.decisions, D('decisions').rows).forEach(r => {
+    if (r.Status === 'Approved with conditions') {
+      if (isBlank(r.ConditionOwner) || isBlank(r.ConditionDue)) add('High', 'Decisions', 'Condition not owned', `${r.DecisionID}: approved with conditions but no condition owner or due date.`);
+      else if (r._d.ConditionDue && r._d.ConditionDue < today) add('High', 'Decisions', 'Condition overdue', `${r.DecisionID}: condition was due ${fmtDay(r._d.ConditionDue)} and is not verified.`);
+    }
+  });
+  const rank = {High: 0, Medium: 1, Info: 2};
+  return out.sort((a, b) => rank[a.sev] - rank[b.sev]);
+}
+
+/* ========================================================================
+   Rendering helpers
+   ======================================================================== */
+const VIEWS = [
+  ['overview', 'Overview'], ['weekly', 'Weekly Ops'], ['monthly', 'Monthly'], ['blockers', 'Blockers'], ['issues', 'Top Issues'],
+  ['roadmap', 'Roadmap'], ['decisions', 'Decisions'], ['audit', 'Audit Evidence'], ['boardpack', 'Board Packs'], ['quality', 'Data quality'], ['sources', 'Data sources']
+];
+const KIND = {sharepoint: ['live', 'SharePoint list'], csv: ['csv', 'CSV file'], sample: ['sample', 'Sample data'], none: ['none', 'No data'], error: ['error', 'Error']};
+function sourcePill(ds) { const k = KIND[ds.source.kind] || KIND.none; return `<span class="pill ${k[0]}">${esc(k[1])}</span>`; }
+function card(label, value, sub, cls) { return `<div class="card ${cls || ''}"><small>${esc(label)}</small><div class="value">${isBlank(value) ? '—' : esc(value)}</div><small>${esc(sub || '')}</small></div>`; }
+function finding(t, s, sev) { return `<div class="finding">${sev ? `<span class="pill ${sev.toLowerCase()}">${esc(sev)}</span> ` : ''}<strong>${esc(t)}</strong><p>${esc(s)}</p></div>`; }
+function cell(def, name, v) {
+  if (isBlank(v)) return '<td class="empty"></td>';
+  const u = safeUrl(v);
+  if (u) return `<td><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.length > 60 ? u.slice(0, 57) + '…' : u)}</a></td>`;
+  if (name === 'Owner' && String(v).includes(';')) return `<td>${String(v).split(';').map(s => esc(s.trim())).filter(Boolean).join('<br>')}</td>`;
+  return `<td${def && ftype(def, name) === 'Note' ? ' class="long"' : ''}>${esc(v)}</td>`;
+}
+function itemLink(ds, r) {
+  if (!ds.list || !r._id || !ds.list.info.DefaultDisplayFormUrl) return '';
+  return `${location.origin}${ds.list.info.DefaultDisplayFormUrl}?ID=${encodeURIComponent(r._id)}`;
+}
+function statusLine() {
+  const kinds = new Set(DEFS.map(d => STATE.data[d.id].source.kind).filter(k => k !== 'none'));
+  let s;
+  if (!kinds.size) s = '<span class="pill none">No data loaded</span>';
+  else if (kinds.size === 1 && kinds.has('sharepoint')) s = `<span class="pill live">Live</span> SharePoint: <b>${esc(STATE.sp.title)}</b>`;
+  else if (kinds.size === 1 && kinds.has('sample')) s = '<span class="pill sample">Sample data, not live</span>';
+  else if (kinds.size === 1 && kinds.has('csv')) s = '<span class="pill csv">CSV files</span> loaded on this device';
+  else s = `<span class="pill csv">Mixed sources</span> ${[...kinds].map(k => (KIND[k] || KIND.none)[1]).join(' + ')}`;
+  if (STATE.lastRefresh && kinds.has('sharepoint')) s += ` · refreshed ${fmtTime(STATE.lastRefresh)}${CFG.refresh ? ` · every ${CFG.refresh} min` : ''}`;
+  if (STATE.sp.user) s += `<br><small>Signed in as ${esc(STATE.sp.user.Title)}</small>`;
+  $('status').innerHTML = s;
+}
+function renderNav() {
+  const nq = findings().filter(f => f.sev === 'High').length;
+  const extra = STATE.extras.map((x, i) => [`x${i}`, x.name.replace(/\.csv$/i, '')]);
+  $('nav').innerHTML = [...VIEWS, ...extra].map(([id, label]) =>
+    `<button type="button" data-view="${esc(id)}" ${STATE.view === id ? 'aria-current="page"' : ''}>${esc(label)}${id === 'quality' && nq ? ` (${nq})` : ''}</button>`).join('');
+}
+function go(view) { if (location.hash !== '#/' + view) location.hash = '#/' + view; else render(); }
+
+/* Simple accessible SVG column chart, with a target marker per column. */
+function columnChart(title, items, unit) {
+  items = items.slice(-12);
+  const W = 640, H = 230, L = 52, R = 10, T = 14, B = 44;
+  const vals = items.flatMap(i => [i.value, i.target]).filter(v => !isNaN(v));
+  const max = Math.max(1, ...vals) * 1.08;
+  const bw = (W - L - R) / Math.max(1, items.length), y = v => T + (H - T - B) * (1 - v / max);
+  const bars = items.map((it, i) => {
+    const x = L + i * bw + bw * 0.18, w = bw * 0.64;
+    let s = isNaN(it.value) ? '' : `<rect x="${x}" y="${y(it.value)}" width="${w}" height="${Math.max(0, H - B - y(it.value))}" fill="#009bde" rx="2"><title>${esc(it.label)}: ${esc(it.value)}${unit ? ' ' + esc(unit) : ''}</title></rect>`;
+    if (!isNaN(it.target)) s += `<line x1="${x - 4}" x2="${x + w + 4}" y1="${y(it.target)}" y2="${y(it.target)}" stroke="#002e6d" stroke-width="3"><title>Target ${esc(it.target)}</title></line>`;
+    return s + `<text x="${x + w / 2}" y="${H - B + 16}" font-size="11" text-anchor="middle" fill="#526378">${esc(String(it.label).slice(0, 12))}</text>`;
+  }).join('');
+  const ticks = [0, max / 2, max].map(v => `<text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="#526378">${Math.round(v).toLocaleString()}</text><line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e1e6ec"/>`).join('');
+  return `<figure class="chart"><figcaption>${esc(title)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${ticks}${bars}</svg>
+    <div class="legend"><span><i style="background:#009bde"></i>Actual</span><span><i style="background:#002e6d;height:3px;vertical-align:3px"></i>Target</span></div></figure>`;
+}
+
+function datasetTable(def, ds, idPrefix) {
+  const st = STATE.sort[def.id] || {col: def.order || def.key, dir: 1};
+  const q = (STATE.search[def.id] || '').toLowerCase();
+  let rows = STATE.blank[def.id] ? ds.rows : keyed(def, ds.rows);
+  if (q) rows = rows.filter(r => def.fields.some(f => String(r[f.name] ?? '').toLowerCase().includes(q)));
+  rows = [...rows].sort((a, b) => { const x = sortVal(def, a, st.col), y = sortVal(def, b, st.col); return (x < y ? -1 : x > y ? 1 : 0) * st.dir; });
+  const sp = ds.source.kind === 'sharepoint';
+  const head = def.fields.map(f => `<th scope="col" aria-sort="${st.col === f.name ? (st.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${esc(def.id)}|${esc(f.name)}">${esc(f.name)}${st.col === f.name ? (st.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('') + (sp ? '<th scope="col">Item</th>' : '');
+  const body = rows.map(r => `<tr class="${isBlank(r[def.key]) ? 'blankkey' : ''}">${def.fields.map(f => cell(def, f.name, r[f.name])).join('')}${sp ? `<td>${itemLink(ds, r) ? `<a href="${esc(itemLink(ds, r))}" target="_blank" rel="noopener">Open</a>` : ''}</td>` : ''}</tr>`).join('')
+    || `<tr><td colspan="${def.fields.length + (sp ? 1 : 0)}">No matching rows</td></tr>`;
+  return `<p class="muted" aria-live="polite"><small>${rows.length} row(s) shown</small></p><div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function datasetSection(def) {
+  const ds = STATE.data[def.id];
+  const sp = ds.source.kind === 'sharepoint' && ds.list;
+  const newUrl = sp && ds.list.info.DefaultNewFormUrl ? location.origin + ds.list.info.DefaultNewFormUrl : '';
+  const viewUrl = sp && ds.list.info.DefaultViewUrl ? location.origin + ds.list.info.DefaultViewUrl : '';
+  return `<section class="panel"><h2>${esc(def.name)} records</h2>
+    <p>${sourcePill(ds)} <small>${esc(ds.source.label)}${ds.source.loadedAt ? ' · loaded ' + esc(fmtTime(ds.source.loadedAt)) : ''}</small></p>
+    ${ds.warnings.map(w => `<div class="notice">${esc(w)}</div>`).join('')}
+    <div class="toolbar noprint">
+      <input type="search" data-search="${esc(def.id)}" aria-label="Filter ${esc(def.name)} records" placeholder="Filter records" value="${esc(STATE.search[def.id] || '')}">
+      <label class="inline"><input type="checkbox" data-blank="${esc(def.id)}" ${STATE.blank[def.id] ? 'checked' : ''}> Include blank-key rows</label>
+      <button type="button" data-export="${esc(def.id)}">Download CSV</button>
+      ${newUrl ? `<a class="btnlink" href="${esc(newUrl)}" target="_blank" rel="noopener">New item in SharePoint</a>` : ''}
+      ${viewUrl ? `<a href="${esc(viewUrl)}" target="_blank" rel="noopener">Open list</a>` : ''}
+    </div>
+    <div id="tbl-${esc(def.id)}">${datasetTable(def, ds)}</div></section>`;
+}
+function emptyState(def) {
+  return `<div class="notice info"><strong>No ${esc(def.name)} data loaded.</strong> Load a CSV export of the "${esc(def.list)}" list or connect the SharePoint list in <a href="#/sources">Data sources</a>.</div>`;
+}
+
+/* ========================================================================
+   Views
+   ======================================================================== */
+function viewOverview() {
+  const w = latest(DEF.weekly), m = latest(DEF.monthly);
+  const anySample = DEFS.some(d => STATE.data[d.id].source.kind === 'sample');
+  const noData = DEFS.every(d => ['none', 'error'].includes(STATE.data[d.id].source.kind));
+  let h = '';
+  if (anySample) h += `<div class="notice"><strong>Sample data, not live reporting.</strong> These are the original AT CSV exports dated 19 June 2026, plus example issues, roadmap and decisions. Zeros, blanks and unusual values are kept as supplied. Load your own CSVs or connect SharePoint lists in <a href="#/sources">Data sources</a>.</div>`;
+  if (noData) h += `<div class="notice info"><strong>No data loaded yet.</strong> ${STATE.sp.ok ? `None of the AT lists were found on <b>${esc(STATE.sp.title)}</b>.` : ''} Go to <a href="#/sources">Data sources</a> to load CSV files${STATE.sp.ok ? ', create the SharePoint lists' : ''} or view sample data.</div>`;
+  const wk = keyed(DEF.weekly, STATE.data.weekly.rows), mk = keyed(DEF.monthly, STATE.data.monthly.rows);
+  if (w) h += `<section class="panel"><h2>Weekly operations · ${esc(w.WeekLabel || w.WeekKey)}</h2><p><small>${esc(w.WeekStartDate)} – ${esc(w.WeekEndDate)} · Data status: ${esc(w.DataStatus || '(blank)')} · ${sourcePill(STATE.data.weekly)}</small></p>
+    <div class="grid">${card('Containers', w.TotalContainers, 'Source target: ' + (w.ShiftTargetContainers || '—'))}${card('Avg AT MPH', w.AvgMPH, 'Source target: ' + (w.ShiftTargetMPH || '—'))}${card('Utilisation', w.Utilisation, 'Source target: ' + (w.ShiftTargetUtilisation || '—'))}${card('Average cycle', w.AvgCycle, 'Unit not supplied')}</div>
+    ${wk.length > 1 ? columnChart('Containers by week', ordered(DEF.weekly, wk).map(r => ({label: r.WeekLabel || r.WeekKey, value: num(r.TotalContainers), target: num(r.ShiftTargetContainers)}))) : '<p class="muted"><small>A weekly trend appears once there are two or more keyed weeks.</small></p>'}
+    <button type="button" data-go="weekly">Weekly records</button></section>`;
+  if (m) h += `<section class="panel"><h2>Monthly performance · ${esc(m.Month || m.MonthKey)}</h2><p><small>${sourcePill(STATE.data.monthly)}</small></p>
+    <div class="grid">${card('Containers', m.TotalContainers)}${card('TEU', m.TEU)}${card('Month target', m.MonthTarget, 'Unit not supplied')}${card('Variance to target', m.VarianceToTarget, 'As recorded')}${card('MIR', m.MIR)}</div>
+    ${mk.length > 1 ? columnChart('Containers by month', ordered(DEF.monthly, mk).map(r => ({label: r.Month || r.MonthKey, value: num(r.TotalContainers), target: num(r.MonthTarget)}))) : '<p class="muted"><small>A monthly trend appears once there are two or more keyed months.</small></p>'}
+    <button type="button" data-go="monthly">Monthly records</button></section>`;
+  const b = keyed(DEF.blockers, STATE.data.blockers.rows), open = b.filter(r => !isClosed(r.Status));
+  const hi = open.filter(r => /high|critical/i.test(r.Severity)), od = open.filter(r => r._d.DueDate && r._d.DueDate < today0()), no = open.filter(r => isBlank(r.Owner));
+  const dec = keyed(DEF.decisions, STATE.data.decisions.rows);
+  const awaiting = dec.filter(r => r.Status === 'Awaiting approval'), cond = dec.filter(r => r.Status === 'Approved with conditions');
+  const a = latest(DEF.audit), bp = latest(DEF.boardpack);
+  const f = findings(), fh = f.filter(x => x.sev === 'High').length;
+  h += `<section class="panel"><h2>Blockers, decisions and assurance</h2><div class="grid">
+    ${card('Open blockers', STATE.data.blockers.source.kind === 'none' ? '' : open.length, `${b.length} keyed in total`, open.length ? 'warn' : '')}
+    ${card('High / critical open', STATE.data.blockers.source.kind === 'none' ? '' : hi.length, '', hi.length ? 'alert' : '')}
+    ${card('Overdue or unowned', STATE.data.blockers.source.kind === 'none' ? '' : new Set([...od, ...no]).size, `${od.length} overdue · ${no.length} no owner`, (od.length || no.length) ? 'alert' : '')}
+    ${card('Decisions awaiting approval', STATE.data.decisions.source.kind === 'none' ? '' : awaiting.length, `${cond.length} with open conditions`, awaiting.length ? 'warn' : '')}
+    ${card('Latest audit run', a ? a.RunStatus : '', a ? `${a.EvidenceID} · ${a.RecordCount || 0} records · ${a.ErrorCount || 0} errors` : 'No audit evidence loaded')}
+    ${card('Latest board pack run', bp ? bp.RunStatus : '', bp ? `${bp.RunID} · ${safeUrl(bp.PPTXUrl) || safeUrl(bp.PDFUrl) ? 'output linked' : 'no output link'}` : 'No runs loaded')}
+    ${card('Data quality findings', f.length, `${fh} high`, fh ? 'alert' : 'good')}
+  </div><div class="toolbar"><button type="button" data-go="blockers">Blockers</button><button type="button" data-go="decisions">Decisions</button><button type="button" data-go="quality">Data quality</button></div></section>`;
+  const iss = keyed(DEF.issues, STATE.data.issues.rows).filter(r => !isClosed(r.Status));
+  if (iss.length) h += `<section class="panel"><h2>Top recurring issues</h2>${iss.slice(0, 5).map(r => finding(r.Title || r.IssueID, r.Detail, '')).join('')}</section>`;
+  return h;
+}
+function viewDataset(id) {
+  const def = DEF[id], ds = STATE.data[id];
+  let h = `<h2>${esc(def.name)}</h2>`;
+  if (ds.source.kind === 'none') return h + emptyState(def);
+  const k = keyed(def, ds.rows);
+  h += `<div class="grid">${card('Keyed records', k.length)}${card('Blank-key rows', ds.rows.length - k.length)}${card('Fields', def.fields.length)}</div>`;
+  if (id === 'blockers') {
+    const open = k.filter(r => !isClosed(r.Status));
+    const by = (field, list) => { const c = {}; list.forEach(r => { const v = r[field] || '(blank)'; c[v] = (c[v] || 0) + 1; }); return Object.entries(c).map(([n, v]) => `${esc(n)}: <b>${v}</b>`).join(' · ') || '—'; };
+    h += `<section class="panel"><h3>Open blockers</h3><p>By severity: ${by('Severity', open)}</p><p>By status: ${by('Status', k)}</p>
+      ${open.map(r => finding(`${r.BlockerID} ${r.Title ? '· ' + r.Title : ''} · ${r.Severity || 'no severity'} · ${r.Status || 'no status'}`, `Owner: ${r.Owner || 'not set'} · Due: ${r.DueDate || 'not set'}${r.Mitigation ? ' · Mitigation: ' + r.Mitigation : ''}`)).join('') || '<p>No open blockers.</p>'}
+      <p class="muted"><small>Owner can hold more than one person: separate names with a semicolon.</small></p></section>`;
+  }
+  if (id === 'monthly' && k.length > 1) h += `<section class="panel">${columnChart('TEU by month', ordered(def, k).map(r => ({label: r.Month || r.MonthKey, value: num(r.TEU), target: NaN})))}</section>`;
+  if (id === 'roadmap') h += roadmapGantt(k);
+  return h + datasetSection(def);
+}
+function roadmapGantt(rows) {
+  const rs = rows.filter(r => r._d.StartDate && r._d.EndDate);
+  if (!rs.length) return '';
+  const t0 = Math.min(...rs.map(r => r._d.StartDate.getTime())), t1 = Math.max(...rs.map(r => r._d.EndDate.getTime()));
+  const span = Math.max(1, t1 - t0), pc = t => ((t - t0) / span * 100).toFixed(2);
+  const now = Date.now(), todayLine = now >= t0 && now <= t1 ? `<div class="gtoday" style="left:${pc(now)}%" title="Today"></div>` : '';
+  const cls = r => /complete/i.test(r.Status) ? 'done' : /risk|late/i.test(r.Status) ? 'risk' : /planned/i.test(r.Status) ? 'planned' : '';
+  return `<section class="panel"><h3>Timeline</h3><p class="muted"><small>${esc(fmtDay(new Date(t0)))} to ${esc(fmtDay(new Date(t1)))}${todayLine ? ' · red line = today' : ''}</small></p><div class="gantt">
+    ${ordered(DEF.roadmap, rs).map(r => `<div class="grow"><div>${esc(r.Workstream)}<br><small class="muted">${esc(r.Status || '')}</small></div><div class="gtrack">${todayLine}<div class="gbar ${cls(r)}" style="left:${pc(r._d.StartDate.getTime())}%;width:${Math.max(1.5, pc(r._d.EndDate.getTime()) - pc(r._d.StartDate.getTime()))}%" title="${esc(r.StartDate)} to ${esc(r.EndDate)}">${esc(r.BarLabel || '')}</div></div></div>`).join('')}
+  </div></section>`;
+}
+function viewQuality() {
+  const f = findings();
+  const groups = ['High', 'Medium', 'Info'].map(s => [s, f.filter(x => x.sev === s)]);
+  return `<h2>Data quality and validation</h2><p>Findings are worked out from the loaded data each time it loads. Source values are never changed.</p>
+    <div class="grid">${groups.map(([s, l]) => card(s, l.length, s === 'High' ? 'Fix before reporting' : s === 'Medium' ? 'Verify' : 'For awareness', s === 'High' && l.length ? 'alert' : '')).join('')}</div>
+    ${groups.map(([s, l]) => l.length ? `<section class="panel"><h3>${esc(s)}</h3>${l.map(x => finding(`${x.ds} · ${x.title}`, x.detail, x.sev)).join('')}</section>` : '').join('') || '<div class="notice ok">No findings.</div>'}`;
+}
+function viewExtra(i) {
+  const x = STATE.extras[i]; if (!x) return '<p>Not found.</p>';
+  return `<h2>${esc(x.name)}</h2><div class="notice info">The columns in this file do not match a known AT dataset, so it is shown as supplied. Its columns: ${esc(x.headers.join(', '))}.</div>
+    <section class="panel"><div class="toolbar"><button type="button" data-rawdl="${i}">Download original CSV</button><button type="button" class="danger" data-rmextra="${i}">Remove</button></div>
+    <div class="scroll"><table><thead><tr>${x.headers.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${x.rows.map(r => `<tr>${x.headers.map(h => cell(null, h, r[h])).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+}
+
+/* ---------------- Decisions ---------------- */
+const parseOptions = s => String(s || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => { const i = l.indexOf('|'); return i < 0 ? {name: l, impact: ''} : {name: l.slice(0, i).trim(), impact: l.slice(i + 1).trim()}; });
+const parseAudit = s => String(s || '').split(/\n+/).filter(Boolean).map(l => { const p = l.split(' | '); return {time: p[0], actor: p[1] || '', action: p[2] || '', detail: p.slice(3).join(' | ')}; });
+const STATUS_CLS = {'Draft': 'info', 'Awaiting approval': 'medium', 'Approved': 'ok', 'Approved with conditions': 'medium', 'Declined': 'high', 'Further information required': 'medium', 'Conditions verified': 'ok'};
+function actor() { return STATE.data.decisions.source.kind === 'sharepoint' && STATE.sp.user ? STATE.sp.user.Title : (CFG.actor ? CFG.actor + ' (local, unverified)' : ''); }
+function viewDecisions() {
+  const def = DEF.decisions, ds = STATE.data.decisions;
+  const sp = ds.source.kind === 'sharepoint';
+  let h = `<h2>Decisions and approvals</h2>
+    <div class="notice"><strong>${sp ? 'Live: changes are saved to the "' + esc(ds.list.title) + '" list with an audit trail.' : 'Not connected to SharePoint: changes stay in this browser.'}</strong>
+    Recording an outcome here records it; it does not grant authority by itself. Limit who can edit the decisions list, and use your formal approval route where one is required. ${sp ? '' : 'Download the CSV to keep changes, or tick "Remember CSV files" in Data sources.'}</div>`;
+  if (ds.source.kind === 'none' && !sp) h += emptyState(def);
+  const rows = ordered(def, keyed(def, ds.rows)).reverse();
+  if (!STATE.decision || !rows.some(r => r.DecisionID === STATE.decision)) STATE.decision = rows[0] ? rows[0].DecisionID : null;
+  const cur = rows.find(r => r.DecisionID === STATE.decision);
+  const who = actor();
+  h += `<div class="grid two"><section class="panel"><h3>Decisions (${rows.length})</h3>
+    ${!sp ? `<div class="form noprint"><label for="actorName">Your name (recorded in the audit trail)</label><input id="actorName" type="text" value="${esc(CFG.actor)}" placeholder="Name and role"></div>` : `<p><small>Recording as <b>${esc(who)}</b>, from your SharePoint sign-in.</small></p>`}
+    <div class="dlist">${rows.map(r => `<button type="button" class="dcase" data-dec="${esc(r.DecisionID)}" aria-current="${r.DecisionID === STATE.decision}"><small>${esc(r.DecisionID)}</small> <span class="pill ${STATUS_CLS[r.Status] || 'info'}">${esc(r.Status || 'No status')}</span><br><strong>${esc(r.Title || '(untitled)')}</strong><br><small>${esc(r.Authority)}</small></button>`).join('') || '<p>No decisions yet.</p>'}</div>
+    <div class="toolbar noprint"><button type="button" data-newdec="1">New decision</button><button type="button" data-export="decisions">Download CSV</button></div>
+    <div id="newdec" hidden></div></section>
+    <section class="panel" id="decdetail">${cur ? decisionDetail(cur) : '<p>Select or create a decision.</p>'}</section></div>`;
+  return h + datasetSection(def);
+}
+function decisionDetail(r) {
+  const opts = parseOptions(r.Options), st = r.Status || 'Draft';
+  const editable = ['Draft', 'Further information required', ''].includes(r.Status || '');
+  let h = `<small>${esc(r.DecisionID)}</small><h3>${esc(r.Title)}</h3><p>Authority: ${esc(r.Authority || 'not set')}<br>Status: <span class="pill ${STATUS_CLS[st] || 'info'}">${esc(st)}</span>${r.SelectedOption ? `<br>Selected option: <b>${esc(r.SelectedOption)}</b>` : ''}</p>
+    <h4>Options</h4><ol class="opts">${opts.map(o => `<li><strong>${esc(o.name)}</strong>${o.name === r.RecommendedOption ? ' <span class="pill ok">Recommended</span>' : ''}<br><small>${esc(o.impact)}</small></li>`).join('') || '<li>No options recorded.</li>'}</ol>`;
+  if (r.Rationale) h += `<p><b>Rationale / conditions:</b> ${esc(r.Rationale)}</p>`;
+  h += '<div class="form noprint">';
+  if (editable) h += `<label for="dopt">Option to put forward</label><select id="dopt">${opts.map(o => `<option ${o.name === (r.SelectedOption || r.RecommendedOption) ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>
+      <div class="toolbar"><button type="button" class="primary" data-act="submit">Submit for approval</button></div>`;
+  if (st === 'Awaiting approval') h += `<label for="dreason">Rationale or conditions (required)</label><textarea id="dreason" rows="3"></textarea>
+      <div class="toolbar"><button type="button" class="primary" data-act="Approved">Approve</button><button type="button" data-act="Approved with conditions">Approve with conditions</button><button type="button" class="danger" data-act="Declined">Decline</button><button type="button" data-act="Further information required">Request information</button></div>`;
+  if (st === 'Approved with conditions') h += `<h4>Condition</h4><label for="downer">Condition owner</label><input id="downer" type="text" value="${esc(r.ConditionOwner)}">
+      <label for="ddue">Due date</label><input id="ddue" type="date" value="${r._d.ConditionDue ? isoDay(r._d.ConditionDue) : ''}">
+      <label for="devid">Verification evidence (reference or link)</label><input id="devid" type="text" value="${esc(r.ConditionEvidence)}">
+      <div class="toolbar"><button type="button" data-act="savecond">Save condition details</button><button type="button" class="primary" data-act="verify">Record independent verification</button></div>`;
+  if (['Approved', 'Declined', 'Conditions verified'].includes(st)) h += `<div class="toolbar"><button type="button" data-act="reopen">Reopen as draft</button></div>`;
+  h += `<p id="dfeedback" role="status"></p></div><h4>Audit trail</h4><ul class="audit">${parseAudit(r.AuditLog).reverse().map(a => `<li><time>${esc(a.time)}</time><b>${esc(a.action)}</b> · ${esc(a.actor)}${a.detail ? '<br>' + esc(a.detail) : ''}</li>`).join('') || '<li>No entries yet.</li>'}</ul>
+    <div class="toolbar noprint"><button type="button" data-act="auditjson">Export audit JSON</button></div>`;
+  return h;
+}
+function newDecisionForm() {
+  const ids = keyed(DEF.decisions, STATE.data.decisions.rows).map(r => r.DecisionID);
+  let n = ids.length + 1; while (ids.includes(`AT-D-${String(n).padStart(3, '0')}`)) n++;
+  return `<div class="form"><h3>New decision</h3>
+    <label for="nd-id">Decision ID</label><input id="nd-id" type="text" value="AT-D-${String(n).padStart(3, '0')}">
+    <label for="nd-title">Title</label><input id="nd-title" type="text">
+    <label for="nd-auth">Decision authority</label><input id="nd-auth" type="text" placeholder="Role or forum">
+    <label for="nd-opts">Options, one per line: option | impact</label><textarea id="nd-opts" rows="4" placeholder="Phase rollout by readiness | Reduces dependency exposure"></textarea>
+    <label for="nd-rec">Recommended option (must match an option)</label><input id="nd-rec" type="text">
+    <div class="toolbar"><button type="button" class="primary" data-act="create">Create decision</button><button type="button" data-act="cancelnew">Cancel</button></div></div>`;
+}
+async function saveDecision(row, changes, action, detail) {
+  const def = DEF.decisions, ds = STATE.data.decisions, who = actor();
+  if (!who) throw new Error('Enter your name first; it is recorded in the audit trail.');
+  const stamp = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const line = [stamp, who, action, String(detail || '').replace(/\n+/g, ' ')].join(' | ');
+  const next = {...(row || {}), ...changes};
+  next.AuditLog = (row && row.AuditLog ? row.AuditLog + '\n' : '') + line;
+  next.LastUpdated = isoDay(new Date());
+  next._d = {...((row && row._d) || {}), LastUpdated: today0()};
+  if (changes.ConditionDue !== undefined) { const d = parseDate(changes.ConditionDue); if (d) next._d.ConditionDue = d; else delete next._d.ConditionDue; }
+  if (ds.source.kind === 'sharepoint') {
+    const list = ds.list, title = list.title;
+    if (row && row._id) {
+      const cur = await spReq(lp(title) + `/items(${row._id})?$select=Modified`);
+      if (row._modified && cur.Modified !== row._modified) throw new Error('Someone else changed this decision since it loaded. It has been reloaded; check it and try again.');
+    }
+    const body = itemBody(def, list, next);
+    if (row && row._id) await spReq(lp(title) + `/items(${row._id})`, {method: 'POST', headers: {'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*'}, body});
+    else await spReq(lp(title) + '/items', {method: 'POST', body});
+    await loadFromSharePoint(def);
+  } else {
+    if (row) { Object.assign(row, next); hydrate(def, row); }
+    else { def.fields.forEach(f => { if (next[f.name] === undefined) next[f.name] = ''; }); ds.rows.push(hydrate(def, next)); }
+    if (ds.source.kind === 'none') ds.source = {kind: 'csv', label: 'AT Decisions.csv', loadedAt: new Date()};
+    if (CFG.remember) storeCsv([{name: ds.source.label, text: toCSV(def.fields.map(f => f.name), ds.rows)}]);
+  }
+}
+async function decisionAction(act) {
+  const ds = STATE.data.decisions, row = ds.rows.find(r => r.DecisionID === STATE.decision);
+  const fb = msg => { const e = $('dfeedback'); if (e) e.textContent = msg; };
+  try {
+    if (act === 'auditjson') { downloadText(`${row.DecisionID}-audit.json`, JSON.stringify({decision: row.DecisionID, title: row.Title, status: row.Status, audit: parseAudit(row.AuditLog)}, null, 2), 'application/json'); return; }
+    if (act === 'cancelnew') { $('newdec').hidden = true; return; }
+    if (act === 'create') {
+      const id = $('nd-id').value.trim(), title = $('nd-title').value.trim(), opts = $('nd-opts').value.trim(), rec = $('nd-rec').value.trim();
+      if (!id || !title || !opts) return toast('Enter an ID, a title and at least one option.', true);
+      if (ds.rows.some(r => r.DecisionID === id)) return toast(`${id} already exists.`, true);
+      if (rec && !parseOptions(opts).some(o => o.name === rec)) return toast('The recommended option must match one of the options.', true);
+      await saveDecision(null, {DecisionID: id, Title: title, Authority: $('nd-auth').value.trim(), Options: opts, RecommendedOption: rec, Status: 'Draft'}, 'Draft created', rec ? 'Recommended: ' + rec : '');
+      STATE.decision = id; toast(`${id} created.`); render(); return;
+    }
+    if (!row) return;
+    if (act === 'submit') await saveDecision(row, {Status: 'Awaiting approval', SelectedOption: $('dopt').value}, 'Submitted for approval', $('dopt').value);
+    else if (['Approved', 'Approved with conditions', 'Declined', 'Further information required'].includes(act)) {
+      const why = $('dreason').value.trim(); if (!why) return fb('Enter a rationale or conditions.');
+      await saveDecision(row, {Status: act, Rationale: why}, act, why);
+    } else if (act === 'savecond' || act === 'verify') {
+      const owner = $('downer').value.trim(), due = $('ddue').value, ev = $('devid').value.trim();
+      const dueTxt = due;
+      if (act === 'verify' && (!owner || !due || !ev)) return fb('Enter the condition owner, due date and evidence before recording verification.');
+      await saveDecision(row, {ConditionOwner: owner, ConditionDue: dueTxt, ConditionEvidence: ev, ...(act === 'verify' ? {Status: 'Conditions verified'} : {})},
+        act === 'verify' ? 'Condition verified' : 'Condition details updated', `Owner: ${owner || '-'}; due: ${due || '-'}; evidence: ${ev || '-'}`);
+    } else if (act === 'reopen') await saveDecision(row, {Status: 'Draft'}, 'Reopened as draft', '');
+    toast('Decision updated.'); render();
+  } catch (e) {
+    toast(e.message, true); fb(e.message);
+    if (ds.source.kind === 'sharepoint') { try { await loadFromSharePoint(DEF.decisions); render(); } catch (x) {} }
+  }
+}
+
+/* ---------------- Data sources ---------------- */
+function viewSources() {
+  const sp = STATE.sp;
+  const rows = DEFS.map(def => {
+    const ds = STATE.data[def.id];
+    return `<tr><td>${esc(def.name)}</td><td>${sourcePill(ds)}</td><td>${esc(ds.source.label)}</td><td>${ds.rows.length}</td><td>${keyed(def, ds.rows).length}</td>
+      <td><button type="button" data-export="${esc(def.id)}">CSV</button>${ds.file ? ` <button type="button" data-origdl="${esc(def.id)}">Original</button>` : ''}</td></tr>`;
+  }).join('');
+  const listOpts = id => {
+    const cur = CFG.lists[id] || '';
+    const names = sp.lists ? sp.lists.filter(l => l.BaseTemplate === 100).map(l => l.Title) : [];
+    if (cur && !names.includes(cur)) names.unshift(cur);
+    return `<option value="">(not used)</option>` + names.map(n => `<option ${n === cur ? 'selected' : ''} value="${esc(n)}">${esc(n)}${sp.lists && !listExists(n) ? ' (not on site yet)' : ''}</option>`).join('');
+  };
+  const canPush = def => sp.ok && STATE.data[def.id].source.kind === 'csv' && CFG.lists[def.id] && listExists(CFG.lists[def.id]);
+  return `<h2>Data sources</h2>
+  <section class="panel"><h3>What is loaded</h3><div class="scroll"><table><thead><tr><th scope="col">Dataset</th><th scope="col">Source</th><th scope="col">File or list</th><th scope="col">Rows</th><th scope="col">Keyed</th><th scope="col">Download</th></tr></thead><tbody>${rows}
+    ${STATE.extras.map((x, i) => `<tr><td>${esc(x.name)}</td><td><span class="pill csv">CSV file</span></td><td>Not recognised</td><td>${x.rows.length}</td><td>—</td><td><button type="button" data-rawdl="${i}">Original</button></td></tr>`).join('')}</tbody></table></div>
+    ${STATE.lastReport ? `<details open><summary>Last load</summary><ul>${STATE.lastReport.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}</section>
+
+  <section class="panel"><h3>Load CSV files</h3>
+    <p>Drop the CSV exports here (for example from a SharePoint list: <i>Export › Export to CSV</i>). Each file is matched to a dataset by its column names; files that match nothing are shown as their own table. An identical second copy of a file is ignored.</p>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose CSV files">Drop CSV files here, or <u>choose files</u><input id="csvpick" type="file" accept=".csv,.tsv,.txt,text/csv" multiple hidden></div>
+    <div class="form"><label for="dateorder">Date order in CSV files, when it can't be told from the value</label>
+    <select id="dateorder"><option value="MDY" ${CFG.dateOrder === 'MDY' ? 'selected' : ''}>Month/day/year (SharePoint exports from a US-format site)</option><option value="DMY" ${CFG.dateOrder === 'DMY' ? 'selected' : ''}>Day/month/year (UK format)</option></select></div>
+    <p><label class="inline"><input type="checkbox" id="remember" ${CFG.remember ? 'checked' : ''}> Remember CSV files on this device (kept in this browser only)</label></p>
+    <div class="toolbar"><button type="button" data-src="sample">Load sample data</button><button type="button" class="danger" data-src="clearcsv">Clear CSV and sample data</button></div></section>
+
+  <section class="panel"><h3>SharePoint lists</h3>
+    ${sp.ok ? `<div class="notice ok">Connected to <b>${esc(sp.title)}</b> (${esc(sp.site)})${sp.user ? ` as ${esc(sp.user.Title)}` : ''}. Reads and writes use your own SharePoint permissions.</div>`
+      : `<div class="notice ${sp.error ? 'err' : 'info'}">${sp.error ? esc(sp.error) : 'Not connected. When this page is opened from a SharePoint site it connects to that site automatically. You can also give the site URL; the page must be opened from the same SharePoint domain, because browsers block reading lists from a page on another address.'}</div>`}
+    <div class="form"><label for="siteurl">Site URL (leave blank to use the site this page is stored on)</label><input id="siteurl" type="url" value="${esc(CFG.site)}" placeholder="https://tenant.sharepoint.com/sites/AutonomousTrucks"></div>
+    <div class="toolbar"><button type="button" data-src="connect">Connect</button>${sp.ok ? `<button type="button" class="primary" data-src="loadsp">Load from SharePoint</button>
+      <label class="inline">Auto-refresh <select id="refresh">${[0, 1, 5, 15, 30].map(m => `<option value="${m}" ${+CFG.refresh === m ? 'selected' : ''}>${m ? 'every ' + m + ' min' : 'off'}</option>`).join('')}</select></label>` : ''}</div>
+    <div class="scroll"><table><thead><tr><th scope="col">Dataset</th><th scope="col">List</th><th scope="col">On site</th><th scope="col">Copy loaded CSV into the list</th></tr></thead><tbody>
+    ${DEFS.map(def => `<tr><td>${esc(def.name)}</td><td>${sp.ok ? `<select data-list="${esc(def.id)}" aria-label="List for ${esc(def.name)}">${listOpts(def.id)}</select>` : `<input type="text" data-listtxt="${esc(def.id)}" value="${esc(CFG.lists[def.id])}" aria-label="List for ${esc(def.name)}">`}</td>
+      <td>${sp.ok && CFG.lists[def.id] ? (listExists(CFG.lists[def.id]) ? `<span class="pill ok">Yes</span> ${esc((sp.lists || []).find(l => l.Title.toLowerCase() === CFG.lists[def.id].toLowerCase())?.ItemCount ?? '')} items` : '<span class="pill medium">Not found</span>') : '—'}</td>
+      <td>${canPush(def) ? `<button type="button" data-push="${esc(def.id)}">Copy ${STATE.data[def.id].rows.length} rows</button>` : '<small class="muted">Load a CSV for this dataset first</small>'}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${sp.ok ? `<p><label class="inline"><input type="checkbox" id="pushblank"> Include blank-key rows when copying</label></p>
+      <p class="hint">Copying matches rows on the dataset key: a row whose key is already in the list updates that item; others are added. Nothing is deleted.</p>
+      <div class="toolbar"><button type="button" data-src="ensure">Create or repair lists</button></div><p class="hint">Creates any missing list and adds any missing column, using the names below. Needs permission to manage lists on this site.</p>
+      <div id="pushprog"></div>` : ''}
+  </section>
+
+  <section class="panel"><h3>List columns</h3><p>The column names match the CSV headers, so a list's CSV export loads straight back in. Lists made another way also work: columns are matched by display name or internal name.</p>
+    <div class="scroll"><table><thead><tr><th scope="col">List</th><th scope="col">Key</th><th scope="col">Columns (type)</th></tr></thead><tbody>${DEFS.map(d => `<tr><td>${esc(d.list)}</td><td>${esc(d.key)}</td><td>${d.fields.map(f => `${esc(f.name)} <small class="muted">(${esc(f.type)})</small>`).join(', ')}</td></tr>`).join('')}</tbody></table></div></section>
+
+  <section class="panel"><h3>Settings</h3><div class="toolbar"><button type="button" data-src="cfgexport">Export settings</button><button type="button" data-src="cfgimport">Import settings</button><input type="file" id="cfgfile" accept=".json" hidden><button type="button" class="danger" data-src="cfgreset">Reset settings</button></div></section>`;
+}
+async function sourceAction(act) {
+  try {
+    if (act === 'sample') { loadSample(); STATE.lastReport = ['Sample data loaded']; toast('Sample data loaded.'); }
+    else if (act === 'clearcsv') {
+      DEFS.forEach(d => { if (['csv', 'sample'].includes(STATE.data[d.id].source.kind)) STATE.data[d.id] = emptyDs(); });
+      STATE.extras = []; STATE.dupFiles = []; STATE.lastReport = null; try { localStorage.removeItem(CSV_KEY); } catch (e) {} toast('CSV and sample data cleared.');
+    } else if (act === 'connect') {
+      CFG.site = $('siteurl').value.trim(); saveCfg(); $('status').textContent = 'Connecting…';
+      try { const ok = await connectSite(); if (!ok) throw new Error('No SharePoint site found from this page. Open the page from your SharePoint site, or enter the site URL.'); toast(`Connected to ${STATE.sp.title}.`); }
+      catch (e) { STATE.sp.error = e.message; toast(e.message, true); }
+    } else if (act === 'loadsp') { const res = await loadAllSharePoint({reportMissing: true}); STATE.lastReport = res; toast('Loaded from SharePoint.'); startRefresh(); }
+    else if (act === 'ensure') {
+      const lines = [];
+      for (const def of DEFS) {
+        if (!CFG.lists[def.id]) continue;
+        try { const r = await ensureList(def); lines.push(`${r.title}: ${r.created ? 'created' : 'exists'}${r.added.length ? '; added ' + r.added.join(', ') : '; columns complete'}`); }
+        catch (e) { lines.push(`${CFG.lists[def.id]}: ${e.message}`); }
+      }
+      await refreshListCatalogue(); await loadAllSharePoint();
+      STATE.lastReport = lines; toast('Lists checked. See "Last load" for details.');
+    } else if (act === 'cfgexport') { downloadText('AT-Reporting-Centre-settings.json', JSON.stringify(CFG, null, 2), 'application/json'); return; }
+    else if (act === 'cfgimport') { $('cfgfile').click(); return; }
+    else if (act === 'cfgreset') { CFG = JSON.parse(JSON.stringify(CFG_DEFAULT)); saveCfg(); toast('Settings reset.'); }
+  } catch (e) { toast(e.message, true); }
+  render();
+}
+async function pushAction(id) {
+  const def = DEF[id], ds = STATE.data[id];
+  const includeBlank = $('pushblank') && $('pushblank').checked;
+  const n = ds.rows.filter(r => includeBlank || !isBlank(r[def.key])).length;
+  if (!confirm(`Copy ${n} ${def.name} row(s) from ${ds.source.label} into the SharePoint list "${CFG.lists[id]}"?\n\nRows whose ${def.key} is already in the list update that item; others are added. Nothing is deleted.`)) return;
+  const prog = $('pushprog'); prog.innerHTML = `<p>Copying ${esc(def.name)}… <progress id="pp" max="${n}" value="0"></progress></p>`;
+  try {
+    const r = await pushToList(def, includeBlank, (i) => { const p = $('pp'); if (p) p.value = i; });
+    STATE.lastReport = [`${def.name}: ${r.created} added, ${r.updated} updated, ${r.failed.length} failed`, ...r.failed.map(x => 'Failed · ' + x), ...r.skipped.map(x => 'Not written · ' + x)];
+    toast(STATE.lastReport[0], r.failed.length > 0);
+    await refreshListCatalogue(); await loadFromSharePoint(def);
+  } catch (e) { toast(e.message, true); STATE.lastReport = [e.message]; }
+  render();
+}
+
+/* ========================================================================
+   Render, events, refresh, start-up
+   ======================================================================== */
+function render() {
+  const v = STATE.view;
+  renderNav(); statusLine();
+  const c = $('content');
+  if (v === 'overview') c.innerHTML = viewOverview();
+  else if (v === 'quality') c.innerHTML = viewQuality();
+  else if (v === 'sources') c.innerHTML = viewSources();
+  else if (v === 'decisions') c.innerHTML = viewDecisions();
+  else if (/^x\d+$/.test(v)) c.innerHTML = viewExtra(+v.slice(1));
+  else if (DEF[v]) c.innerHTML = viewDataset(v);
+  else { STATE.view = 'overview'; return render(); }
+  wire();
+}
+function wire() {
+  const drop = $('drop'), pick = $('csvpick');
+  if (drop) {
+    drop.onclick = () => pick.click();
+    drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } };
+    ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', e => loadCsvFiles(e.dataTransfer.files));
+    pick.onchange = () => loadCsvFiles(pick.files);
+  }
+  const cf = $('cfgfile');
+  if (cf) cf.onchange = () => { const f = cf.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const s = JSON.parse(r.result); CFG = {...CFG_DEFAULT, ...s, lists: {...CFG_DEFAULT.lists, ...(s.lists || {})}}; saveCfg(); toast('Settings imported.'); render(); } catch (e) { toast('Not a settings file: ' + e.message, true); } }; r.readAsText(f); };
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-dec]'); if (!t) return;
+  const d = t.dataset;
+  if (d.view) go(d.view);
+  else if (d.go) go(d.go);
+  else if (d.sort) { const [id, col] = d.sort.split('|'); const s = STATE.sort[id] || {}; STATE.sort[id] = {col, dir: s.col === col ? -(s.dir || 1) : 1}; $('tbl-' + id).innerHTML = datasetTable(DEF[id], STATE.data[id]); }
+  else if (d.export) { const def = DEF[d.export]; downloadText(`${def.list}.csv`, toCSV(def.fields.map(f => f.name), STATE.data[def.id].rows)); }
+  else if (d.origdl) { const f = STATE.data[d.origdl].file; downloadText(f.name, f.text); }
+  else if (d.rawdl) { const x = STATE.extras[+d.rawdl]; downloadText(x.name, x.text); }
+  else if (d.rmextra) { STATE.extras.splice(+d.rmextra, 1); go('sources'); }
+  else if (d.dec) { STATE.decision = d.dec; $('decdetail').innerHTML = decisionDetail(STATE.data.decisions.rows.find(r => r.DecisionID === d.dec)); document.querySelectorAll('.dcase').forEach(b => b.setAttribute('aria-current', b.dataset.dec === d.dec)); }
+  else if (d.newdec) { const n = $('newdec'); n.innerHTML = newDecisionForm(); n.hidden = false; $('nd-title').focus(); }
+  else if (d.act) decisionAction(d.act);
+  else if (d.src) sourceAction(d.src);
+  else if (d.push) pushAction(d.push);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.search) { STATE.search[t.dataset.search] = t.value; $('tbl-' + t.dataset.search).innerHTML = datasetTable(DEF[t.dataset.search], STATE.data[t.dataset.search]); }
+  else if (t.id === 'actorName') { CFG.actor = t.value.trim(); saveCfg(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.blank) { STATE.blank[t.dataset.blank] = t.checked; $('tbl-' + t.dataset.blank).innerHTML = datasetTable(DEF[t.dataset.blank], STATE.data[t.dataset.blank]); }
+  else if (t.dataset.list || t.dataset.listtxt) { CFG.lists[t.dataset.list || t.dataset.listtxt] = t.value.trim(); saveCfg(); if (t.dataset.list) render(); }
+  else if (t.id === 'dateorder') { CFG.dateOrder = t.value; saveCfg(); DEFS.forEach(def => STATE.data[def.id].rows.forEach(r => { if (STATE.data[def.id].source.kind !== 'sharepoint') { r._d = {}; hydrate(def, r); } })); toast('Date order updated.'); render(); }
+  else if (t.id === 'remember') { CFG.remember = t.checked; saveCfg(); if (t.checked) storeCsv([...DEFS.filter(d => STATE.data[d.id].source.kind === 'csv' && STATE.data[d.id].file).map(d => STATE.data[d.id].file), ...STATE.extras.filter(x => x.kind === 'csv').map(x => ({name: x.name, text: x.text}))]); else { try { localStorage.removeItem(CSV_KEY); } catch (x) {} } toast(t.checked ? 'CSV files will be remembered on this device.' : 'Remembered CSV files removed from this device.'); }
+  else if (t.id === 'refresh') { CFG.refresh = +t.value; saveCfg(); startRefresh(); statusLine(); }
+});
+function startRefresh() {
+  clearInterval(STATE.refreshTimer);
+  if (!CFG.refresh || !STATE.sp.ok) return;
+  STATE.refreshTimer = setInterval(async () => {
+    if (document.hidden) return;
+    const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && $('content').contains(document.activeElement);
+    await loadAllSharePoint();
+    if (!typing && !['sources', 'decisions'].includes(STATE.view)) render(); else { renderNav(); statusLine(); }
+  }, CFG.refresh * 60000);
+}
+function route() { const v = decodeURIComponent((location.hash.match(/^#\/(.+)$/) || [])[1] || 'overview'); STATE.view = v; render(); }
+window.addEventListener('hashchange', () => { route(); $('content').focus({preventScroll: true}); window.scrollTo(0, 0); });
+
+(async function init() {
+  if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed');
+  $('status').textContent = 'Looking for SharePoint…';
+  const remembered = CFG.remember ? storedCsv() : [];
+  if (remembered.length) STATE.lastReport = ingest(remembered, 'csv');
+  try { if (await connectSite()) await loadAllSharePoint(); }
+  catch (e) { STATE.sp.error = e.message; }
+  if (!STATE.sp.ok && !remembered.length) loadSample();
+  route();
+  startRefresh();
+})();
+</script>
+</body>
+</html>

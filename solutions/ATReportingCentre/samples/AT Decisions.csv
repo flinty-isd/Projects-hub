@@ -1,0 +1,10 @@
+﻿"Title","DecisionID","Authority","Options","RecommendedOption","SelectedOption","Status","Rationale","ConditionOwner","ConditionDue","ConditionEvidence","AuditLog","LastUpdated"
+"Rollout sequencing","AT-D-001","Programme sponsor + Operations (proposed)","Retain baseline rollout | Preserves baseline; dependency exposure remains
+Phase rollout by readiness | Reduces dependency exposure; coordination increases
+Defer rollout | Allows more assurance; delays benefits","Phase rollout by readiness","","Draft","","","","","","6/19/2026"
+"Supplier change request","AT-D-002","Delegated commercial authority (proposed)","Reject change and retain scope | Protects baseline; may delay supplier delivery
+Approve revised scope | May resolve dependency; cost and scope impact need validation
+Request revised quotation | Improves evidence; delays decision","Request revised quotation","","Draft","","","","","","6/19/2026"
+"Operational readiness gate","AT-D-003","Operations + designated safety authority (proposed)","Hold pending evidence | Retains hold; schedule impact
+Approve non-operational preparation only | Preparation only; no live operation authorised
+Return evidence pack for review | Clarifies gaps; review effort required","Hold pending evidence","","Draft","","","","","","6/19/2026"
