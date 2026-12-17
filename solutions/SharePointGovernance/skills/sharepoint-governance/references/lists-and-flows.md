@@ -41,10 +41,17 @@ Status (Registered | Awaiting owner decision | Disposition required |
 Disposition agreed | Approved - permissions remediation before migration |
 Ready for migration | Migrated), DecisionLog.
 
+**Page Requests:** TargetSiteUrl, PageTemplate (Standard page | Policy or procedure |
+Team or department | Project page), Purpose, ContentOwner, ReviewMonths (6 | 12 | 24),
+RequestStatus (Submitted | Processing | Draft created | Rejected - site not registered |
+Rejected - site not active | Rejected - no edit rights | Rejected - content owner invalid |
+Failed), PageUrl, NextReviewDue, ErrorDetail, FlowRunId. Item-level security: requesters
+see and edit only their own items (flow 10).
+
 **Decision Log:** Title (DL001…), Category (InfoPath | File share | Access),
 Decision, DecidedBy, DecisionDate, Rationale.
 
-## Flows (solution 1.9.0.0)
+## Flows (solution 1.10.0.0)
 
 | Flow | Trigger | Does |
 |---|---|---|
@@ -55,6 +62,7 @@ Decision, DecidedBy, DecisionDate, Rationale.
 | 06 Quarterly privileged role review | monthly, acts Jan/Apr/Jul/Oct | InfoSec confirms SharePoint Administrator is PIM-eligible only; logs to Access Review Log |
 | 07 Monthly site owner digest | monthly, 1st, 08:00 | one email per owner: one-owner sites, sharing on or unconfirmed, no label, guests ending in 30 days or awaiting decision, open access requests; all-clear otherwise; notify only; off until OwnerDigestEnabled = Yes |
 | 08 Urgent site alerts | Site Register item created or changed | immediate email to owners and service owner when a site becomes Orphaned - owner inactive, or is Highly Confidential with sharing not Disabled (InfoSec copied); once per issue via UrgentAlertKey; off until UrgentAlertsEnabled = Yes |
+| 10 Page creation request | called by the Page Request app (Power Apps V2, request ID) | runs as the requester: checks the site is Active in the Site Register, the content owner is an enabled member, and the requester can edit Site Pages; copies a brand centre template (Standard page, Policy or procedure, Team or department, Project page) into a draft page and checks it in; never publishes. Off until PageCreationEnabled = Yes |
 
 Every flow runs inside a main scope: an error no step handles sends a high-importance
 *Flow failed* email (run link and failed steps) to IT Operations, the service owner and the support
