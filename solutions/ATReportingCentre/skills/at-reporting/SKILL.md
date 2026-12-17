@@ -87,7 +87,8 @@ URL, and the tenant's PnP app registration ID. Ask once for the URL and ID if
 you don't have them. It works where Claude has a shell on a machine that can
 sign in to the tenant (Claude Code, or a desktop session with the person's
 computer attached). It can't work in a browser-only chat: there, hand over the
-files and the upload steps instead.
+files and the upload steps instead (dropping them in **AT CSV Drop** is the
+usual route: flow AT1 imports them, applying the same key rules).
 
 ```
 pwsh scripts/ATSharePoint.ps1 -SiteUrl <site> -ClientId <id> -Interactive -Action Export  -Folder current/
@@ -130,6 +131,12 @@ Keep it short:
    week's data.
 5. **If you wrote to SharePoint:** the added, updated and failed counts per
    list. Otherwise, **how to upload**, once per conversation:
+   - *AT CSV Drop (simplest):* save the files into the **AT CSV Drop** library
+     on the AT site. Flow AT1 imports each one within about 5 minutes, writes
+     *Import status* and a summary on the file, and emails the uploader. Rows
+     update by key, and nothing is deleted. Same file name each week is fine.
+     If a file comes back *Rejected* or *Imported with errors*, its *Import
+     summary* says why; fix the CSV and upload it again.
    - *Reporting Centre:* open it on the AT site, go to **Data sources**, drop
      the files, then press **Copy rows** for each list. Rows update by key,
      and nothing is deleted.

@@ -31,6 +31,12 @@ and can be shown on a modern page with the Embed web part.
   their own tab, and an identical second copy of a file is ignored. Day/month
   order for ambiguous dates is a setting. Optionally, the files are remembered
   in this browser.
+- **Drop a CSV in SharePoint (flow AT1).** Save a CSV into the **AT CSV Drop**
+  library and Power Automate flow AT1 imports it into its list within about
+  5 minutes: rows added or updated by key, nothing deleted, the outcome
+  written on the file and in AT Audit Evidence, and a summary emailed to the
+  uploader and the AT owner. Runs entirely in SharePoint and Power Automate;
+  see [Automatic CSV import](#automatic-csv-import-flow-at1).
 - **CSV → list.** A loaded CSV can be copied into its list. Rows are matched on
   the dataset key: an existing key updates that item, a new key adds one, and
   nothing is deleted.
@@ -46,6 +52,32 @@ examples in `templates/examples/`, and [`CSV-FORMAT.md`](templates/CSV-FORMAT.md
 explaining every column: type, allowed values, date and number format.
 Fill in a template and drop it on *Data sources*, or load a folder of them with
 the provisioning script's `-CsvFolder`.
+
+## Automatic CSV import (flow AT1)
+
+The Power Automate solution in this folder (`solution-config.json`,
+[`powerautomate/`](powerautomate/)) watches the **AT CSV Drop** library. For
+each new or replaced `.csv`:
+
+1. The **AT-Parse-CSV** Office Script
+   ([`powerautomate/office-scripts/AT-Parse-CSV.ts`](powerautomate/office-scripts/AT-Parse-CSV.ts),
+   built from `src/office-scripts/` and the schema) reads the file the way the
+   page does: commas, semicolons or tabs, quoted commas and line breaks,
+   day/month order taken from the file where its dates settle it. It picks the
+   list from the columns, and types each value. A value it can't read (for
+   example `lots` in a number column, or 31/02) is left out and reported;
+   the rest of the row is still written.
+2. The flow looks up each row's key in the list and updates that item or adds
+   one. Blank-key rows are skipped, a repeated key uses the first row, and
+   nothing is deleted.
+3. The file gets *Import status* (Imported, Imported with errors, Rejected or
+   Failed), an *Import summary* and *Imported rows*. An **Import** row goes to
+   AT Audit Evidence, and the uploader and `ATOwnerEmail` get a summary.
+
+A file whose columns match no list is *Rejected* without writing anything.
+Set a file's *Import status* back to *Pending* to import it again. Setup
+(library, Office Script, solution import, binding the Excel step) and tests:
+[DEPLOY-AND-TEST.md, step 5](DEPLOY-AND-TEST.md#5-automatic-csv-import-flow-at1).
 
 ## Claude skill: at-reporting
 
@@ -71,8 +103,8 @@ It never records decision outcomes, and it only drafts new decisions as
 `Draft`. The SharePoint step needs a shell on a machine that can sign in to
 the tenant: Claude Code, or a desktop session with your computer attached,
 with PnP.PowerShell 2.x and your PnP app registration. In a browser-only chat,
-Claude hands over the CSVs and you upload them on the Reporting Centre's
-*Data sources*.
+Claude hands over the CSVs and you save them into **AT CSV Drop** (flow AT1
+imports them), or load them on the Reporting Centre's *Data sources*.
 
 **Install:** run `python tools/package_skill.py` and upload `dist/at-reporting.zip`
 in Claude under *Settings › Capabilities › Skills*, or copy the folder into
@@ -105,19 +137,24 @@ silently rescaled. Owner is plain text; separate several names with `;`.
 ```
 ATReportingCentre/
 ├── AT-Reporting-Centre.html      the built page (upload as .aspx)
-├── src/                          page source template
+├── src/                          page source template and Office Script source
 ├── sharepoint/list-schema.json   lists, columns, keys (single source of truth)
 ├── samples/                      the original CSV exports + example issues, roadmap, decisions
 ├── templates/                    CSV upload templates (blank + examples/) and CSV-FORMAT.md
 ├── assets/                       logo embedded in the page
-├── provisioning/                 Provision-ATReportingCentre.ps1 (PnP): lists, CSV import, page upload
+├── provisioning/                 Provision-ATReportingCentre.ps1 (PnP): lists, AT CSV Drop library, CSV import, page upload
+├── solution-config.json          Power Platform solution settings (flow AT1, env vars, connections)
+├── powerautomate/flows/          AT1-CSV-Import.json: AT CSV Drop → lists, audit row, email
+├── powerautomate/office-scripts/ AT-Parse-CSV.ts (built: paste into Excel for the web)
+├── src/office-scripts/           Office Script source (schema is inserted by build_templates.py)
 ├── tools/build_page.py           builds the page from src + schema + samples + logo
 ├── skills/at-reporting/          Claude skill: source data → CSVs → checks → SharePoint (preview, import, export)
-├── tools/build_templates.py      builds templates/ and the skill's references from the schema
+├── tools/build_templates.py      builds templates/, the skill's references, the schema's lists section and the Office Script
 ├── tools/package_skill.py        zips the skill for upload to Claude
 ├── tests/ui-check.cjs            Playwright end-to-end check (local file + mocked SharePoint)
 ├── tests/test_at_csv.py          tests for the skill's CSV script (pytest)
-└── tests/test-ATSharePoint.ps1    tests for the skill's SharePoint script, with stand-in PnP cmdlets (pwsh)
+├── tests/test-ATSharePoint.ps1   tests for the skill's SharePoint script, with stand-in PnP cmdlets (pwsh)
+└── tests/office-script.test.cjs  strict type check and parsing tests for the Office Script (needs typescript)
 ```
 
 Deployment and test steps: [DEPLOY-AND-TEST.md](DEPLOY-AND-TEST.md).
@@ -131,10 +168,16 @@ python tools/build_page.py
 python tools/build_templates.py
 python -m pytest tests/test_at_csv.py
 pwsh tests/test-ATSharePoint.ps1
+node tests/office-script.test.cjs   # needs: npm i typescript
+python ../SharePointGovernance/tools/validate_flows.py --root .
 node tests/ui-check.cjs        # needs Playwright and Chromium
 ```
 
-`python tools/build_page.py --check` fails if the built page is out of date.
+`python tools/build_page.py --check` and `python tools/build_templates.py --check`
+fail if a built file is out of date. CI (`.github/workflows/at-reporting-centre.yml`)
+runs all of these except the Playwright check, and builds the solution and
+deployment kit. After a schema change, paste the rebuilt Office Script into
+Excel again (DEPLOY-AND-TEST.md, step 5.3).
 
 ## Limits
 
@@ -147,5 +190,10 @@ node tests/ui-check.cjs        # needs Playwright and Chromium
   delegated authority requires them.
 - **Opened from disk**, the page can't read SharePoint lists, because browsers
   block that across addresses. CSV and sample data still work.
+- **Flow AT1** has passed the repo's static flow checks, and its Office
+  Script the parsing tests, but it hasn't been run in a Power Platform
+  environment yet. The Excel step has to be pointed at the runner workbook
+  and script once after import. CSVs only: an `.xlsx` dropped in the library
+  is rejected.
 - Person, lookup, hyperlink and managed-metadata columns are read but not
   written. The schema uses none of them.

@@ -1,0 +1,40 @@
+{
+  "$comment": "Settings for SharePointGovernance/tools/build_solution.py --root solutions/ATReportingCentre. Bump 'version' for every release you import.",
+  "uniqueName": "ATReportingCentre",
+  "displayName": "HPUK AT Reporting Centre",
+  "description": "Imports Autonomous Trucks CSV files dropped in the AT CSV Drop library into the AT reporting lists (add or update by key, never delete), logs each import in AT Audit Evidence and emails a summary.",
+  "version": "1.0.0.0",
+  "kitInclude": ["README.md", "DEPLOY-AND-TEST.md", "solution-config.json", "AT-Reporting-Centre.html", "powerautomate", "provisioning", "sharepoint", "templates", "tools"],
+  "publisher": {
+    "uniqueName": "HPUKIT",
+    "displayName": "HPUK IT",
+    "prefix": "spg",
+    "optionValuePrefix": 46310
+  },
+  "environmentVariables": {
+    "ATSiteUrl": {
+      "displayName": "AT site URL",
+      "description": "Site holding the AT lists and the AT CSV Drop library, e.g. https://{tenant}.sharepoint.com/sites/at-reporting. No trailing slash."
+    },
+    "ATImportEnabled": {
+      "displayName": "AT import enabled",
+      "description": "Master switch for flow AT1. No (the default) means files dropped in AT CSV Drop are left alone. Set to Yes once the Excel action is bound to the runner workbook and script.",
+      "default": false
+    },
+    "ATOwnerEmail": {
+      "displayName": "AT owner email",
+      "description": "Shared mailbox (or owner) copied on every import summary and alerted when a run fails. The person who uploaded the file also gets the summary."
+    },
+    "ATCsvDateOrder": {
+      "displayName": "AT CSV date order",
+      "description": "DMY or MDY: how to read dates such as 05/02/2027 when a file has no date that settles it (a day over 12). ISO dates (2027-02-05) are always read correctly.",
+      "default": "DMY"
+    }
+  },
+  "connectionReferenceTag": "at",
+  "connectionReferences": {
+    "shared_sharepointonline": "SharePoint (AT reporting)",
+    "shared_office365": "Office 365 Outlook (AT reporting)",
+    "shared_excelonlinebusiness": "Excel Online (Business) (AT reporting)"
+  }
+}

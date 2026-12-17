@@ -1,0 +1,738 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "AT1 - CSV import from AT CSV Drop",
+  "description": "When a CSV is added to the AT CSV Drop library (or uploaded again over an older copy), reads it with the AT-Parse-CSV Office Script, which works out which AT list it is for from its columns, and adds or updates that list's items by key (WeekKey, MonthKey, BlockerID, EvidenceID, RunID, IssueID, Workstream, DecisionID). Never deletes. Writes the outcome on the file (Import status, Import summary, Imported rows), logs the run in AT Audit Evidence and emails the uploader and the AT owner. A file whose columns match no list is Rejected and nothing is written. Set a file's Import status back to Pending to import it again. Does nothing while ATImportEnabled is No.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    },
+    "shared_office365": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    "shared_excelonlinebusiness": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "ATSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{at-site}"
+    },
+    "ATImportEnabled": {
+      "type": "Bool",
+      "defaultValue": false
+    },
+    "ATOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{at-owner-mailbox}@{domain}"
+    },
+    "ATCsvDateOrder": {
+      "type": "String",
+      "defaultValue": "DMY"
+    }
+  },
+  "triggers": {
+    "When_a_CSV_is_dropped": {
+      "type": "OpenApiConnection",
+      "description": "Created or modified. The condition skips the flow's own status edits: it runs for a new file (Pending), a file set back to Pending, or a file changed more than 2 minutes after the flow last stamped it (a new upload over it).",
+      "inputs": {
+        "host": {
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetOnUpdatedFileItems",
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+        },
+        "parameters": {
+          "dataset": "@parameters('ATSiteUrl')",
+          "table": "AT CSV Drop"
+        }
+      },
+      "recurrence": {
+        "frequency": "Minute",
+        "interval": 5
+      },
+      "splitOn": "@triggerOutputs()?['body/value']",
+      "conditions": [
+        {
+          "expression": "@or(empty(triggerBody()?['ImportStatus']), equals(triggerBody()?['ImportStatus']?['Value'], 'Pending'), greater(ticks(triggerBody()?['Modified']), ticks(addMinutes(coalesce(triggerBody()?['ImportStamp'], '2000-01-01T00:00:00Z'), 2))))"
+        }
+      ],
+      "runtimeConfiguration": {
+        "concurrency": {
+          "runs": 1
+        }
+      }
+    }
+  },
+  "actions": {
+    "Init_Added": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Added",
+            "type": "integer",
+            "value": 0
+          }
+        ]
+      },
+      "runAfter": {}
+    },
+    "Init_Updated": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Updated",
+            "type": "integer",
+            "value": 0
+          }
+        ]
+      },
+      "runAfter": {
+        "Init_Added": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Init_Failed": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Failed",
+            "type": "integer",
+            "value": 0
+          }
+        ]
+      },
+      "runAfter": {
+        "Init_Updated": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Init_Log": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Log",
+            "type": "array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {
+        "Init_Failed": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Condition_Enabled": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@parameters('ATImportEnabled')",
+              true
+            ]
+          },
+          "actions": {
+            "Condition_Is_csv": {
+              "type": "If",
+              "expression": {
+                "endsWith": [
+                  "@toLower(coalesce(triggerBody()?['{FilenameWithExtension}'], ''))",
+                  ".csv"
+                ]
+              },
+              "actions": {
+                "Mark_processing": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ATSiteUrl')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/lists/getbytitle('AT CSV Drop')/items(@{triggerBody()?['ID']})",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata",
+                        "X-HTTP-Method": "MERGE",
+                        "IF-MATCH": "*"
+                      },
+                      "parameters/body": {
+                        "ImportStatus": "Processing",
+                        "ImportSummary": "Import running.",
+                        "ImportedRows": 0,
+                        "ImportStamp": "@{utcNow()}"
+                      }
+                    }
+                  },
+                  "runAfter": {},
+                  "description": "Also stamps ImportStamp, so this edit doesn't start the flow again."
+                },
+                "Get_file_content": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "GetFileContent",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ATSiteUrl')",
+                      "id": "@triggerBody()?['{Identifier}']",
+                      "inferContentType": false
+                    }
+                  },
+                  "runAfter": {
+                    "Mark_processing": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Compose_csv_text": {
+                  "type": "Compose",
+                  "inputs": "@base64ToString(body('Get_file_content')?['$content'])",
+                  "runAfter": {
+                    "Get_file_content": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Run_parse_script": {
+                  "type": "OpenApiConnection",
+                  "description": "Runs the AT-Parse-CSV Office Script (powerautomate/office-scripts/AT-Parse-CSV.ts) in the AT-Import-Runner workbook. After importing the solution, open this action and pick the workbook and the script (DEPLOY-AND-TEST.md, step 4); the three script parameters then appear and take the values below.",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_excelonlinebusiness",
+                      "operationId": "RunScriptProdV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+                    },
+                    "parameters": {
+                      "source": "@parameters('ATSiteUrl')",
+                      "drive": "{choose-in-designer: Site Assets}",
+                      "file": "{choose-in-designer: AT Import/AT-Import-Runner.xlsx}",
+                      "scriptSource": "@parameters('ATSiteUrl')",
+                      "scriptDrive": "{choose-in-designer: Site Assets}",
+                      "scriptId": "{choose-in-designer: AT Import/AT-Parse-CSV.osts}",
+                      "ScriptParameters/csv": "@{outputs('Compose_csv_text')}",
+                      "ScriptParameters/fileName": "@{triggerBody()?['{FilenameWithExtension}']}",
+                      "ScriptParameters/dateOrder": "@{parameters('ATCsvDateOrder')}"
+                    }
+                  },
+                  "runAfter": {
+                    "Compose_csv_text": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Compose_parsed": {
+                  "type": "Compose",
+                  "inputs": "@json(body('Run_parse_script')?['result'])",
+                  "runAfter": {
+                    "Run_parse_script": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Condition_Parsed_ok": {
+                  "type": "If",
+                  "expression": {
+                    "equals": [
+                      "@outputs('Compose_parsed')?['ok']",
+                      true
+                    ]
+                  },
+                  "actions": {
+                    "Apply_to_each_row": {
+                      "type": "Foreach",
+                      "foreach": "@outputs('Compose_parsed')?['rows']",
+                      "actions": {
+                        "Scope_Write_row": {
+                          "type": "Scope",
+                          "actions": {
+                            "Find_existing": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connectionName": "shared_sharepointonline",
+                                  "operationId": "HttpRequest",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                },
+                                "parameters": {
+                                  "dataset": "@parameters('ATSiteUrl')",
+                                  "parameters/method": "GET",
+                                  "parameters/uri": "_api/web/lists/getbytitle('@{outputs('Compose_parsed')?['list']}')/items?$select=Id&$top=1&$filter=@{outputs('Compose_parsed')?['keyColumn']} eq '@{encodeUriComponent(replace(items('Apply_to_each_row')?['key'], '''', ''''''))}'",
+                                  "parameters/headers": {
+                                    "Accept": "application/json;odata=nometadata",
+                                    "Content-Type": "application/json;odata=nometadata"
+                                  }
+                                }
+                              },
+                              "runAfter": {},
+                              "description": "Looks for the item with this key (WeekKey, BlockerID, ...). Keys are unique per list, so at most one is found."
+                            },
+                            "Condition_Exists": {
+                              "type": "If",
+                              "expression": {
+                                "greater": [
+                                  "@length(coalesce(body('Find_existing')?['value'], json('[]')))",
+                                  0
+                                ]
+                              },
+                              "actions": {
+                                "Update_item": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "host": {
+                                      "connectionName": "shared_sharepointonline",
+                                      "operationId": "HttpRequest",
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                    },
+                                    "parameters": {
+                                      "dataset": "@parameters('ATSiteUrl')",
+                                      "parameters/method": "POST",
+                                      "parameters/uri": "_api/web/lists/getbytitle('@{outputs('Compose_parsed')?['list']}')/items(@{first(body('Find_existing')?['value'])?['Id']})",
+                                      "parameters/headers": {
+                                        "Accept": "application/json;odata=nometadata",
+                                        "Content-Type": "application/json;odata=nometadata",
+                                        "X-HTTP-Method": "MERGE",
+                                        "IF-MATCH": "*"
+                                      },
+                                      "parameters/body": "@items('Apply_to_each_row')?['values']"
+                                    }
+                                  },
+                                  "runAfter": {},
+                                  "description": "Overwrites the columns the CSV has; columns it doesn't have are left as they are."
+                                },
+                                "Increment_updated": {
+                                  "type": "IncrementVariable",
+                                  "inputs": {
+                                    "name": "Updated",
+                                    "value": 1
+                                  },
+                                  "runAfter": {
+                                    "Update_item": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                }
+                              },
+                              "else": {
+                                "actions": {
+                                  "Create_item": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "host": {
+                                        "connectionName": "shared_sharepointonline",
+                                        "operationId": "HttpRequest",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                      },
+                                      "parameters": {
+                                        "dataset": "@parameters('ATSiteUrl')",
+                                        "parameters/method": "POST",
+                                        "parameters/uri": "_api/web/lists/getbytitle('@{outputs('Compose_parsed')?['list']}')/items",
+                                        "parameters/headers": {
+                                          "Accept": "application/json;odata=nometadata",
+                                          "Content-Type": "application/json;odata=nometadata"
+                                        },
+                                        "parameters/body": "@items('Apply_to_each_row')?['values']"
+                                      }
+                                    },
+                                    "runAfter": {}
+                                  },
+                                  "Increment_added": {
+                                    "type": "IncrementVariable",
+                                    "inputs": {
+                                      "name": "Added",
+                                      "value": 1
+                                    },
+                                    "runAfter": {
+                                      "Create_item": [
+                                        "Succeeded"
+                                      ]
+                                    }
+                                  }
+                                }
+                              },
+                              "runAfter": {
+                                "Find_existing": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "runAfter": {}
+                        },
+                        "Record_row_failure": {
+                          "type": "Scope",
+                          "description": "Keeps going after a row SharePoint refused (a column that doesn't exist, a value it won't take) and notes why.",
+                          "actions": {
+                            "Append_failure": {
+                              "type": "AppendToArrayVariable",
+                              "inputs": {
+                                "name": "Log",
+                                "value": "@{concat(items('Apply_to_each_row')?['key'], ': ', coalesce(actions('Update_item')?['outputs']?['body']?['odata.error']?['message']?['value'], actions('Create_item')?['outputs']?['body']?['odata.error']?['message']?['value'], actions('Find_existing')?['outputs']?['body']?['odata.error']?['message']?['value'], 'SharePoint refused the row'))}"
+                              },
+                              "runAfter": {}
+                            },
+                            "Increment_failed": {
+                              "type": "IncrementVariable",
+                              "inputs": {
+                                "name": "Failed",
+                                "value": 1
+                              },
+                              "runAfter": {
+                                "Append_failure": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Scope_Write_row": [
+                              "Failed",
+                              "TimedOut"
+                            ]
+                          }
+                        }
+                      },
+                      "runtimeConfiguration": {
+                        "concurrency": {
+                          "repetitions": 1
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Filter_rows_with_problems": {
+                      "type": "Query",
+                      "inputs": {
+                        "from": "@outputs('Compose_parsed')?['rows']",
+                        "where": "@greater(length(item()?['problems']), 0)"
+                      },
+                      "runAfter": {
+                        "Apply_to_each_row": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      }
+                    },
+                    "Select_problem_text": {
+                      "type": "Select",
+                      "inputs": {
+                        "from": "@body('Filter_rows_with_problems')",
+                        "select": "@concat(item()?['key'], ': ', join(item()?['problems'], '; '))"
+                      },
+                      "runAfter": {
+                        "Filter_rows_with_problems": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Compose_outcome": {
+                      "type": "Compose",
+                      "inputs": "@if(or(greater(variables('Failed'), 0), greater(outputs('Compose_parsed')?['problemCount'], 0), greater(length(outputs('Compose_parsed')?['duplicates']), 0)), 'Imported with errors', 'Imported')",
+                      "runAfter": {
+                        "Select_problem_text": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Compose_summary": {
+                      "type": "Compose",
+                      "inputs": "@{concat(outputs('Compose_parsed')?['message'], ' Date order: ', outputs('Compose_parsed')?['dateOrder'], '. Added ', variables('Added'), ', updated ', variables('Updated'), ', failed ', variables('Failed'), '.', if(empty(outputs('Compose_parsed')?['headersMissing']), '', concat(' Columns not in the file (left as they are): ', join(outputs('Compose_parsed')?['headersMissing'], ', '), '.')), if(empty(outputs('Compose_parsed')?['headersIgnored']), '', concat(' Columns ignored: ', join(outputs('Compose_parsed')?['headersIgnored'], ', '), '.')), if(empty(variables('Log')), '', concat(' Refused: ', join(variables('Log'), ' | '))), if(empty(body('Select_problem_text')), '', concat(' Values left out: ', join(body('Select_problem_text'), ' | '))))}",
+                      "runAfter": {
+                        "Compose_outcome": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Mark_done": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ATSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/lists/getbytitle('AT CSV Drop')/items(@{triggerBody()?['ID']})",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata",
+                            "X-HTTP-Method": "MERGE",
+                            "IF-MATCH": "*"
+                          },
+                          "parameters/body": {
+                            "ImportStatus": "@{outputs('Compose_outcome')}",
+                            "ImportSummary": "@{outputs('Compose_summary')}",
+                            "ImportedRows": "@add(variables('Added'), variables('Updated'))",
+                            "ImportStamp": "@{utcNow()}"
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Compose_summary": [
+                          "Succeeded"
+                        ]
+                      },
+                      "description": "Import status Imported (or Imported with errors), the summary, and the number of rows written."
+                    },
+                    "Log_to_Audit_Evidence": {
+                      "type": "OpenApiConnection",
+                      "description": "One AT Audit Evidence row per import, so the dashboard's Audit view shows when each list was last loaded and by whom.",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "PostItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ATSiteUrl')",
+                          "table": "AT Audit Evidence",
+                          "item/Title": "@{concat('CSV import: ', outputs('Compose_parsed')?['list'])}",
+                          "item/EvidenceID": "@{concat('IMP-', formatDateTime(utcNow(), 'yyyyMMdd-HHmmss'), '-', triggerBody()?['ID'])}",
+                          "item/RunType/Value": "Import",
+                          "item/RunDateTime": "@utcNow()",
+                          "item/RunStatus/Value": "@if(equals(outputs('Compose_outcome'), 'Imported'), 'Success', 'Partial')",
+                          "item/SourceSystem": "@{concat('AT CSV Drop: ', triggerBody()?['{FilenameWithExtension}'])}",
+                          "item/RecordCount": "@add(variables('Added'), variables('Updated'))",
+                          "item/ErrorCount": "@add(add(variables('Failed'), outputs('Compose_parsed')?['problemCount']), length(outputs('Compose_parsed')?['duplicates']))",
+                          "item/ValidationNotes": "@{outputs('Compose_summary')}",
+                          "item/PerformedBy": "@{coalesce(triggerBody()?['Editor']?['DisplayName'], triggerBody()?['Editor']?['Email'], '')}"
+                        }
+                      },
+                      "runAfter": {
+                        "Mark_done": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Email_summary": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@{if(empty(triggerBody()?['Editor']?['Email']), parameters('ATOwnerEmail'), concat(triggerBody()?['Editor']?['Email'], ';', parameters('ATOwnerEmail')))}",
+                          "emailMessage/Subject": "@{concat('AT import ', toLower(outputs('Compose_outcome')), ': ', triggerBody()?['{FilenameWithExtension}'])}",
+                          "emailMessage/Body": "<p><b>@{triggerBody()?['{FilenameWithExtension}']}</b> was imported into <b>@{outputs('Compose_parsed')?['list']}</b>.</p><p>Added @{variables('Added')}, updated @{variables('Updated')}, failed @{variables('Failed')}.</p><p>@{outputs('Compose_parsed')?['message']} Dates read as @{outputs('Compose_parsed')?['dateOrder']}.</p>@{if(empty(variables('Log')), '', concat('<p>Rows SharePoint refused:</p><ul><li>', join(variables('Log'), '</li><li>'), '</li></ul>'))}@{if(empty(body('Select_problem_text')), '', concat('<p>Values left out (the rest of each row was written):</p><ul><li>', join(body('Select_problem_text'), '</li><li>'), '</li></ul>'))}<p>Nothing is ever deleted: rows in the list that aren't in the file are left as they are. Fix the file and upload it again (same name is fine) to correct anything above.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p>",
+                          "emailMessage/Importance": "Normal"
+                        }
+                      },
+                      "runAfter": {
+                        "Log_to_Audit_Evidence": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Mark_rejected": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_sharepointonline",
+                            "operationId": "HttpRequest",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                          },
+                          "parameters": {
+                            "dataset": "@parameters('ATSiteUrl')",
+                            "parameters/method": "POST",
+                            "parameters/uri": "_api/web/lists/getbytitle('AT CSV Drop')/items(@{triggerBody()?['ID']})",
+                            "parameters/headers": {
+                              "Accept": "application/json;odata=nometadata",
+                              "Content-Type": "application/json;odata=nometadata",
+                              "X-HTTP-Method": "MERGE",
+                              "IF-MATCH": "*"
+                            },
+                            "parameters/body": {
+                              "ImportStatus": "Rejected",
+                              "ImportSummary": "@{outputs('Compose_parsed')?['message']}",
+                              "ImportedRows": 0,
+                              "ImportStamp": "@{utcNow()}"
+                            }
+                          }
+                        },
+                        "runAfter": {},
+                        "description": "Nothing was written to any list."
+                      },
+                      "Email_rejected": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@{if(empty(triggerBody()?['Editor']?['Email']), parameters('ATOwnerEmail'), concat(triggerBody()?['Editor']?['Email'], ';', parameters('ATOwnerEmail')))}",
+                            "emailMessage/Subject": "@{concat('AT import rejected: ', triggerBody()?['{FilenameWithExtension}'])}",
+                            "emailMessage/Body": "<p><b>@{triggerBody()?['{FilenameWithExtension}']}</b> was not imported, and no list was changed.</p><p>@{outputs('Compose_parsed')?['message']}</p><p>Start from the matching template in the AT CSV templates (column headers must match), save as CSV, and upload it again.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p>",
+                            "emailMessage/Importance": "Normal"
+                          }
+                        },
+                        "runAfter": {
+                          "Mark_rejected": [
+                            "Succeeded",
+                            "Failed"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Compose_parsed": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Mark_not_csv": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_sharepointonline",
+                        "operationId": "HttpRequest",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                      },
+                      "parameters": {
+                        "dataset": "@parameters('ATSiteUrl')",
+                        "parameters/method": "POST",
+                        "parameters/uri": "_api/web/lists/getbytitle('AT CSV Drop')/items(@{triggerBody()?['ID']})",
+                        "parameters/headers": {
+                          "Accept": "application/json;odata=nometadata",
+                          "Content-Type": "application/json;odata=nometadata",
+                          "X-HTTP-Method": "MERGE",
+                          "IF-MATCH": "*"
+                        },
+                        "parameters/body": {
+                          "ImportStatus": "Rejected",
+                          "ImportSummary": "Only .csv files are imported. In Excel use File, Save a copy, CSV UTF-8.",
+                          "ImportedRows": 0,
+                          "ImportStamp": "@{utcNow()}"
+                        }
+                      }
+                    },
+                    "runAfter": {},
+                    "description": "Folders and other files are left alone apart from this note."
+                  }
+                }
+              },
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {}
+        }
+      },
+      "runAfter": {
+        "Init_Log": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Catch_run_failed": {
+      "type": "Scope",
+      "description": "Run-level failure: marks the file Failed and tells the uploader and the AT owner. Rows written before the failure stay; uploading the file again is safe because rows are matched by key.",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat('<li><b>', item()?['name'], '</b>: ', item()?['status'], ' ', coalesce(item()?['error']?['code'], item()?['outputs']?['statusCode'], ''), ' ', coalesce(item()?['error']?['message'], ''), '</li>')"
+          },
+          "runAfter": {}
+        },
+        "Mark_failed": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/lists/getbytitle('AT CSV Drop')/items(@{triggerBody()?['ID']})",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata",
+                "X-HTTP-Method": "MERGE",
+                "IF-MATCH": "*"
+              },
+              "parameters/body": {
+                "ImportStatus": "Failed",
+                "ImportSummary": "The import stopped with an error; see the email to the AT owner. Set Import status back to Pending to try again.",
+                "ImportedRows": "@add(variables('Added'), variables('Updated'))",
+                "ImportStamp": "@{utcNow()}"
+              }
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Alert_run_failed": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SendEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "emailMessage/To": "@{if(empty(triggerBody()?['Editor']?['Email']), parameters('ATOwnerEmail'), concat(triggerBody()?['Editor']?['Email'], ';', parameters('ATOwnerEmail')))}",
+              "emailMessage/Subject": "@{concat('Flow failed: ', workflow()?['tags']?['flowDisplayName'], ' (', triggerBody()?['{FilenameWithExtension}'], ')')}",
+              "emailMessage/Body": "<p>The flow <b>@{workflow()?['tags']?['flowDisplayName']}</b> stopped with an error while importing <b>@{triggerBody()?['{FilenameWithExtension}']}</b>.</p><p>Rows written before it stopped: added @{variables('Added')}, updated @{variables('Updated')}. Nothing was deleted. Once the cause is fixed, set the file's Import status back to Pending (or upload it again) to finish the import.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>See ATReportingCentre/DEPLOY-AND-TEST.md, When an import fails.</p>",
+              "emailMessage/Importance": "High"
+            }
+          },
+          "runAfter": {
+            "Mark_failed": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}

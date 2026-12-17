@@ -40,7 +40,8 @@ def js_json(value):
 
 def build():
     schema = json.loads((ROOT / "sharepoint" / "list-schema.json").read_text(encoding="utf-8"))
-    schema.pop("$comment", None)
+    for k in ("$comment", "lists", "libraries"):
+        schema.pop(k, None)
     samples = [
         {"name": name, "text": (ROOT / "samples" / name).read_bytes().decode("utf-8-sig")}
         for name in SAMPLE_FILES

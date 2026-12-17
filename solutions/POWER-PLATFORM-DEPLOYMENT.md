@@ -9,6 +9,7 @@ stay supported in BAU:
 | **SharePoint News and Notices**, `solutions/SharePointNews` (1.7.0.0) | 4: C1, C2, C3a, C3b | SharePoint, Office 365 Outlook, Microsoft Teams |
 | **Enterprise PMO Governance Hub**, `solutions/EnterprisePMO` (1.2.1.0, not yet deployed) | 6: 01, 02, 03a, 03b, 04, 05 | SharePoint, Office 365 Outlook, Microsoft Teams, Approvals |
 | **HPUK Portal Snapshots**, `solutions/PortalSnapshots` (1.0.0.0, not yet deployed) | 3: P1, P2, P3 | SharePoint, Office 365 Outlook |
+| **HPUK AT Reporting Centre**, `solutions/ATReportingCentre` (1.0.0.0, not yet deployed) | 1: AT1 | SharePoint, Office 365 Outlook, Excel Online (Business) (Office Script) |
 
 **Status today: unmanaged only.** Each solution is built as an **unmanaged**
 .zip and imported by hand. The managed pipeline below is a **proposal; it

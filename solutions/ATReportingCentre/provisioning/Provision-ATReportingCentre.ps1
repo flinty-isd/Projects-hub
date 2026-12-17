@@ -7,6 +7,9 @@
       * creates each list that doesn't exist yet, makes Title optional, turns on versioning and
         adds any missing column (names match the CSV headers; Choice columns allow fill-in values
         so unexpected source values are kept, not rejected)
+      * creates the AT CSV Drop library that flow AT1 watches (Import status, Import summary,
+        Imported rows, Import stamp) and a Site Assets/AT Import folder for the Office Script
+        runner workbook
       * optionally imports the CSV files in -CsvFolder into the lists (rows matched on the
         dataset key: an existing key updates that item; blank-key rows are skipped)
       * uploads AT-Reporting-Centre.html to -Folder as AT-Reporting-Centre.aspx
@@ -91,6 +94,36 @@ if (-not $SkipLists) {
         }
         Invoke-PnPQuery -Connection $conn
     }
+
+    # The AT CSV Drop library flow AT1 watches, with the columns the flow writes back.
+    foreach ($lib in $schema.libraries) {
+        if (-not (Get-PnPList -Identity $lib.listTitle -Connection $conn -ErrorAction SilentlyContinue)) {
+            Write-Host "Creating library '$($lib.listTitle)'"
+            New-PnPList -Title $lib.listTitle -Template DocumentLibrary -EnableVersioning -Connection $conn | Out-Null
+            Set-PnPList -Identity $lib.listTitle -Description $lib.listDescription -Connection $conn | Out-Null
+        } else { Write-Host "Library '$($lib.listTitle)' exists" }
+        $existing = Get-PnPField -List $lib.listTitle -Connection $conn
+        foreach ($f in $lib.fields) {
+            if ($existing | Where-Object InternalName -eq $f.internalName) { continue }
+            Write-Host "  adding column $($f.displayName) ($($f.type))"
+            $a = "Name=`"$($f.internalName)`" StaticName=`"$($f.internalName)`" DisplayName=`"$(ConvertTo-XmlText $f.displayName)`""
+            $xml = switch ($f.type) {
+                'Choice'   { "<Field Type=`"Choice`" $a Format=`"Dropdown`"><Default>$(ConvertTo-XmlText $f.default)</Default><CHOICES>$(($f.choices | ForEach-Object { "<CHOICE>$(ConvertTo-XmlText $_)</CHOICE>" }) -join '')</CHOICES></Field>" }
+                'Note'     { "<Field Type=`"Note`" $a NumLines=`"6`" RichText=`"FALSE`" />" }
+                'Number'   { "<Field Type=`"Number`" $a />" }
+                'DateTime' { "<Field Type=`"DateTime`" $a Format=`"DateTime`" />" }
+                default    { "<Field Type=`"Text`" $a MaxLength=`"255`" />" }
+            }
+            Add-PnPFieldFromXml -List $lib.listTitle -FieldXml $xml -Connection $conn | Out-Null
+            $view = Get-PnPView -List $lib.listTitle -Connection $conn | Where-Object DefaultView
+            if ($view) { $view.ViewFields.Add($f.internalName); $view.Update() }
+        }
+        Invoke-PnPQuery -Connection $conn
+    }
+
+    # Folder for the Office Script runner workbook and the saved script (DEPLOY-AND-TEST.md, step 4).
+    Resolve-PnPFolder -SiteRelativePath 'SiteAssets/AT Import' -Connection $conn | Out-Null
+    Write-Host "Folder 'Site Assets/AT Import' ready for AT-Import-Runner.xlsx and the AT-Parse-CSV script"
 }
 
 function ConvertTo-SpDate([string] $s) {
