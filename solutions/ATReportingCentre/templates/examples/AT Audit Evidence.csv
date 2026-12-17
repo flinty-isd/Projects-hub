@@ -1,0 +1,2 @@
+﻿"Title","EvidenceID","RunType","RunDateTime","RunStatus","SourceSystem","RecordCount","ErrorCount","ValidationNotes","PerformedBy"
+"Weekly ops sync","EVD-002","Sync","2026-06-29","Success","SharePoint","14","0","All rows validated against the source report.","Data Analyst"

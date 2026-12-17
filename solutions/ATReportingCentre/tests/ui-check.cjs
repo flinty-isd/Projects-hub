@@ -269,6 +269,34 @@ const shot = async (page, name) => { if (OUT) await page.screenshot({path: path.
     await page.context().close();
   }
 
+  /* ===== C: CSV upload templates ===== */
+  {
+    const errors = [];
+    const page = await newPage(browser, errors);
+    await page.goto('file://' + PAGE);
+    await page.waitForSelector('#nav button');
+    await view(page, 'sources');
+    await page.click('button[data-src="clearcsv"]');
+    const tdir = path.join(ROOT, 'templates');
+    const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'sharepoint', 'list-schema.json'), 'utf8'));
+    await page.setInputFiles('#csvpick', schema.datasets.map(d => path.join(tdir, d.list + '.csv')));
+    await page.waitForTimeout(300);
+    const rep = await text(page);
+    for (const d of schema.datasets) ok(new RegExp(`${d.list}\\.csv: loaded as ${d.name} \\(0 rows`).test(rep), `C: blank template ${d.list}.csv recognised as ${d.name}`);
+    await page.setInputFiles('#csvpick', schema.datasets.map(d => path.join(tdir, 'examples', d.list + '.csv')));
+    await page.waitForTimeout(300);
+    const rep2 = await text(page);
+    for (const d of schema.datasets) ok(new RegExp(`${d.list}\\.csv: loaded as ${d.name} \\((\\d+) rows, \\1 keyed\\)`).test(rep2), `C: example ${d.list}.csv loads with every row keyed`);
+    await view(page, 'quality');
+    const q = await page.locator('#content .finding').allInnerTexts();
+    const bad = q.filter(x => /^(High|Medium)/.test(x));
+    ok(bad.length === 0, 'C: examples raise no High or Medium findings' + (bad.length ? ': ' + bad.join(' | ') : ''));
+    await view(page, 'overview');
+    ok(/Weekly operations · Week 27/.test(await text(page)) && /Monthly performance · July 2026/.test(await text(page)), 'C: overview shows the example week and month');
+    ok(errors.length === 0, 'C: no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await page.context().close();
+  }
+
   await browser.close();
   console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
   process.exit(failures ? 1 : 0);

@@ -1,0 +1,3 @@
+﻿"Title","IssueID","Detail","WeekLabel","Occurrences","Status","RaisedDate"
+"AT module crashes","ISS-006","20 crashes in the week; top-5 issue 8 weeks running. Phase-2 hardware fix planned.","Week 26","20","Open","2026-06-22"
+"BSS failures","ISS-007","12 charging issues; affects efficiency as the fleet grows.","Week 26","12","In progress","2026-06-22"

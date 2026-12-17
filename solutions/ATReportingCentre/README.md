@@ -39,6 +39,14 @@ and can be shown on a modern page with the Embed web part.
   decisions, clearly badged *Sample data, not live*. On SharePoint, sample
   data is never shown unless someone asks for it.
 
+## CSV templates
+
+[`templates/`](templates/) has one blank CSV per list (header row only), worked
+examples in `templates/examples/`, and [`CSV-FORMAT.md`](templates/CSV-FORMAT.md)
+explaining every column: type, allowed values, date and number format.
+Fill in a template and drop it on *Data sources*, or load a folder of them with
+the provisioning script's `-CsvFolder`.
+
 ## Lists
 
 Eight lists, defined in [`sharepoint/list-schema.json`](sharepoint/list-schema.json).
@@ -68,9 +76,11 @@ ATReportingCentre/
 ├── src/                          page source template
 ├── sharepoint/list-schema.json   lists, columns, keys (single source of truth)
 ├── samples/                      the original CSV exports + example issues, roadmap, decisions
+├── templates/                    CSV upload templates (blank + examples/) and CSV-FORMAT.md
 ├── assets/                       logo embedded in the page
 ├── provisioning/                 Provision-ATReportingCentre.ps1 (PnP): lists, CSV import, page upload
 ├── tools/build_page.py           builds the page from src + schema + samples + logo
+├── tools/build_templates.py      builds templates/ from the schema
 └── tests/ui-check.cjs            Playwright end-to-end check (local file + mocked SharePoint)
 ```
 
@@ -82,6 +92,7 @@ Edit `src/AT-Reporting-Centre.src.html` or `sharepoint/list-schema.json`, then:
 
 ```
 python tools/build_page.py
+python tools/build_templates.py
 node tests/ui-check.cjs        # needs Playwright and Chromium
 ```
 

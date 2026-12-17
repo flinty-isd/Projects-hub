@@ -1,0 +1,3 @@
+﻿"Title","BlockerID","Description","Impact","Category","Status","Severity","Owner","DueDate","Mitigation","Escalated","RaisedDate","LastUpdated","Escalated1"
+"Block transfers","BLK-002","High numbers of yard block transfers.","ATs reroute, adding cycle time.","Operations","Open","High","Yard Operations Manager; AT Lead","2027-01-29","Review block allocation rules with planning.","Yes","2026-06-22","2026-06-29","True"
+"YC rear leg detection","BLK-003","Rear-leg detection blocked bypass-lane travel.","Congestion in impacted blocks.","Technology","Resolved","Medium","AT Systems Lead","2026-06-30","Software fix deployed to production.","No","2026-06-08","2026-06-29","False"
