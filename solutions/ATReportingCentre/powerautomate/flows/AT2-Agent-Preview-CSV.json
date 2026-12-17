@@ -1,0 +1,383 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "AT2 - Agent: preview an AT CSV",
+  "description": "Copilot agent tool. Checks CSV text against the AT lists and returns what importing it would do, without writing anything: which list it is for (worked out from its columns), how many rows would be added, updated or left unchanged, every changed column with its current and new value, rows without a key, repeated keys, values that can't be written, and how dates were read. Use it before every import and show the person the result. Input: the full CSV text with its header row, and optionally a file name.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    },
+    "shared_excelonlinebusiness": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "ATSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{at-site}"
+    },
+    "ATImportEnabled": {
+      "type": "Bool",
+      "defaultValue": false
+    },
+    "ATOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{at-owner-mailbox}@{domain}"
+    },
+    "ATCsvDateOrder": {
+      "type": "String",
+      "defaultValue": "DMY"
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Skills",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "title": "csv",
+              "type": "string",
+              "x-ms-dynamically-added": true,
+              "description": "The complete CSV text, header row first, one row per item, in the AT template format.",
+              "x-ms-content-hint": "TEXT"
+            },
+            "text_1": {
+              "title": "fileName",
+              "type": "string",
+              "x-ms-dynamically-added": true,
+              "description": "Optional file name, e.g. 'AT Blockers.csv'. Only used in messages.",
+              "x-ms-content-hint": "TEXT"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Get_weekly": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Weekly Ops')/items?$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_monthly": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Monthly Performance')/items?$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_blockers": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Blockers')/items?$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_audit": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Audit Evidence')/items?$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_boardpack": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT BoardPack Runs')/items?$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_issues": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Top Issues')/items?$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_roadmap": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Roadmap')/items?$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_decisions": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Decisions')/items?$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Compose_existing": {
+          "type": "Compose",
+          "inputs": {
+            "AT Weekly Ops": "@if(equals(actions('Get_weekly')?['status'], 'Succeeded'), body('Get_weekly')?['value'], null)",
+            "AT Monthly Performance": "@if(equals(actions('Get_monthly')?['status'], 'Succeeded'), body('Get_monthly')?['value'], null)",
+            "AT Blockers": "@if(equals(actions('Get_blockers')?['status'], 'Succeeded'), body('Get_blockers')?['value'], null)",
+            "AT Audit Evidence": "@if(equals(actions('Get_audit')?['status'], 'Succeeded'), body('Get_audit')?['value'], null)",
+            "AT BoardPack Runs": "@if(equals(actions('Get_boardpack')?['status'], 'Succeeded'), body('Get_boardpack')?['value'], null)",
+            "AT Top Issues": "@if(equals(actions('Get_issues')?['status'], 'Succeeded'), body('Get_issues')?['value'], null)",
+            "AT Roadmap": "@if(equals(actions('Get_roadmap')?['status'], 'Succeeded'), body('Get_roadmap')?['value'], null)",
+            "AT Decisions": "@if(equals(actions('Get_decisions')?['status'], 'Succeeded'), body('Get_decisions')?['value'], null)"
+          },
+          "description": "Every AT list's items, or null for a list the site doesn't have. The script picks the one the CSV is for.",
+          "runAfter": {
+            "Get_weekly": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_monthly": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_blockers": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_audit": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_boardpack": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_issues": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_roadmap": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_decisions": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        },
+        "Run_preview_script": {
+          "type": "OpenApiConnection",
+          "description": "The same AT-Parse-CSV Office Script as AT1, given the live items as well, so it reports add / update / unchanged per row with the columns that would change. After importing the solution, pick the workbook and script (DEPLOY-AND-TEST.md, step 5) and set the four parameters to the values below.",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_excelonlinebusiness",
+              "operationId": "RunScriptProdV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+            },
+            "parameters": {
+              "source": "@parameters('ATSiteUrl')",
+              "drive": "{choose-in-designer: Site Assets}",
+              "file": "{choose-in-designer: AT Import/AT-Import-Runner.xlsx}",
+              "scriptSource": "@parameters('ATSiteUrl')",
+              "scriptDrive": "{choose-in-designer: Site Assets}",
+              "scriptId": "{choose-in-designer: AT Import/AT-Parse-CSV.osts}",
+              "ScriptParameters/csv": "@{triggerBody()?['text']}",
+              "ScriptParameters/fileName": "@{coalesce(triggerBody()?['text_1'], 'agent.csv')}",
+              "ScriptParameters/dateOrder": "@{parameters('ATCsvDateOrder')}",
+              "ScriptParameters/existing": "@{string(outputs('Compose_existing'))}"
+            }
+          },
+          "runAfter": {
+            "Compose_existing": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Respond_preview": {
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{json(body('Run_preview_script')?['result'])?['preview']}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Run_preview_script": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {}
+    },
+    "Catch_failed": {
+      "type": "Scope",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat(item()?['name'], ' ', item()?['status'], ' ', coalesce(item()?['error']?['message'], item()?['outputs']?['body']?['odata.error']?['message']?['value'], ''))"
+          },
+          "runAfter": {}
+        },
+        "Respond_failed": {
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{concat('The preview failed, so nothing was checked: ', join(body('Select_failed_steps'), '; '))}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "AT4 - Agent: AT import status",
+  "description": "Copilot agent tool. Returns the 10 most recent files in the AT CSV Drop library with their Import status (Pending, Processing, Imported, Imported with errors, Rejected, Failed), rows written, when they last changed, who submitted them and the import summary (what was added or updated and anything left out). Use it to tell someone how their import went. No inputs needed.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "ATSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{at-site}"
+    },
+    "ATImportEnabled": {
+      "type": "Bool",
+      "defaultValue": false
+    },
+    "ATOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{at-owner-mailbox}@{domain}"
+    },
+    "ATCsvDateOrder": {
+      "type": "String",
+      "defaultValue": "DMY"
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Skills",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "title": "fileName",
+              "type": "string",
+              "x-ms-dynamically-added": true,
+              "description": "Optional. The file the person is asking about; the 10 latest files are returned either way.",
+              "x-ms-content-hint": "TEXT"
+            }
+          },
+          "required": []
+        }
+      }
+    }
+  },
+  "actions": {
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Get_recent_files": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT CSV Drop')/items?$select=FileLeafRef,ImportStatus,ImportSummary,ImportedRows,Modified,SubmittedBy&$orderby=Modified desc&$top=10",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Select_lines": {
+          "type": "Select",
+          "inputs": {
+            "from": "@coalesce(body('Get_recent_files')?['value'], json('[]'))",
+            "select": "@concat(item()?['FileLeafRef'], ' | ', coalesce(item()?['ImportStatus'], 'Pending'), ' | ', string(coalesce(item()?['ImportedRows'], 0)), ' rows | changed ', item()?['Modified'], ' UTC | ', coalesce(item()?['SubmittedBy'], 'uploaded directly'), ' | ', coalesce(item()?['ImportSummary'], ''))"
+          },
+          "runAfter": {
+            "Get_recent_files": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Respond_status": {
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{if(empty(body('Select_lines')), 'AT CSV Drop has no files yet.', concat('Latest files in AT CSV Drop, newest first (file | status | rows written | last change | submitted by | summary):', decodeUriComponent('%0A'), join(body('Select_lines'), decodeUriComponent('%0A'))))}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Select_lines": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {}
+    },
+    "Catch_failed": {
+      "type": "Scope",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat(item()?['name'], ' ', item()?['status'], ' ', coalesce(item()?['error']?['message'], item()?['outputs']?['body']?['odata.error']?['message']?['value'], ''))"
+          },
+          "runAfter": {}
+        },
+        "Respond_failed": {
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{concat('Reading AT CSV Drop failed: ', join(body('Select_failed_steps'), '; '))}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}

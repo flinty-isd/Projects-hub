@@ -1,0 +1,277 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "AT3 - Agent: submit an AT CSV for import",
+  "description": "Copilot agent tool that writes. Saves CSV text as a new file in the AT CSV Drop library; flow AT1 then imports it into its AT list within about 5 minutes (add or update by key, never delete), logs it in AT Audit Evidence and emails the person. Only use it after showing the person the preview from the preview tool for exactly this CSV and getting a clear yes. Inputs: the same CSV text that was previewed, a file name such as 'AT Blockers.csv', and the email of the person asking. Returns the stored file name.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "ATSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{at-site}"
+    },
+    "ATImportEnabled": {
+      "type": "Bool",
+      "defaultValue": false
+    },
+    "ATOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{at-owner-mailbox}@{domain}"
+    },
+    "ATCsvDateOrder": {
+      "type": "String",
+      "defaultValue": "DMY"
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Skills",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "title": "csv",
+              "type": "string",
+              "x-ms-dynamically-added": true,
+              "description": "The complete CSV text that was previewed and confirmed.",
+              "x-ms-content-hint": "TEXT"
+            },
+            "text_1": {
+              "title": "fileName",
+              "type": "string",
+              "x-ms-dynamically-added": true,
+              "description": "File name, e.g. 'AT Weekly Ops.csv'.",
+              "x-ms-content-hint": "TEXT"
+            },
+            "text_2": {
+              "title": "requestedBy",
+              "type": "string",
+              "x-ms-dynamically-added": true,
+              "description": "Email of the person who asked for the import (the signed-in user).",
+              "x-ms-content-hint": "TEXT"
+            }
+          },
+          "required": [
+            "text",
+            "text_1",
+            "text_2"
+          ]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Condition_Enabled": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@parameters('ATImportEnabled')",
+              true
+            ]
+          },
+          "actions": {
+            "Compose_name": {
+              "type": "Compose",
+              "inputs": "@{concat('AT agent ', formatDateTime(utcNow(), 'yyyy-MM-dd HHmmss'), ' ', trim(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(triggerBody()?['text_1'], 'AT data.csv'), '/', '-'), '\\', '-'), ':', '-'), '*', '-'), '?', '-'), '\"', '-'), '<', '-'), '>', '-'), '|', '-'), '#', '-'), '%', '-'), '''', '-'), '~', '-'), '&', '-')), if(endsWith(toLower(trim(coalesce(triggerBody()?['text_1'], 'AT data.csv'))), '.csv'), '', '.csv'))}",
+              "runAfter": {},
+              "description": "A new, dated file each time, so an agent submission never replaces a file someone else dropped."
+            },
+            "Add_file": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('ATSiteUrl')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/lists/getbytitle('AT CSV Drop')/RootFolder/Files/add(url='@{encodeUriComponent(outputs('Compose_name'))}',overwrite=false)",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "text/csv; charset=utf-8"
+                  },
+                  "parameters/body": "@{triggerBody()?['text']}"
+                }
+              },
+              "runAfter": {
+                "Compose_name": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_file_item": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('ATSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{encodeUriComponent(replace(body('Add_file')?['ServerRelativeUrl'], '''', ''''''))}')/ListItemAllFields?$select=Id",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                }
+              },
+              "runAfter": {
+                "Add_file": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Mark_queued": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('ATSiteUrl')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/lists/getbytitle('AT CSV Drop')/items(@{body('Get_file_item')?['Id']})",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata",
+                    "X-HTTP-Method": "MERGE",
+                    "IF-MATCH": "*"
+                  },
+                  "parameters/body": {
+                    "ImportStatus": "Pending",
+                    "SubmittedBy": "@{triggerBody()?['text_2']}",
+                    "ImportSummary": "@{concat('Submitted by the AT Copilot agent for ', triggerBody()?['text_2'], '. Flow AT1 imports it within about 5 minutes.')}"
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_file_item": [
+                  "Succeeded"
+                ]
+              },
+              "description": "Pending starts AT1; SubmittedBy makes AT1 email the person who asked, not the flow's account."
+            },
+            "Respond_submitted": {
+              "type": "Response",
+              "kind": "Skills",
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "result": "@{concat('Submitted to AT CSV Drop as ', outputs('Compose_name'), '. Flow AT1 imports it within about 5 minutes and emails ', triggerBody()?['text_2'], ' and the AT owner. Use the import status tool with that file name to see the outcome.')}"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "title": "result",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Mark_queued": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Respond_disabled": {
+                "type": "Response",
+                "kind": "Skills",
+                "inputs": {
+                  "statusCode": 200,
+                  "body": {
+                    "result": "AT imports are switched off (the ATImportEnabled setting is No), so the file was not submitted. Ask the AT owner to switch them on."
+                  },
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "result": {
+                        "title": "result",
+                        "x-ms-dynamically-added": true,
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "runAfter": {}
+              }
+            }
+          },
+          "runAfter": {}
+        }
+      },
+      "runAfter": {}
+    },
+    "Catch_failed": {
+      "type": "Scope",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat(item()?['name'], ' ', item()?['status'], ' ', coalesce(item()?['error']?['message'], item()?['outputs']?['body']?['odata.error']?['message']?['value'], ''))"
+          },
+          "runAfter": {}
+        },
+        "Respond_failed": {
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{concat('Submitting the file failed, so nothing will be imported: ', join(body('Select_failed_steps'), '; '))}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}

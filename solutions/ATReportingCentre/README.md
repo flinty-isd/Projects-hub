@@ -79,6 +79,24 @@ Set a file's *Import status* back to *Pending* to import it again. Setup
 (library, Office Script, solution import, binding the Excel step) and tests:
 [DEPLOY-AND-TEST.md, step 5](DEPLOY-AND-TEST.md#5-automatic-csv-import-flow-at1).
 
+## Copilot agent: AT Reporting assistant
+
+The same job as the Claude skill below, in **Microsoft 365 Copilot and
+Teams**. It is a Copilot Studio agent whose tools are agent flows in this
+solution:
+
+| Tool | What it does |
+|------|--------------|
+| AT5 snapshot | Reads every AT list |
+| AT2 preview | Shows what a CSV would add or change, column by column. Writes nothing |
+| AT3 submit | Saves the CSV in AT CSV Drop, only after a yes to that preview, so flow AT1 imports it |
+| AT4 import status | Reads AT CSV Drop and reports how an import went |
+
+People ask questions, give it figures, check a preview, say yes, and get
+the AT1 email. It never deletes, never invents figures, and only drafts
+decisions. Instructions, setup in Copilot Studio, permissions and tests:
+[copilot/README.md](copilot/README.md).
+
 ## Claude skill: at-reporting
 
 [`skills/at-reporting/`](skills/at-reporting/SKILL.md) automates the data
@@ -144,17 +162,20 @@ ATReportingCentre/
 ├── assets/                       logo embedded in the page
 ├── provisioning/                 Provision-ATReportingCentre.ps1 (PnP): lists, AT CSV Drop library, CSV import, page upload
 ├── solution-config.json          Power Platform solution settings (flow AT1, env vars, connections)
-├── powerautomate/flows/          AT1-CSV-Import.json: AT CSV Drop → lists, audit row, email
+├── powerautomate/flows/          AT1 import (AT CSV Drop → lists, audit row, email); AT2–AT5 Copilot agent tools
+├── copilot/                      AT Reporting assistant (Copilot Studio): instructions.md, setup and tests
 ├── powerautomate/office-scripts/ AT-Parse-CSV.ts (built: paste into Excel for the web)
 ├── src/office-scripts/           Office Script source (schema is inserted by build_templates.py)
 ├── tools/build_page.py           builds the page from src + schema + samples + logo
 ├── skills/at-reporting/          Claude skill: source data → CSVs → checks → SharePoint (preview, import, export)
 ├── tools/build_templates.py      builds templates/, the skill's references, the schema's lists section and the Office Script
+├── tools/build_flows.py          builds powerautomate/flows/ from the schema
 ├── tools/package_skill.py        zips the skill for upload to Claude
 ├── tests/ui-check.cjs            Playwright end-to-end check (local file + mocked SharePoint)
 ├── tests/test_at_csv.py          tests for the skill's CSV script (pytest)
 ├── tests/test-ATSharePoint.ps1   tests for the skill's SharePoint script, with stand-in PnP cmdlets (pwsh)
-└── tests/office-script.test.cjs  strict type check and parsing tests for the Office Script (needs typescript)
+├── tests/office-script.test.cjs  strict type check, parsing and preview tests for the Office Script (needs typescript)
+└── tests/test_flows.py           expression and safety checks on the flows, Copilot instructions length
 ```
 
 Deployment and test steps: [DEPLOY-AND-TEST.md](DEPLOY-AND-TEST.md).
@@ -166,6 +187,8 @@ Edit `src/AT-Reporting-Centre.src.html` or `sharepoint/list-schema.json`, then:
 ```
 python tools/build_page.py
 python tools/build_templates.py
+python tools/build_flows.py
+python -m pytest tests/test_flows.py
 python -m pytest tests/test_at_csv.py
 pwsh tests/test-ATSharePoint.ps1
 node tests/office-script.test.cjs   # needs: npm i typescript
@@ -173,11 +196,11 @@ python ../SharePointGovernance/tools/validate_flows.py --root .
 node tests/ui-check.cjs        # needs Playwright and Chromium
 ```
 
-`python tools/build_page.py --check` and `python tools/build_templates.py --check`
+`python tools/build_page.py --check`, `python tools/build_templates.py --check` and `python tools/build_flows.py --check`
 fail if a built file is out of date. CI (`.github/workflows/at-reporting-centre.yml`)
 runs all of these except the Playwright check, and builds the solution and
 deployment kit. After a schema change, paste the rebuilt Office Script into
-Excel again (DEPLOY-AND-TEST.md, step 5.3).
+Excel again (DEPLOY-AND-TEST.md, step 5, item 3).
 
 ## Limits
 
@@ -190,10 +213,11 @@ Excel again (DEPLOY-AND-TEST.md, step 5.3).
   delegated authority requires them.
 - **Opened from disk**, the page can't read SharePoint lists, because browsers
   block that across addresses. CSV and sample data still work.
-- **Flow AT1** has passed the repo's static flow checks, and its Office
-  Script the parsing tests, but it hasn't been run in a Power Platform
-  environment yet. The Excel step has to be pointed at the runner workbook
-  and script once after import. CSVs only: an `.xlsx` dropped in the library
+- **Flows AT1–AT5 and the Copilot agent** have passed the repo's static flow
+  checks and expression tests, and the Office Script its parsing and preview
+  tests, but none of them has run in a Power Platform environment or Copilot
+  Studio yet. The Excel steps (AT1, AT2) have to be pointed at the runner
+  workbook and script once after import. CSVs only: an `.xlsx` dropped in the library
   is rejected.
 - Person, lookup, hyperlink and managed-metadata columns are read but not
   written. The schema uses none of them.

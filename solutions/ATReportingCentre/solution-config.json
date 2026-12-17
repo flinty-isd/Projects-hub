@@ -2,9 +2,9 @@
   "$comment": "Settings for SharePointGovernance/tools/build_solution.py --root solutions/ATReportingCentre. Bump 'version' for every release you import.",
   "uniqueName": "ATReportingCentre",
   "displayName": "HPUK AT Reporting Centre",
-  "description": "Imports Autonomous Trucks CSV files dropped in the AT CSV Drop library into the AT reporting lists (add or update by key, never delete), logs each import in AT Audit Evidence and emails a summary.",
-  "version": "1.0.0.0",
-  "kitInclude": ["README.md", "DEPLOY-AND-TEST.md", "solution-config.json", "AT-Reporting-Centre.html", "powerautomate", "provisioning", "sharepoint", "templates", "tools"],
+  "description": "Imports Autonomous Trucks CSV files dropped in the AT CSV Drop library into the AT reporting lists (add or update by key, never delete), logs each import in AT Audit Evidence and emails a summary. Agent flows AT2-AT5 are the tools of the AT Reporting assistant Copilot Studio agent (preview, submit, import status, snapshot).",
+  "version": "1.1.0.0",
+  "kitInclude": ["README.md", "DEPLOY-AND-TEST.md", "solution-config.json", "AT-Reporting-Centre.html", "copilot", "powerautomate", "provisioning", "sharepoint", "templates", "tools"],
   "publisher": {
     "uniqueName": "HPUKIT",
     "displayName": "HPUK IT",
@@ -18,7 +18,7 @@
     },
     "ATImportEnabled": {
       "displayName": "AT import enabled",
-      "description": "Master switch for flow AT1. No (the default) means files dropped in AT CSV Drop are left alone. Set to Yes once the Excel action is bound to the runner workbook and script.",
+      "description": "Master switch for flow AT1. No (the default) means files dropped in AT CSV Drop are left alone. Set to Yes once the Excel action is bound to the runner workbook and script. While No, the Copilot agent's submit tool (AT3) refuses too.",
       "default": false
     },
     "ATOwnerEmail": {

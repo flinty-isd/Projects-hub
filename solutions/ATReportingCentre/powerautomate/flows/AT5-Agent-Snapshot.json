@@ -1,0 +1,337 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "AT5 - Agent: AT reporting snapshot",
+  "description": "Copilot agent tool. Returns the current AT reporting data as JSON: the newest rows of every AT list (AT Weekly Ops 8, AT Monthly Performance 6, AT Blockers 200, AT Audit Evidence 10, AT BoardPack Runs 5, AT Top Issues 100, AT Roadmap 100, AT Decisions 100), with every column, keyed by list name; null means the list isn't on the site. Use it to answer questions about AT performance, blockers, issues, roadmap, decisions, audit and board-pack runs, to find the next free ID or the current value of a row, and to write the weekly update. Read-only. No inputs needed.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "ATSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{at-site}"
+    },
+    "ATImportEnabled": {
+      "type": "Bool",
+      "defaultValue": false
+    },
+    "ATOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{at-owner-mailbox}@{domain}"
+    },
+    "ATCsvDateOrder": {
+      "type": "String",
+      "defaultValue": "DMY"
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Skills",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    }
+  },
+  "actions": {
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Get_weekly": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Weekly Ops')/items?$select=Id,Title,WeekLabel,WeekKey,WeekStartDate,WeekEndDate,TotalContainers,AvgMPH,Utilisation,AvgCycle,ShiftTargetContainers,ShiftTargetMPH,ShiftTargetUtilisation,WeekType,DataStatus,LastUpdated,Modified&$orderby=WeekStartDate desc&$top=8",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_monthly": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Monthly Performance')/items?$select=Id,Title,Month,MonthKey,TotalContainers,SingleMoves,TwinMoves,TEU,MIR,AvgCycle,MonthTarget,VarianceToTarget,DataStatus,LastUpdated,Modified&$orderby=MonthKey desc&$top=6",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_blockers": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Blockers')/items?$select=Id,Title,BlockerID,Description,Impact,Category,Status,Severity,Owner,DueDate,Mitigation,Escalated,RaisedDate,LastUpdated,Escalated1,Modified&$orderby=RaisedDate desc&$top=200",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_audit": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Audit Evidence')/items?$select=Id,Title,EvidenceID,RunType,RunDateTime,RunStatus,SourceSystem,RecordCount,ErrorCount,ValidationNotes,PerformedBy,Modified&$orderby=RunDateTime desc&$top=10",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_boardpack": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT BoardPack Runs')/items?$select=Id,Title,RunID,RunDateTime,RunStatus,SnapshotID,OpenDecisionCount,OpenBlockerCount,ValidationSummary,GeneratedBy,EvidenceLink,PPTXUrl,PDFUrl,Modified&$orderby=RunDateTime desc&$top=5",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_issues": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Top Issues')/items?$select=Id,Title,IssueID,Detail,WeekLabel,Occurrences,Status,RaisedDate,Modified&$orderby=RaisedDate desc&$top=100",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_roadmap": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Roadmap')/items?$select=Id,Title,Workstream,StartDate,EndDate,BarLabel,Status,Modified&$orderby=StartDate desc&$top=100",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_decisions": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ATSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/getbytitle('AT Decisions')/items?$select=Id,Title,DecisionID,Authority,Options,RecommendedOption,SelectedOption,Status,Rationale,ConditionOwner,ConditionDue,ConditionEvidence,AuditLog,LastUpdated,Modified&$orderby=LastUpdated desc&$top=100",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Compose_snapshot": {
+          "type": "Compose",
+          "inputs": {
+            "generatedUtc": "@utcNow()",
+            "site": "@parameters('ATSiteUrl')",
+            "AT Weekly Ops": "@if(equals(actions('Get_weekly')?['status'], 'Succeeded'), body('Get_weekly')?['value'], null)",
+            "AT Monthly Performance": "@if(equals(actions('Get_monthly')?['status'], 'Succeeded'), body('Get_monthly')?['value'], null)",
+            "AT Blockers": "@if(equals(actions('Get_blockers')?['status'], 'Succeeded'), body('Get_blockers')?['value'], null)",
+            "AT Audit Evidence": "@if(equals(actions('Get_audit')?['status'], 'Succeeded'), body('Get_audit')?['value'], null)",
+            "AT BoardPack Runs": "@if(equals(actions('Get_boardpack')?['status'], 'Succeeded'), body('Get_boardpack')?['value'], null)",
+            "AT Top Issues": "@if(equals(actions('Get_issues')?['status'], 'Succeeded'), body('Get_issues')?['value'], null)",
+            "AT Roadmap": "@if(equals(actions('Get_roadmap')?['status'], 'Succeeded'), body('Get_roadmap')?['value'], null)",
+            "AT Decisions": "@if(equals(actions('Get_decisions')?['status'], 'Succeeded'), body('Get_decisions')?['value'], null)"
+          },
+          "description": "null for a list the site doesn't have or the flow can't read.",
+          "runAfter": {
+            "Get_weekly": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_monthly": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_blockers": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_audit": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_boardpack": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_issues": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_roadmap": [
+              "Succeeded",
+              "Failed"
+            ],
+            "Get_decisions": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        },
+        "Respond_snapshot": {
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{string(outputs('Compose_snapshot'))}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Compose_snapshot": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {}
+    },
+    "Catch_failed": {
+      "type": "Scope",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat(item()?['name'], ' ', item()?['status'], ' ', coalesce(item()?['error']?['message'], item()?['outputs']?['body']?['odata.error']?['message']?['value'], ''))"
+          },
+          "runAfter": {}
+        },
+        "Respond_failed": {
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{concat('Reading the AT lists failed: ', join(body('Select_failed_steps'), '; '))}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}

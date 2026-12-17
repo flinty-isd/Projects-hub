@@ -1,7 +1,7 @@
 # AT Reporting Centre: deploy and test
 
 Status: **built and tested against a mocked SharePoint REST API; not yet run in
-a tenant.** Do steps 1–6 on a test site first. Flow AT1 (step 5) has passed the
+a tenant.** Do steps 1–7 on a test site first. Flow AT1 (step 5) has passed the
 repo's static checks and its Office Script the parsing tests, but has not been
 imported into an environment yet.
 
@@ -85,7 +85,8 @@ does the same checks as the page and the skill (same schema, built into it by
 `tools/build_templates.py`).
 
 1. **Library.** Step 1's provisioning script creates *AT CSV Drop* (with
-   *Import status*, *Import summary*, *Imported rows*, *Import stamp*) and the
+   *Import status*, *Import summary*, *Imported rows*, *Import stamp*,
+   *Submitted by*) and the
    folder *Site Assets › AT Import*. Give the people who upload Contribute on
    the library. They don't need edit rights on the lists: the flow writes them
    with its own connection.
@@ -119,12 +120,14 @@ does the same checks as the page and the skill (same schema, built into it by
 
 5. **Bind the Excel step.** Open AT1, open *Run_parse_script* and pick
    Location = the AT site, Document library = Site Assets, File =
-   `AT Import/AT-Import-Runner.xlsx`, and the script `AT-Parse-CSV`. Its three
+   `AT Import/AT-Import-Runner.xlsx`, and the script `AT-Parse-CSV`. Its
    parameters then appear: set **csv** = *Outputs* of `Compose_csv_text`,
    **fileName** = *File name with extension*, **dateOrder** = the *AT CSV date
-   order* variable (the imported values are shown in the action's
-   description if they are cleared). Save. This is the one edit made in the
-   designer, like choosing connections: export the solution afterwards and
+   order* variable, and leave the optional **existing** empty (the imported
+   values are shown in the action's description if they are cleared). Save.
+   If you use the Copilot agent, bind AT2's Excel step too
+   ([copilot/README.md](copilot/README.md), step 2). These are the only edits
+   made in the designer, like choosing connections: export the solution afterwards and
    keep it with the release record.
 6. Set **AT import enabled** to **Yes** and run tests T13–T19 below.
 
@@ -157,7 +160,15 @@ and month-first dates); its summary says which. Nothing was written. A file
 that is *Imported with errors* was written except for the values or rows its
 summary lists.
 
-## 6. Test
+## 6. Copilot agent (optional)
+
+The **AT Reporting assistant** is a Copilot Studio agent for Microsoft 365
+Copilot and Teams. Its tools are agent flows AT2–AT5, which are in this
+solution: snapshot, preview, submit (through AT CSV Drop and AT1) and import
+status. Set it up after step 5: [copilot/README.md](copilot/README.md),
+which has its own tests, C1–C9.
+
+## 7. Test
 
 | # | Test | Expected |
 |---|------|----------|

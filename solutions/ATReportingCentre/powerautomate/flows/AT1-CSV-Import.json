@@ -2,7 +2,7 @@
   "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
   "contentVersion": "1.0.0.0",
   "displayName": "AT1 - CSV import from AT CSV Drop",
-  "description": "When a CSV is added to the AT CSV Drop library (or uploaded again over an older copy), reads it with the AT-Parse-CSV Office Script, which works out which AT list it is for from its columns, and adds or updates that list's items by key (WeekKey, MonthKey, BlockerID, EvidenceID, RunID, IssueID, Workstream, DecisionID). Never deletes. Writes the outcome on the file (Import status, Import summary, Imported rows), logs the run in AT Audit Evidence and emails the uploader and the AT owner. A file whose columns match no list is Rejected and nothing is written. Set a file's Import status back to Pending to import it again. Does nothing while ATImportEnabled is No.",
+  "description": "When a CSV is added to the AT CSV Drop library (or uploaded again over an older copy), reads it with the AT-Parse-CSV Office Script, which works out which AT list it is for from its columns, and adds or updates that list's items by key (WeekKey, MonthKey, BlockerID, EvidenceID, RunID, IssueID, Workstream, DecisionID). Never deletes. Writes the outcome on the file (Import status, Import summary, Imported rows), logs the run in AT Audit Evidence and emails the uploader (or, for files the AT Copilot agent submitted, the person who asked it) and the AT owner. A file whose columns match no list is Rejected and nothing is written. Set a file's Import status back to Pending to import it again. Does nothing while ATImportEnabled is No.",
   "connectionReferences": {
     "shared_sharepointonline": {
       "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
@@ -218,7 +218,7 @@
                 },
                 "Run_parse_script": {
                   "type": "OpenApiConnection",
-                  "description": "Runs the AT-Parse-CSV Office Script (powerautomate/office-scripts/AT-Parse-CSV.ts) in the AT-Import-Runner workbook. After importing the solution, open this action and pick the workbook and the script (DEPLOY-AND-TEST.md, step 4); the three script parameters then appear and take the values below.",
+                  "description": "Runs the AT-Parse-CSV Office Script (powerautomate/office-scripts/AT-Parse-CSV.ts) in the AT-Import-Runner workbook. After importing the solution, open this action and pick the workbook and the script (DEPLOY-AND-TEST.md, step 5); set csv, fileName and dateOrder to the values below and leave existing empty.",
                   "inputs": {
                     "host": {
                       "connectionName": "shared_excelonlinebusiness",
@@ -514,11 +514,11 @@
                           "item/RunType/Value": "Import",
                           "item/RunDateTime": "@utcNow()",
                           "item/RunStatus/Value": "@if(equals(outputs('Compose_outcome'), 'Imported'), 'Success', 'Partial')",
-                          "item/SourceSystem": "@{concat('AT CSV Drop: ', triggerBody()?['{FilenameWithExtension}'])}",
+                          "item/SourceSystem": "@{concat(if(empty(triggerBody()?['SubmittedBy']), 'AT CSV Drop: ', 'AT Copilot agent via AT CSV Drop: '), triggerBody()?['{FilenameWithExtension}'])}",
                           "item/RecordCount": "@add(variables('Added'), variables('Updated'))",
                           "item/ErrorCount": "@add(add(variables('Failed'), outputs('Compose_parsed')?['problemCount']), length(outputs('Compose_parsed')?['duplicates']))",
                           "item/ValidationNotes": "@{outputs('Compose_summary')}",
-                          "item/PerformedBy": "@{coalesce(triggerBody()?['Editor']?['DisplayName'], triggerBody()?['Editor']?['Email'], '')}"
+                          "item/PerformedBy": "@{if(empty(triggerBody()?['SubmittedBy']), coalesce(triggerBody()?['Editor']?['DisplayName'], triggerBody()?['Editor']?['Email'], ''), triggerBody()?['SubmittedBy'])}"
                         }
                       },
                       "runAfter": {
@@ -536,7 +536,7 @@
                           "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
                         },
                         "parameters": {
-                          "emailMessage/To": "@{if(empty(triggerBody()?['Editor']?['Email']), parameters('ATOwnerEmail'), concat(triggerBody()?['Editor']?['Email'], ';', parameters('ATOwnerEmail')))}",
+                          "emailMessage/To": "@{if(empty(if(empty(triggerBody()?['SubmittedBy']), triggerBody()?['Editor']?['Email'], triggerBody()?['SubmittedBy'])), parameters('ATOwnerEmail'), concat(if(empty(triggerBody()?['SubmittedBy']), triggerBody()?['Editor']?['Email'], triggerBody()?['SubmittedBy']), ';', parameters('ATOwnerEmail')))}",
                           "emailMessage/Subject": "@{concat('AT import ', toLower(outputs('Compose_outcome')), ': ', triggerBody()?['{FilenameWithExtension}'])}",
                           "emailMessage/Body": "<p><b>@{triggerBody()?['{FilenameWithExtension}']}</b> was imported into <b>@{outputs('Compose_parsed')?['list']}</b>.</p><p>Added @{variables('Added')}, updated @{variables('Updated')}, failed @{variables('Failed')}.</p><p>@{outputs('Compose_parsed')?['message']} Dates read as @{outputs('Compose_parsed')?['dateOrder']}.</p>@{if(empty(variables('Log')), '', concat('<p>Rows SharePoint refused:</p><ul><li>', join(variables('Log'), '</li><li>'), '</li></ul>'))}@{if(empty(body('Select_problem_text')), '', concat('<p>Values left out (the rest of each row was written):</p><ul><li>', join(body('Select_problem_text'), '</li><li>'), '</li></ul>'))}<p>Nothing is ever deleted: rows in the list that aren't in the file are left as they are. Fix the file and upload it again (same name is fine) to correct anything above.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p>",
                           "emailMessage/Importance": "Normal"
@@ -590,7 +590,7 @@
                             "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
                           },
                           "parameters": {
-                            "emailMessage/To": "@{if(empty(triggerBody()?['Editor']?['Email']), parameters('ATOwnerEmail'), concat(triggerBody()?['Editor']?['Email'], ';', parameters('ATOwnerEmail')))}",
+                            "emailMessage/To": "@{if(empty(if(empty(triggerBody()?['SubmittedBy']), triggerBody()?['Editor']?['Email'], triggerBody()?['SubmittedBy'])), parameters('ATOwnerEmail'), concat(if(empty(triggerBody()?['SubmittedBy']), triggerBody()?['Editor']?['Email'], triggerBody()?['SubmittedBy']), ';', parameters('ATOwnerEmail')))}",
                             "emailMessage/Subject": "@{concat('AT import rejected: ', triggerBody()?['{FilenameWithExtension}'])}",
                             "emailMessage/Body": "<p><b>@{triggerBody()?['{FilenameWithExtension}']}</b> was not imported, and no list was changed.</p><p>@{outputs('Compose_parsed')?['message']}</p><p>Start from the matching template in the AT CSV templates (column headers must match), save as CSV, and upload it again.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p>",
                             "emailMessage/Importance": "Normal"
@@ -713,7 +713,7 @@
               "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
             },
             "parameters": {
-              "emailMessage/To": "@{if(empty(triggerBody()?['Editor']?['Email']), parameters('ATOwnerEmail'), concat(triggerBody()?['Editor']?['Email'], ';', parameters('ATOwnerEmail')))}",
+              "emailMessage/To": "@{if(empty(if(empty(triggerBody()?['SubmittedBy']), triggerBody()?['Editor']?['Email'], triggerBody()?['SubmittedBy'])), parameters('ATOwnerEmail'), concat(if(empty(triggerBody()?['SubmittedBy']), triggerBody()?['Editor']?['Email'], triggerBody()?['SubmittedBy']), ';', parameters('ATOwnerEmail')))}",
               "emailMessage/Subject": "@{concat('Flow failed: ', workflow()?['tags']?['flowDisplayName'], ' (', triggerBody()?['{FilenameWithExtension}'], ')')}",
               "emailMessage/Body": "<p>The flow <b>@{workflow()?['tags']?['flowDisplayName']}</b> stopped with an error while importing <b>@{triggerBody()?['{FilenameWithExtension}']}</b>.</p><p>Rows written before it stopped: added @{variables('Added')}, updated @{variables('Updated')}. Nothing was deleted. Once the cause is fixed, set the file's Import status back to Pending (or upload it again) to finish the import.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>See ATReportingCentre/DEPLOY-AND-TEST.md, When an import fails.</p>",
               "emailMessage/Importance": "High"

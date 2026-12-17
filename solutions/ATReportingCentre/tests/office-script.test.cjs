@@ -25,11 +25,11 @@ host.readFile = n => files[n] !== undefined ? files[n] : ts.sys.readFile(n);
 const diags = ts.getPreEmitDiagnostics(ts.createProgram(['/s.ts', '/stub.d.ts'], opts, host));
 ok(diags.length === 0, 'type-checks strictly' + (diags.length ? ': ' + diags.map(d => ts.flattenDiagnosticMessageText(d.messageText, ' ')).slice(0, 5).join(' | ') : ''));
 ok(!/:\s*any\b|as any\b|<any>/.test(code), 'no explicit any');
-ok(/function main\(workbook: ExcelScript\.Workbook, csv: string, fileName: string, dateOrder: string\): string/.test(code), 'main signature the flow calls');
+ok(/function main\(workbook: ExcelScript\.Workbook, csv: string, fileName: string, dateOrder: string, existing\?: string\): string/.test(code), 'main signature the flows call (existing optional, so AT1 can leave it out)');
 
 // 2. behaviour
 const js = ts.transpileModule(code, {compilerOptions: {target: ts.ScriptTarget.ES2017}}).outputText;
-const parseAtCsv = new Function(js + '\nreturn parseAtCsv;')();
+const {parseAtCsv, main} = new Function(js + '\nreturn {parseAtCsv, main};')();
 const run = (file, order = 'DMY') => parseAtCsv(fs.readFileSync(file, 'utf8'), path.basename(file), order);
 
 const w = run(path.join(ROOT, 'samples', 'AT Weekly Ops.csv'));
@@ -78,6 +78,28 @@ ok(!parseAtCsv('', 'empty.csv', 'DMY').ok, 'empty file rejected');
 
 const long = parseAtCsv('Workstream,StartDate,EndDate,BarLabel,Status\nA,2027-01-01,2027-02-01,' + 'x'.repeat(300) + ',Planned\n', 'r.csv', 'DMY');
 ok(long.rows[0].problems.length === 1 && long.rows[0].values.BarLabel === undefined, 'text over 255 characters reported');
+
+// 3. preview mode (agent flow AT2): compare with the live items
+const blkCsv = fs.readFileSync(path.join(ROOT, 'templates', 'examples', 'AT Blockers.csv'), 'utf8');
+const live = JSON.parse(main(null, blkCsv, 'AT Blockers.csv', 'DMY', JSON.stringify({'AT Blockers': []})));
+ok(live.added === 2 && live.updated === 0 && /^AT Blockers: 2 to add, 0 to update, 0 unchanged/.test(live.preview), 'empty list: every row is an add');
+const rows = JSON.parse(main(null, blkCsv, 'AT Blockers.csv', 'DMY')).rows;
+// what SharePoint returns: dates as local midnight in UTC (BST), numbers/booleans typed, CRLF in notes
+const items = rows.map((r, i) => Object.assign({Id: i + 1}, r.values));
+items[0].DueDate = items[0].DueDate ? new Date(Date.parse(items[0].DueDate) - 13 * 3600e3).toISOString() : null;
+items[0].Description = String(items[0].Description || '').replace(/\n/g, '\r\n');
+items[1].Status = 'Closed'; items[1].Owner = null;
+const pv = JSON.parse(main(null, blkCsv, 'AT Blockers.csv', 'DMY', JSON.stringify({'AT Blockers': items})));
+ok(pv.unchanged === 1 && pv.updated === 1 && pv.added === 0, 'same values (date at local midnight, CRLF) unchanged; edited row is an update');
+const k2 = rows[1].key;
+ok(new RegExp('~ ' + k2 + ': .*Status "Closed" -> "' + rows[1].values.Status + '"').test(pv.preview) && /Owner "" -> /.test(pv.preview), 'preview names each changed column with old and new value');
+const dt = JSON.parse(JSON.stringify(items)); dt[0].DueDate = '2020-01-01T00:00:00Z';
+ok(/DueDate 2020-01-01 -> \d{4}-\d{2}-\d{2}/.test(JSON.parse(main(null, blkCsv, 'x.csv', 'DMY', JSON.stringify({'AT Blockers': dt}))).preview), 'changed date shown as dates');
+ok(/wasn't found on the site/.test(JSON.parse(main(null, blkCsv, 'x.csv', 'DMY', JSON.stringify({'AT Blockers': null}))).preview), 'missing list explained');
+const rej = JSON.parse(main(null, 'Alpha,Beta\n1,2\n', 'misc.csv', 'DMY', '{}'));
+ok(!rej.ok && /don't match any AT list/.test(rej.preview), 'rejected file: preview carries the reason');
+const wk = JSON.parse(main(null, fs.readFileSync(path.join(ROOT, 'samples', 'AT Weekly Ops.csv'), 'utf8'), 'w.csv', 'DMY', JSON.stringify({'AT Weekly Ops': []})));
+ok(/3 row\(s\) without WeekKey will be skipped/.test(wk.preview) && /Dates read as MDY \(from the file\)/.test(wk.preview), 'preview reports skipped rows and the date order used');
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

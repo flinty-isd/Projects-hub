@@ -26,12 +26,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Check the page, templates, skill references and Office Script are built from the schema
+      - name: Check the page, templates, skill references, Office Script and flows are built from the schema
         run: |
           python tools/build_page.py --check
           python tools/build_templates.py --check
-      - name: Validate flow AT1 against the list schema
-        run: python ../SharePointGovernance/tools/validate_flows.py --root .
+          python tools/build_flows.py --check
+      - name: Validate flows AT1-AT5 against the list schema
+        run: |
+          python ../SharePointGovernance/tools/validate_flows.py --root .
+          pip install pytest
+          python -m pytest -q tests/test_flows.py
       - name: Check no two solutions share environment variables or flow IDs
         run: python ../SharePointGovernance/tools/check_solutions.py
       - name: Office Script type check and parsing tests
@@ -39,9 +43,7 @@ jobs:
           npm install --no-save --no-package-lock typescript@5
           node tests/office-script.test.cjs
       - name: Skill CSV tool tests
-        run: |
-          pip install pytest
-          python -m pytest -q tests/test_at_csv.py
+        run: python -m pytest -q tests/test_at_csv.py
       - name: SharePoint script tests (stand-in PnP cmdlets)
         shell: pwsh
         run: ./tests/test-ATSharePoint.ps1

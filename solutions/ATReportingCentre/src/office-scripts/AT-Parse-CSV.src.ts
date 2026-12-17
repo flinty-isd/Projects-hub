@@ -1,12 +1,16 @@
 /**
- * AT Reporting Centre: parse one uploaded CSV for Power Automate flow AT1.
+ * AT Reporting Centre: parse one AT CSV for Power Automate. Flow AT1 runs it to import a
+ * file; agent flow AT2 runs it with the live list items to preview an import.
  *
  * Built by tools/build_templates.py from src/office-scripts/AT-Parse-CSV.src.ts and
  * sharepoint/list-schema.json. Don't edit the built copy: paste it into Excel
  * (Automate > New script) as described in DEPLOY-AND-TEST.md.
  *
  * Input: the CSV text, its file name, and the date order to use when a file's dates
- * can't settle it ("DMY" or "MDY"). The workbook is not used.
+ * can't settle it ("DMY" or "MDY"). Optionally, "existing": JSON text of the live items,
+ * {"<list title>": [items] or null}; then each row is marked add / update / unchanged
+ * with the columns that would change, and "preview" holds a readable summary.
+ * The workbook is not used.
  * Output: JSON text the flow reads with json(): which list the file is for, and each
  * row's values typed for the SharePoint REST API, keyed by column internal name.
  * Values are never corrected: a value the column can't take is left out of that row
@@ -15,17 +19,22 @@
 
 interface FieldDef { name: string; type: string; choices?: string[] }
 interface DatasetDef { id: string; name: string; list: string; key: string; order: string; fields: FieldDef[] }
-interface RowOut { key: string; values: { [column: string]: string | number | boolean | null }; problems: string[] }
+type Cell = string | number | boolean | null;
+interface RowOut { key: string; values: { [column: string]: Cell }; problems: string[]; action: string; changes: string[] }
+interface ExistingItems { [list: string]: { [column: string]: Cell }[] | null }
 interface ParseResult {
   ok: boolean; message: string; dataset: string; list: string; key: string; keyColumn: string;
   dateOrder: string; rows: RowOut[]; skipped: number; duplicates: string[];
-  headersMissing: string[]; headersIgnored: string[]; problemCount: number
+  headersMissing: string[]; headersIgnored: string[]; problemCount: number;
+  added: number; updated: number; unchanged: number; preview: string
 }
 
 const DATASETS: DatasetDef[] = __DATASETS__;
 
-function main(workbook: ExcelScript.Workbook, csv: string, fileName: string, dateOrder: string): string {
-  return JSON.stringify(parseAtCsv(csv, fileName, dateOrder));
+function main(workbook: ExcelScript.Workbook, csv: string, fileName: string, dateOrder: string, existing?: string): string {
+  const res = parseAtCsv(csv, fileName, dateOrder);
+  if (existing) { comparePreview(res, JSON.parse(existing) as ExistingItems); }
+  return JSON.stringify(res);
 }
 
 function norm(s: string): string {
@@ -111,7 +120,8 @@ function fileDateOrder(d: DatasetDef, rows: { [k: string]: string }[]): string {
 function parseAtCsv(csv: string, fileName: string, dateOrder: string): ParseResult {
   const res: ParseResult = {
     ok: false, message: "", dataset: "", list: "", key: "", keyColumn: "", dateOrder: "",
-    rows: [], skipped: 0, duplicates: [], headersMissing: [], headersIgnored: [], problemCount: 0
+    rows: [], skipped: 0, duplicates: [], headersMissing: [], headersIgnored: [], problemCount: 0,
+    added: 0, updated: 0, unchanged: 0, preview: ""
   };
   const table = parseCsvText(csv);
   if (!table.length) { res.message = `${fileName} is empty.`; return res; }
@@ -148,7 +158,7 @@ function parseAtCsv(csv: string, fileName: string, dateOrder: string): ParseResu
     if (!key) { res.skipped++; continue; }
     if (seen.indexOf(key) >= 0) { if (res.duplicates.indexOf(key) < 0) { res.duplicates.push(key); } continue; }
     seen.push(key);
-    const row: RowOut = { key, values: {}, problems: [] };
+    const row: RowOut = { key, values: {}, problems: [], action: "", changes: [] };
     for (const f of d.fields) {
       if (used.indexOf(f.name) < 0) { continue; }
       const col = internalName(f.name);
@@ -182,4 +192,75 @@ function parseAtCsv(csv: string, fileName: string, dateOrder: string): ParseResu
     (res.duplicates.length ? `, repeated ${d.key} ${res.duplicates.join(", ")} (first row used)` : "") +
     (res.problemCount ? `, ${res.problemCount} value(s) that can't be written` : "") + ".";
   return res;
+}
+
+function shown(v: Cell): string {
+  const s = v === null || v === undefined ? "" : String(v).replace(/\s+/g, " ");
+  return s.length > 40 ? s.slice(0, 37) + "..." : s;
+}
+
+/** Same value, as SharePoint would store it? Dates: the list may return local midnight in UTC. */
+function sameValue(old: Cell, val: Cell, type: string): boolean {
+  const blank = (v: Cell): boolean => v === null || v === undefined || String(v).trim() === "";
+  if (type === "Date") {
+    if (blank(old) || blank(val)) { return blank(old) === blank(val); }
+    return Math.abs(Date.parse(String(old)) - Date.parse(String(val))) < 15 * 3600 * 1000;
+  }
+  if (type === "Number") {
+    if (blank(old) || blank(val)) { return blank(old) === blank(val); }
+    return Number(old) === Number(val);
+  }
+  if (type === "Boolean") { return Boolean(old) === Boolean(val); }
+  const s = (v: Cell): string => (v === null || v === undefined ? "" : String(v)).replace(/\r\n/g, "\n").trim();
+  return s(old) === s(val);
+}
+
+function dateText(v: Cell): string {
+  if (v === null || v === undefined || v === "") { return ""; }
+  const t = Date.parse(String(v));
+  return isNaN(t) ? String(v) : new Date(t + 12 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** Marks each parsed row add / update / unchanged against the live items, and writes res.preview. */
+function comparePreview(res: ParseResult, existing: ExistingItems): void {
+  if (!res.ok) { res.preview = res.message; return; }
+  const d = DATASETS.find((x: DatasetDef) => x.id === res.dataset);
+  const items = existing[res.list];
+  if (!d) { return; }
+  if (!items) {
+    res.preview = `${res.list} wasn't found on the site, so nothing can be imported yet. A site owner creates it with the provisioning script or the Reporting Centre's Create or repair lists.`;
+    return;
+  }
+  const typeOf: { [col: string]: string } = { Title: "Text" };
+  for (const f of d.fields) { typeOf[internalName(f.name)] = f.type; }
+  const byKey: { [key: string]: { [column: string]: Cell } } = {};
+  for (const it of items) {
+    const k = String(it[res.keyColumn] === null || it[res.keyColumn] === undefined ? "" : it[res.keyColumn]).trim();
+    if (k && !byKey[k]) { byKey[k] = it; }
+  }
+  const lines: string[] = [];
+  for (const row of res.rows) {
+    const old = byKey[row.key];
+    if (!old) { row.action = "add"; res.added++; lines.push(`+ ${row.key}: new`); continue; }
+    for (const col of Object.keys(row.values)) {
+      const type = typeOf[col] || "Text";
+      if (!sameValue(old[col], row.values[col], type)) {
+        row.changes.push(type === "Date"
+          ? `${col} ${dateText(old[col]) || "(blank)"} -> ${dateText(row.values[col]) || "(blank)"}`
+          : `${col} "${shown(old[col])}" -> "${shown(row.values[col])}"`);
+      }
+    }
+    if (row.changes.length) { row.action = "update"; res.updated++; lines.push(`~ ${row.key}: ${row.changes.join("; ")}`); }
+    else { row.action = "unchanged"; res.unchanged++; }
+  }
+  const head = `${res.list}: ${res.added} to add, ${res.updated} to update, ${res.unchanged} unchanged. Nothing is deleted.`;
+  const notes: string[] = [];
+  if (res.skipped) { notes.push(`${res.skipped} row(s) without ${res.key} will be skipped.`); }
+  if (res.duplicates.length) { notes.push(`Repeated ${res.key}: ${res.duplicates.join(", ")} (first row used).`); }
+  if (res.headersMissing.length) { notes.push(`Columns not in the file (left as they are): ${res.headersMissing.join(", ")}.`); }
+  if (res.headersIgnored.length) { notes.push(`Columns ignored: ${res.headersIgnored.join(", ")}.`); }
+  for (const row of res.rows) { for (const p of row.problems) { notes.push(`${row.key}: ${p} (left out; the rest of the row is written).`); } }
+  notes.push(`Dates read as ${res.dateOrder}.`);
+  const shownLines = lines.length > 60 ? lines.slice(0, 60).concat([`...and ${lines.length - 60} more`]) : lines;
+  res.preview = [head].concat(shownLines, notes).join("\n");
 }

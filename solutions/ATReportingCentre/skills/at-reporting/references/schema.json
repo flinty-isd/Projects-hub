@@ -544,6 +544,12 @@
           "displayName": "Import stamp",
           "type": "DateTime",
           "description": "Set by flow AT1 with every status it writes. The flow runs again only when the file changes more than 2 minutes after this (a new upload over the old file), or when Import status is set back to Pending."
+        },
+        {
+          "internalName": "SubmittedBy",
+          "displayName": "Submitted by",
+          "type": "Text",
+          "description": "Email of the person who asked the AT Copilot agent to import this file (agent flow AT3). Empty for files uploaded directly. Flow AT1 emails this person and records them in AT Audit Evidence."
         }
       ]
     }
@@ -1160,6 +1166,12 @@
           "displayName": "Import stamp",
           "type": "DateTime",
           "description": "Set by flow AT1 with every status it writes. The flow runs again only when the file changes more than 2 minutes after this (a new upload over the old file), or when Import status is set back to Pending."
+        },
+        {
+          "internalName": "SubmittedBy",
+          "displayName": "Submitted by",
+          "type": "Text",
+          "description": "Email of the person who asked the AT Copilot agent to import this file (agent flow AT3). Empty for files uploaded directly. Flow AT1 emails this person and records them in AT Audit Evidence."
         }
       ]
     }
