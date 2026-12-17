@@ -47,6 +47,30 @@ explaining every column: type, allowed values, date and number format.
 Fill in a template and drop it on *Data sources*, or load a folder of them with
 the provisioning script's `-CsvFolder`.
 
+## Claude skill: at-reporting
+
+[`skills/at-reporting/`](skills/at-reporting/SKILL.md) automates the data
+preparation. Give Claude the week's AT data in any form: the AT Weekly Data
+Entry workbook, an email, pasted figures, a board pack or list exports. Claude
+then:
+
+1. extracts the rows and writes the upload CSVs in template format with
+   `scripts/at_csv.py write`, refusing unknown columns rather than dropping them
+2. normalises existing CSVs (`normalise`), reading each file's day/month order
+   from its unambiguous dates
+3. runs the dashboard's data quality checks (`validate`) and reports what to
+   fix at source, never changing a figure
+4. drafts the weekly update (`summary`)
+
+It never records decision outcomes, and it only drafts new decisions as
+`Draft`. Uploading stays with the person (Reporting Centre *Data sources* or
+the provisioning script), unless a SharePoint tool is connected.
+
+**Install:** run `python tools/package_skill.py` and upload `dist/at-reporting.zip`
+in Claude under *Settings › Capabilities › Skills*, or copy the folder into
+`~/.claude/skills/` for Claude Code. The skill's `references/schema.json` and
+`csv-format.md` are copies, kept in step by `tools/build_templates.py`.
+
 ## Lists
 
 Eight lists, defined in [`sharepoint/list-schema.json`](sharepoint/list-schema.json).
@@ -80,8 +104,11 @@ ATReportingCentre/
 ├── assets/                       logo embedded in the page
 ├── provisioning/                 Provision-ATReportingCentre.ps1 (PnP): lists, CSV import, page upload
 ├── tools/build_page.py           builds the page from src + schema + samples + logo
-├── tools/build_templates.py      builds templates/ from the schema
-└── tests/ui-check.cjs            Playwright end-to-end check (local file + mocked SharePoint)
+├── skills/at-reporting/          Claude skill: source data → upload CSVs, checks, weekly update
+├── tools/build_templates.py      builds templates/ and the skill's references from the schema
+├── tools/package_skill.py        zips the skill for upload to Claude
+├── tests/ui-check.cjs            Playwright end-to-end check (local file + mocked SharePoint)
+└── tests/test_at_csv.py          tests for the skill's script (pytest)
 ```
 
 Deployment and test steps: [DEPLOY-AND-TEST.md](DEPLOY-AND-TEST.md).
@@ -93,6 +120,7 @@ Edit `src/AT-Reporting-Centre.src.html` or `sharepoint/list-schema.json`, then:
 ```
 python tools/build_page.py
 python tools/build_templates.py
+python -m pytest tests/test_at_csv.py
 node tests/ui-check.cjs        # needs Playwright and Chromium
 ```
 
