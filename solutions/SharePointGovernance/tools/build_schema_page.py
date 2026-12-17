@@ -44,7 +44,7 @@ def portal(site, existing=False):
 SITES = [
     ("governance", "IT Enterprise Governance site", "/sites/hpuk-pof-it-enterprisegovernance (example)",
      "The governance and security registers the governance flows run against, and the registers the IT Governance portal is refreshed from.",
-     [("Governance service", "SharePointGovernance", "Governance flows 01 to 08 and the governance dashboard.", GOV, False),
+     [("Governance service", "SharePointGovernance", "Governance flows 01 to 08 and 10, and the governance dashboard.", GOV, False),
       ("Portal registers", "PortalSnapshots", "Read by portal flow P3 for the IT Governance portal. P3 also reads the Site Register and Decision Log above.", portal("governance"), False)], None),
     ("hpuk-news", "HPUK News site", "/teams/hpuk-pof-HPUKNEWS",
      "News pages, attachments, videos, the archive, and the distribution and delivery lists for the weekly roundup and urgent alerts.",

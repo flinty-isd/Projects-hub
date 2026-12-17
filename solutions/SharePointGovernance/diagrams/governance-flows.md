@@ -21,6 +21,9 @@ flowchart LR
   subgraph Content["Content disposition"]
     F5["05 File share disposition"]
   end
+  subgraph Pages["Pages"]
+    F10["10 Page creation request"] -. checks .-> SR
+  end
 ```
 
 ## 01 — Access request (Access Method Decision Table)
@@ -162,3 +165,30 @@ flowchart TD
   classDef bad fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
 ```
 
+## 10 — Page creation request
+
+Called by the Page Request app. Every SharePoint step on the target site runs
+as the requester, so the flow can never create a page the requester could not
+create by hand. Pages are left as checked-in drafts; the requester publishes.
+
+```mermaid
+flowchart TD
+  A([App submits Page Requests item]) --> E{"PageCreationEnabled?"}
+  E -->|No| X([Message: not switched on yet])
+  E -->|Yes| O{"Requester's own item,<br/>status Submitted?"}
+  O -->|No| X2([Message: nothing done])
+  O -->|Yes| C[("Claim: Processing (ETag)")]
+  C --> R{"Site Active in<br/>Site Register?"}
+  R -->|Not registered| B1[/"Rejected - site not registered"/]:::bad
+  R -->|Not active| B2[/"Rejected - site not active"/]:::bad
+  R -->|Yes| CO{"Content owner an enabled<br/>member account?"}
+  CO -->|No| B3[/"Rejected - content owner invalid"/]:::bad
+  CO -->|Yes| P{"Requester can add and edit<br/>in Site Pages?"}
+  P -->|No| B4[/"Rejected - no edit rights"/]:::bad
+  P -->|Yes| T["Copy brand centre template,<br/>fill owner, review date, site, department"]
+  T --> D{"Draft read back<br/>and checked in?"}
+  D -->|Yes| OK[/"Draft created: email requester + content owner"/]:::good
+  D -->|No| F[/"Failed: alert support"/]:::bad
+  classDef bad fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  classDef good fill:#dcfce7,stroke:#15803d,color:#14532d
+```

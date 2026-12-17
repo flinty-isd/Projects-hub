@@ -3,7 +3,7 @@
   "uniqueName": "SharePointGovernance",
   "displayName": "SharePoint Governance (BAU)",
   "description": "Power Automate flows that enforce SharePoint Online governance controls (PID v4.2) in BAU.",
-  "version": "1.9.0.0",
+  "version": "1.10.0.0",
   "kitInclude": ["README.md", "DEPLOY-AND-TEST.md", "SAM-POLICIES.md", "PERMISSIONS.md", "solution-config.json", "powerautomate", "runbooks", "provisioning", "sharepoint", "diagrams", "skills", "tools", "pages", "list-csv"],
   "publisher": {
     "uniqueName": "HPUKIT",
@@ -102,6 +102,20 @@
       "displayName": "Run privileged review in any month",
       "description": "No (default): flow 06 reviews in January, April, July and October only. Set Yes in test to run the review whenever the flow runs.",
       "default": false
+    },
+    "BrandCentreSiteUrl": {
+      "displayName": "Brand centre site URL",
+      "description": "Full URL of the SharePoint brand centre site that holds the page templates for flow 10 in its SitePages/Templates folder, e.g. https://hphneu.sharepoint.com/sites/BrandGuide. Every requester needs read access (the brand centre is normally readable by everyone)."
+    },
+    "PageTemplateFiles": {
+      "displayName": "Page template files",
+      "description": "JSON that maps each Page template choice to its template file in the brand centre's SitePages/Templates folder. Change a file name here if your provisioned templates are named differently.",
+      "default": "{\"Standard page\":\"Standard-page.aspx\",\"Policy or procedure\":\"Policy-or-procedure.aspx\",\"Team or department\":\"Team-or-department.aspx\",\"Project page\":\"Project-page.aspx\"}"
+    },
+    "PageCreationEnabled": {
+      "displayName": "Create pages from page requests",
+      "description": "No (default): flow 10 changes nothing and tells the requester page creation is not on yet. Set Yes once the templates are in the brand centre and T30-T35 have passed in test. Keep No while production activation is on hold.",
+      "default": false
     }
   },
   "connectionReferences": {
@@ -109,6 +123,7 @@
     "shared_office365": "Office 365 Outlook",
     "shared_approvals": "Approvals",
     "shared_webcontents": "HTTP with Microsoft Entra ID (Graph)",
-    "shared_azureautomation": "Azure Automation"
+    "shared_azureautomation": "Azure Automation",
+    "shared_sharepointonline_requester": "SharePoint (requester's own, flow 10)"
   }
 }

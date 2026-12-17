@@ -6,7 +6,7 @@ One CSV per list for SharePoint's **New > List > From CSV**, by site, for people
 
 | Site | Folder | CSVs | Created by hand |
 |---|---|---|---|
-| IT Enterprise Governance site | `governance/` | 12 | - |
+| IT Enterprise Governance site | `governance/` | 13 | - |
 | HPUK News site | `hpuk-news/` | 4 | Site Pages, Notices and Attachments, News Videos |
 | Other News site | `other-news/` | 0 | Site Pages, News Videos |
 | Projects site | `projects/` | 17 | PMO Governance Calendar, Portfolio Document Repository, Governance Framework and SOPs, SP_MigrationRegister |
