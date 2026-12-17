@@ -2,7 +2,8 @@
 
 A Power Apps canvas app where publishers write a news post in a form and
 send it. Flow **C4** then creates the post on HPUK News or Other News in the
-**HPUK News post** template layout, sets its page details and either
+**HPUK News post** template layout, with Internal Communications as the
+author byline, sets its page details and either
 publishes it or leaves a draft for the publisher to check (see *How it
 behaves*). The existing flows then take over: C1 expiry and archive, C2
 Monday roundup, C3 urgent alerts.
@@ -137,7 +138,8 @@ does that, so no filter on *Created By* is needed.
 
 Start with `AppAutoPublish` = No and a test post on a test site. Then:
 
-- the draft has the template's sections, no author byline, and the page
+- the draft has the template's sections, **Internal Communications** as the
+  author byline, and the page
   details you entered
 - Expiry shows the right day and month (the flow writes dates as
   dd/mm/yyyy, the UK site format)

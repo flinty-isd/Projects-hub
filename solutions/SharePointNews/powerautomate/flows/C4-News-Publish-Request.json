@@ -2,7 +2,7 @@
   "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
   "contentVersion": "1.0.0.0",
   "displayName": "C4 Publish a news post from the Publisher app",
-  "description": "Runs when a publisher submits a request in the Publisher app (News Post Requests list on HPUK News). Checks the requester is a direct member of the target site's publisher group; creates the news post on HPUK News or Other News in the HPUK News post template layout (Summary, Main content, Action required and deadline, Attachments, Contact; no author byline) and sets its page details (Department, Category, Port, expiry, roundup, Status Live, Show in News Yes, Urgent). With AppAutoPublish = Yes it publishes non-urgent posts; otherwise, and always for urgent posts, it leaves a checked-in draft for the publisher to check and publish, so C3's urgent publisher check still applies. Reads the page back, writes RequestStatus and PageUrl, and emails the requester. Anything not confirmed is marked Failed and reported to the support mailbox.",
+  "description": "Runs when a publisher submits a request in the Publisher app (News Post Requests list on HPUK News). Checks the requester is a direct member of the target site's publisher group; creates the news post on HPUK News or Other News in the HPUK News post template layout (Summary, Main content, Action required and deadline, Attachments, Contact; author byline = the Internal Communications mailbox, CommsSenderMailbox) and sets its page details (Department, Category, Port, expiry, roundup, Status Live, Show in News Yes, Urgent). With AppAutoPublish = Yes it publishes non-urgent posts; otherwise, and always for urgent posts, it leaves a checked-in draft for the publisher to check and publish, so C3's urgent publisher check still applies. Reads the page back, writes RequestStatus and PageUrl, and emails the requester. Anything not confirmed is marked Failed and reported to the support mailbox.",
   "connectionReferences": {
     "shared_sharepointonline": {
       "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
@@ -156,13 +156,62 @@
             ]
           },
           "actions": {
+            "Ensure_author": {
+              "type": "OpenApiConnection",
+              "description": "Adds the Internal Communications mailbox (CommsSenderMailbox) to the target site so it can be the post's author byline. If it can't be resolved the post is still created, with no byline.",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@outputs('Target')?['url']",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/ensureuser",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  },
+                  "parameters/body": {
+                    "logonName": "@{parameters('CommsSenderMailbox')}"
+                  }
+                }
+              },
+              "runAfter": {}
+            },
+            "Author_entry": {
+              "type": "Compose",
+              "inputs": {
+                "id": "@{body('Ensure_author')?['LoginName']}",
+                "upn": "@{coalesce(body('Ensure_author')?['UserPrincipalName'], body('Ensure_author')?['Email'], parameters('CommsSenderMailbox'))}",
+                "email": "@{coalesce(body('Ensure_author')?['Email'], parameters('CommsSenderMailbox'))}",
+                "name": "@{body('Ensure_author')?['Title']}",
+                "role": ""
+              },
+              "runAfter": {
+                "Ensure_author": [
+                  "Succeeded"
+                ]
+              }
+            },
             "Lines_attachments": {
               "type": "Query",
               "inputs": {
                 "from": "@split(replace(coalesce(triggerBody()?['AttachmentLinks'], ''), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'))",
                 "where": "@not(empty(trim(item())))"
               },
-              "runAfter": {}
+              "runAfter": {
+                "Author_entry": [
+                  "Succeeded",
+                  "Skipped"
+                ],
+                "Ensure_author": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              }
             },
             "Select_attachment_items": {
               "type": "Select",
@@ -261,7 +310,7 @@
             },
             "Title_area": {
               "type": "Compose",
-              "description": "Title area as in the HPUK News post template: image and title, published date shown, no author byline.",
+              "description": "Title area as in the HPUK News post template: image and title, published date shown, author byline = the Internal Communications mailbox.",
               "inputs": [
                 {
                   "id": "cbe7b0a9-3504-44dd-a3a3-0e5cacd07788",
@@ -284,8 +333,8 @@
                     "showPublishDate": true,
                     "topicHeader": "",
                     "enableGradientEffect": true,
-                    "authors": [],
-                    "authorByline": []
+                    "authors": "@if(equals(actions('Ensure_author')?['status'], 'Succeeded'), createArray(outputs('Author_entry')), json('[]'))",
+                    "authorByline": "@if(equals(actions('Ensure_author')?['status'], 'Succeeded'), createArray(body('Ensure_author')?['LoginName']), json('[]'))"
                   },
                   "reservedHeight": 280
                 }

@@ -47,7 +47,8 @@
       * with -CreateTemplates, adds the news page template to each site
         ("HPUK News post" / "Other News post"): image and title header, then
         one-column sections for Summary, Main content, Action required and
-        deadline, Attachments and Contact, and no author byline. Run once per site; an existing
+        deadline, Attachments and Contact, and the Internal Communications mailbox (-CommsMailbox)
+        as the author byline. Run once per site; an existing
         template is left alone unless -RefreshTemplates is also given
 
     Not done here (no supported cmdlet; see the README):
@@ -80,6 +81,7 @@ param(
     [switch] $RefreshPublisherGuide,
     [switch] $CreateTemplates,
     [switch] $RefreshTemplates,
+    [string] $CommsMailbox,                                     # Internal Communications shared mailbox shown as the posts' author byline
     [switch] $FixDrift,
     [switch] $RepairPermissions,
     [switch] $ClearItemPermissions
@@ -281,16 +283,25 @@ function Ensure-NewsTemplate($conn, [string] $title) {
             -Text "<h2>$($s.Heading)</h2><p><em>$($s.Hint)</em></p>" -Connection $conn | Out-Null
         $i++
     }
-    # No author byline: posts read as from the site ("HPUK News"), not the publisher.
-    # Who published each post stays in Page details and version history.
+    # Author byline = the Internal Communications mailbox, so posts read as from Internal Communications,
+    # not the publisher. Who published each post stays in Page details and version history.
     try {
         $page = Get-PnPPage -Identity "Templates/$name" -Connection $conn
-        $page.PageHeader.Authors = '[]'
-        $page.PageHeader.AuthorByLine = ''
-        $page.PageHeader.AuthorByLineId = -1
+        if ($CommsMailbox) {
+            $u = New-PnPUser -LoginName $CommsMailbox -Connection $conn
+            $entry = [ordered]@{ id = $u.LoginName; upn = $CommsMailbox; email = $u.Email; name = $u.Title; role = '' }
+            $page.PageHeader.Authors = (ConvertTo-Json @($entry) -Compress)
+            $page.PageHeader.AuthorByLine = (ConvertTo-Json @($u.LoginName) -Compress)
+            $page.PageHeader.AuthorByLineId = $u.Id
+        } else {
+            Write-Warning "  -CommsMailbox not given: '$title' has no author byline. Set it to Internal Communications by hand."
+            $page.PageHeader.Authors = '[]'
+            $page.PageHeader.AuthorByLine = ''
+            $page.PageHeader.AuthorByLineId = -1
+        }
         $page.Save() | Out-Null
     } catch {
-        Write-Warning "  Couldn't clear the author byline on '$title': remove it by hand in the template's title area."
+        Write-Warning "  Couldn't set the author byline on '$title': set it to Internal Communications by hand in the template's title area."
     }
     Set-PnPPage -Identity "Templates/$name" -Publish -Connection $conn | Out-Null
     Write-Output "  + template $title"
@@ -421,7 +432,7 @@ Write-Output '  5. Run Set-NewsRetention.ps1 (7-year retention) as a Purview com
 if (-not ($CreateTemplates -or $RefreshTemplates)) {
     Write-Output '  6. News page templates: re-run with -CreateTemplates (once per site), or build them by hand.'
 } else {
-    Write-Output '  6. Open each template once, add a banner image to the title area, check the author byline is empty, and republish it.'
+    Write-Output '  6. Open each template once, add a banner image to the title area, check the author byline shows Internal Communications, and republish it.'
 }
 
 if ($drift.Count) {
