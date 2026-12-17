@@ -95,11 +95,11 @@ if (-not $SkipLists) {
 
 function ConvertTo-SpDate([string] $s) {
     if ([string]::IsNullOrWhiteSpace($s)) { return $null }
-    if ($s -match '^(\d{4})-(\d{1,2})-(\d{1,2})') { return [datetime]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3], 12, 0, 0, 'Utc') }
+    if ($s -match '^(\d{4})-(\d{1,2})-(\d{1,2})') { return [datetime]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3], 12, 0, 0, [DateTimeKind]::Utc) }
     if ($s -match '^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})') {
         $a = [int]$Matches[1]; $b = [int]$Matches[2]; $y = [int]$Matches[3]; if ($y -lt 100) { $y += 2000 }
         if ($a -gt 12 -or ($b -le 12 -and $CsvDateOrder -eq 'DMY')) { $d = $a; $m = $b } else { $m = $a; $d = $b }
-        return [datetime]::new($y, $m, $d, 12, 0, 0, 'Utc')
+        return [datetime]::new($y, $m, $d, 12, 0, 0, [DateTimeKind]::Utc)
     }
     throw "'$s' is not a date"
 }

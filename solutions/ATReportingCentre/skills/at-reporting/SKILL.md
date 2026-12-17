@@ -1,6 +1,6 @@
 ---
 name: at-reporting
-description: Prepares the Autonomous Trucks (AT) reporting data for the HPUK AT Reporting Centre on SharePoint. Turns AT figures in any form (the AT Weekly Data Entry workbook, an email, pasted figures, a report, a board pack, SharePoint list exports) into the eight upload CSVs (AT Weekly Ops, AT Monthly Performance, AT Blockers, AT Audit Evidence, AT BoardPack Runs, AT Top Issues, AT Roadmap, AT Decisions) in the exact template format. It checks them with the dashboard's data quality rules and drafts the weekly update. Use it whenever someone asks to prepare, convert, format, fix, check or validate AT data or CSVs, to get AT figures ready to upload to SharePoint, to add or update AT blockers, issues, roadmap items or decisions, or to summarise the AT week. Trigger even when the lists or the Reporting Centre aren't named, e.g. "here are this week's truck numbers", "turn this into the upload files", "why won't my AT CSV load". Not for other SharePoint lists, and not for recording decision approvals.
+description: SharePoint skill for the Autonomous Trucks (AT) reporting lists behind the HPUK AT Reporting Centre. Reads the live lists, turns AT figures in any form (the AT Weekly Data Entry workbook, an email, pasted figures, a board pack, list exports) into the eight list CSVs (AT Weekly Ops, Monthly Performance, Blockers, Audit Evidence, BoardPack Runs, Top Issues, Roadmap, Decisions), checks them with the dashboard's rules, previews and, once confirmed, writes them to SharePoint, and drafts the weekly update. Use it whenever someone asks to prepare, convert, fix or check AT data or CSVs, to upload, sync or export AT data to or from SharePoint, to add or update AT blockers, issues, roadmap items or decisions, or to summarise the AT week. Trigger even when the lists or the Reporting Centre aren't named, e.g. "here are this week's truck numbers", "push this to SharePoint", "why won't my AT CSV load". Not for other SharePoint lists, and not for recording decision approvals.
 ---
 
 # AT reporting data
@@ -37,8 +37,10 @@ reference before writing any rows.
   a decision to Approved, Declined or any outcome, and never write AuditLog
   lines. Outcomes are recorded by the authorised person in the Reporting
   Centre, which logs who did it.
-- **Uploading is the person's step.** You can't reach SharePoint unless a
-  SharePoint tool is connected. If none is, end with how to upload (below).
+- **Preview before you write.** Never write to SharePoint without first showing
+  the preview (what will be added and updated, column by column) and getting a
+  clear yes for that preview. A yes for one preview doesn't cover a later one.
+  Nothing is ever deleted.
 
 ## Workflow
 
@@ -77,6 +79,44 @@ reference before writing any rows.
    awaiting approval and the count of high findings. Use it as the basis of the
    update. Tighten the wording, but don't add claims the data doesn't support.
 
+## Working with SharePoint
+
+`scripts/ATSharePoint.ps1` reads and writes the lists with PnP PowerShell, as
+the signed-in user. It needs PowerShell 7 with PnP.PowerShell 2.x, the site
+URL, and the tenant's PnP app registration ID. Ask once for the URL and ID if
+you don't have them. It works where Claude has a shell on a machine that can
+sign in to the tenant (Claude Code, or a desktop session with the person's
+computer attached). It can't work in a browser-only chat: there, hand over the
+files and the upload steps instead.
+
+```
+pwsh scripts/ATSharePoint.ps1 -SiteUrl <site> -ClientId <id> -Interactive -Action Export  -Folder current/
+pwsh scripts/ATSharePoint.ps1 -SiteUrl <site> -ClientId <id> -Interactive -Action Preview -Folder out/
+pwsh scripts/ATSharePoint.ps1 -SiteUrl <site> -ClientId <id> -Interactive -Action Import  -Folder out/
+```
+
+- **Export first** when you need to know what is live: existing keys, the
+  highest blocker, issue or decision number, or current values to compare
+  against. It writes template-format CSVs, which `at_csv.py validate` and
+  `summary` read directly. Use this to report on the live data too.
+- **Preview** reads `out/<List>.csv` and lists every add and update with the
+  columns that would change. Show that to the person, in short form, and ask
+  to go ahead.
+- **Import** only after a yes. It applies exactly the preview: it adds new
+  keys, updates changed rows, leaves unchanged rows alone, and skips blank-key
+  rows. Report the counts, and every failed row with its reason. The full
+  result is in `out/sharepoint-result.json`. If anything failed, the script
+  exits 1. Don't retry blindly: read the error.
+- Values the list can't take (a word in a Number column, a date that isn't
+  `YYYY-MM-DD`) are reported per row and left out; the rest of the row is
+  written. Run `at_csv.py normalise` first, so this shouldn't happen.
+- A column the list lacks is reported, not created. To add it, use the
+  Reporting Centre's *Create or repair lists* or the solution's provisioning
+  script.
+- If a Microsoft 365 or SharePoint connector is available instead, you can use
+  it to read list contents and files. Only write through it if it clearly
+  supports list items, and follow the same preview-then-confirm rule.
+
 ## What to hand back
 
 Keep it short:
@@ -88,16 +128,13 @@ Keep it short:
 3. **What you assumed or left blank**, if anything.
 4. **The weekly update**, 5–10 lines, if they asked for one or gave you a
    week's data.
-5. **How to upload**, once per conversation:
+5. **If you wrote to SharePoint:** the added, updated and failed counts per
+   list. Otherwise, **how to upload**, once per conversation:
    - *Reporting Centre:* open it on the AT site, go to **Data sources**, drop
      the files, then press **Copy rows** for each list. Rows update by key,
      and nothing is deleted.
-   - *PowerShell:* `Provision-ATReportingCentre.ps1 -SiteUrl <site> -SkipLists -SkipPage -CsvFolder <folder>`.
+   - *PowerShell:* `pwsh scripts/ATSharePoint.ps1 -SiteUrl <site> -ClientId <id> -Interactive -Action Preview -Folder <folder>`, then `-Action Import`.
 
-If a SharePoint tool is connected and the person asks you to upload, write row
-by row with the list column names from the schema, matching on the key column
-to update instead of duplicating. Confirm the list and row count with them
-first, and report what was added, updated and failed.
 
 ## Diagnosing "my CSV won't load"
 

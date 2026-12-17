@@ -61,10 +61,18 @@ then:
 3. runs the dashboard's data quality checks (`validate`) and reports what to
    fix at source, never changing a figure
 4. drafts the weekly update (`summary`)
+5. works with the SharePoint lists through `scripts/ATSharePoint.ps1` (PnP PowerShell, as the
+   signed-in user): **Export** the live lists to CSV, **Preview** exactly what
+   would be added or updated (column by column), and, only after you confirm
+   that preview, **Import**. Rows are matched on the key, unchanged rows are left
+   alone, and nothing is deleted
 
 It never records decision outcomes, and it only drafts new decisions as
-`Draft`. Uploading stays with the person (Reporting Centre *Data sources* or
-the provisioning script), unless a SharePoint tool is connected.
+`Draft`. The SharePoint step needs a shell on a machine that can sign in to
+the tenant: Claude Code, or a desktop session with your computer attached,
+with PnP.PowerShell 2.x and your PnP app registration. In a browser-only chat,
+Claude hands over the CSVs and you upload them on the Reporting Centre's
+*Data sources*.
 
 **Install:** run `python tools/package_skill.py` and upload `dist/at-reporting.zip`
 in Claude under *Settings › Capabilities › Skills*, or copy the folder into
@@ -104,11 +112,12 @@ ATReportingCentre/
 ├── assets/                       logo embedded in the page
 ├── provisioning/                 Provision-ATReportingCentre.ps1 (PnP): lists, CSV import, page upload
 ├── tools/build_page.py           builds the page from src + schema + samples + logo
-├── skills/at-reporting/          Claude skill: source data → upload CSVs, checks, weekly update
+├── skills/at-reporting/          Claude skill: source data → CSVs → checks → SharePoint (preview, import, export)
 ├── tools/build_templates.py      builds templates/ and the skill's references from the schema
 ├── tools/package_skill.py        zips the skill for upload to Claude
 ├── tests/ui-check.cjs            Playwright end-to-end check (local file + mocked SharePoint)
-└── tests/test_at_csv.py          tests for the skill's script (pytest)
+├── tests/test_at_csv.py          tests for the skill's CSV script (pytest)
+└── tests/test-ATSharePoint.ps1    tests for the skill's SharePoint script, with stand-in PnP cmdlets (pwsh)
 ```
 
 Deployment and test steps: [DEPLOY-AND-TEST.md](DEPLOY-AND-TEST.md).
@@ -121,6 +130,7 @@ Edit `src/AT-Reporting-Centre.src.html` or `sharepoint/list-schema.json`, then:
 python tools/build_page.py
 python tools/build_templates.py
 python -m pytest tests/test_at_csv.py
+pwsh tests/test-ATSharePoint.ps1
 node tests/ui-check.cjs        # needs Playwright and Chromium
 ```
 
