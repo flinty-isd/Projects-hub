@@ -42,8 +42,10 @@ def list_columns():
     cols = {}
     for lst in SCHEMA["lists"]:
         # builtinColumns: platform columns a list has without declaring them (e.g. Site Pages' PromotedState).
+        # <Field>Id: the SharePoint connector's write-side name for a Lookup column (e.g. item/TargetSiteId).
         cols[lst["listTitle"]] = (BUILTIN | set(lst.get("builtinColumns", []))
-                                  | {f["internalName"] for f in lst["fields"]})
+                                  | {f["internalName"] for f in lst["fields"]}
+                                  | {f["internalName"] + "Id" for f in lst["fields"] if f["type"] == "Lookup"})
     return cols
 
 

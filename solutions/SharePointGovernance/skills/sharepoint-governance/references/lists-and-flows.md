@@ -44,7 +44,7 @@ Ready for migration | Migrated), DecisionLog.
 **Decision Log:** Title (DL001…), Category (InfoPath | File share | Access),
 Decision, DecidedBy, DecisionDate, Rationale.
 
-## Flows (solution 1.9.0.0)
+## Flows (solution 1.10.0.0)
 
 | Flow | Trigger | Does |
 |---|---|---|
@@ -55,6 +55,8 @@ Decision, DecidedBy, DecisionDate, Rationale.
 | 06 Quarterly privileged role review | monthly, acts Jan/Apr/Jul/Oct | InfoSec confirms SharePoint Administrator is PIM-eligible only; logs to Access Review Log |
 | 07 Monthly site owner digest | monthly, 1st, 08:00 | one email per owner: one-owner sites, sharing on or unconfirmed, no label, guests ending in 30 days or awaiting decision, open access requests; all-clear otherwise; notify only; off until OwnerDigestEnabled = Yes |
 | 08 Urgent site alerts | Site Register item created or changed | immediate email to owners and service owner when a site becomes Orphaned - owner inactive, or is Highly Confidential with sharing not Disabled (InfoSec copied); once per issue via UrgentAlertKey; off until UrgentAlertsEnabled = Yes |
+| 09 Copilot: submit an access request | Governance Copilot skill action (agent-callable, HTTP) | looks up the named site in Site Register and creates an Access Requests item, Status Submitted - same as the native form; flow 01 then runs the real checks. Makes no access decision |
+| 10 Copilot: log a decision | Governance Copilot skill action (agent-callable, HTTP) | assigns the next DLnnn reference and creates a Decision Log item recording a decision a named person or the Control Board already made. Makes no decision |
 
 Every flow runs inside a main scope: an error no step handles sends a high-importance
 *Flow failed* email (run link and failed steps) to IT Operations, the service owner and the support

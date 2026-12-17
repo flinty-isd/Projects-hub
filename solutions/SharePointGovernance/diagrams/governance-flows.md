@@ -162,3 +162,28 @@ flowchart TD
   classDef bad fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
 ```
 
+## 09 — Copilot: submit an access request
+
+```mermaid
+flowchart TD
+  A([Governance Copilot skill: "submit an access request"]) --> G[("Site Register: find the named site")]
+  G --> F{"Site found?"}
+  F -->|No| NF[/"404: site not found"/]:::bad
+  F -->|Yes| C[("Create Access Requests item,<br/>Status = Submitted")]
+  C --> R[/"Response: request submitted"/]:::good
+  C -.->|"flow 01's own trigger picks this up next"| O1(["01 Access request<br/>(unchanged)"])
+  classDef good fill:#dcfce7,stroke:#15803d,color:#14532d
+  classDef bad fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+```
+
+## 10 — Copilot: log a decision
+
+```mermaid
+flowchart TD
+  A([Governance Copilot skill: "log a decision"]) --> G[("Decision Log: highest existing Title")]
+  G --> N["Next DLnnn reference<br/>(zero-padded)"]
+  N --> C[("Create Decision Log item:<br/>Category, Decision, DecidedBy,<br/>DecisionDate, Rationale")]
+  C --> R[/"Response: logged as DLnnn"/]:::good
+  classDef good fill:#dcfce7,stroke:#15803d,color:#14532d
+```
+

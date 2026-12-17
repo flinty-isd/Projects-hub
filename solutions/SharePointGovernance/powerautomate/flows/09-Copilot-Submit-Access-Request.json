@@ -1,0 +1,188 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "Copilot: submit an access request",
+  "description": "Agent-callable flow behind the governance Copilot skill's 'request access' action. Looks up the target site by title and creates an 'Access Requests' item exactly as the native SharePoint form would - it makes no access decision itself. The existing item-created trigger on flow 01 (Govern SharePoint access requests) picks the new item up immediately afterwards and runs the real Access Method Decision Table checks, licence/PIM checks and approvals (PID v4.2 Appendix A). This flow only succeeds in creating the intake record; it never grants, approves or rejects access.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "GovernanceSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{governance-site}"
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Http",
+      "description": "Register this as the SharePoint/Copilot Studio agent's 'Submit access request' action. In the agent, bind requesterEmail to the signed-in user's email rather than asking for it in chat.",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "requesterEmail": {
+              "type": "string",
+              "title": "Requester email",
+              "description": "Email of the person the access is for. In the agent, bind this to the signed-in user, not a typed answer."
+            },
+            "userType": {
+              "type": "string",
+              "title": "Access type",
+              "description": "One of: Employee - view only, Employee - edit / collaborate, Site Owner / Author, Long-term contractor, Screen / kiosk / display, Privileged admin, Service / shared account.",
+              "enum": [
+                "Employee - view only",
+                "Employee - edit / collaborate",
+                "Site Owner / Author",
+                "Long-term contractor",
+                "Screen / kiosk / display",
+                "Privileged admin",
+                "Service / shared account"
+              ]
+            },
+            "targetSiteTitle": {
+              "type": "string",
+              "title": "Target site",
+              "description": "The Site Register SiteTitle the requester needs access to, e.g. 'HPUK POF IT Enterprise Governance'. Ask the requester to name the site; the flow looks up its Site Register record."
+            },
+            "businessJustification": {
+              "type": "string",
+              "title": "Business justification",
+              "description": "Why this access is needed. Required for every request type (PID v4.2 Appendix A)."
+            },
+            "lineManagerEmail": {
+              "type": "string",
+              "title": "Line manager email",
+              "description": "Required for a Long-term contractor request; optional otherwise."
+            },
+            "guestEmail": {
+              "type": "string",
+              "title": "Guest email",
+              "description": "External email address, only for a Long-term contractor (guest) request."
+            },
+            "accessEndDate": {
+              "type": "string",
+              "format": "date",
+              "title": "Access end date",
+              "description": "Requested end date. Flow 01 caps contractor guest access at 90 days regardless of what is asked for here."
+            }
+          },
+          "required": [
+            "requesterEmail",
+            "userType",
+            "targetSiteTitle",
+            "businessJustification"
+          ]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Get_target_site": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('GovernanceSiteUrl')",
+              "table": "Site Register",
+              "$filter": "@{concat('SiteTitle eq ''', triggerBody()?['targetSiteTitle'], '''')}",
+              "$top": 1
+            }
+          },
+          "runAfter": {}
+        },
+        "Condition_Site_found": {
+          "type": "If",
+          "expression": {
+            "greater": [
+              "@length(body('Get_target_site')?['value'])",
+              0
+            ]
+          },
+          "runAfter": {
+            "Get_target_site": [
+              "Succeeded"
+            ]
+          },
+          "actions": {
+            "Create_access_request": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PostItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('GovernanceSiteUrl')",
+                  "table": "Access Requests",
+                  "item/Title": "@{concat('Access request - ', triggerBody()?['userType'], ' - ', triggerBody()?['targetSiteTitle'])}",
+                  "item/Requester/Claims": "@{concat('i:0#.f|membership|', triggerBody()?['requesterEmail'])}",
+                  "item/UserType": "@triggerBody()?['userType']",
+                  "item/TargetSiteId": "@first(body('Get_target_site')?['value'])?['ID']",
+                  "item/BusinessJustification": "@triggerBody()?['businessJustification']",
+                  "item/LineManager/Claims": "@{if(empty(triggerBody()?['lineManagerEmail']), null, concat('i:0#.f|membership|', triggerBody()?['lineManagerEmail']))}",
+                  "item/GuestEmail": "@triggerBody()?['guestEmail']",
+                  "item/AccessEndDate": "@triggerBody()?['accessEndDate']",
+                  "item/Status": "Submitted"
+                }
+              },
+              "runAfter": {}
+            },
+            "Response_submitted": {
+              "type": "Response",
+              "kind": "Http",
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "result": "submitted",
+                  "message": "@{concat('Access request submitted (item ', string(body('Create_access_request')?['ID']), '). Flow 01 will check it against the access policy and tell you the outcome.')}",
+                  "itemId": "@body('Create_access_request')?['ID']"
+                }
+              },
+              "runAfter": {
+                "Create_access_request": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Response_site_not_found": {
+                "type": "Response",
+                "kind": "Http",
+                "inputs": {
+                  "statusCode": 404,
+                  "body": {
+                    "result": "site_not_found",
+                    "message": "@{concat('No Site Register entry titled ''', triggerBody()?['targetSiteTitle'], '''. Ask the requester for the exact site name, or check Site Register.')}"
+                  }
+                },
+                "runAfter": {}
+              }
+            }
+          }
+        }
+      },
+      "runAfter": {}
+    }
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "Copilot: log a governance decision",
+  "description": "Agent-callable flow behind the governance Copilot skill's 'log a decision' action. It only records a decision that a named person or the Control Board has already made elsewhere (email, meeting, Control Board minutes) - it never decides anything itself and never accepts 'IT' or the agent as the decider. It assigns the next zero-padded Decision Log reference (DLnnn) from the highest existing Title, then creates the item.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "GovernanceSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{governance-site}"
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Http",
+      "description": "Register this as the SharePoint/Copilot Studio agent's 'Log a decision' action. The agent's instructions must require a real named decidedBy (a person or 'the Board') before calling this - never 'IT' and never the agent itself.",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "category": {
+              "type": "string",
+              "title": "Category",
+              "enum": [
+                "InfoPath",
+                "File share",
+                "Access"
+              ]
+            },
+            "decision": {
+              "type": "string",
+              "title": "Decision",
+              "description": "What was decided, in one sentence."
+            },
+            "decidedBy": {
+              "type": "string",
+              "title": "Decided by",
+              "description": "A named person (and role) or 'the Board'. Never 'IT' or the agent itself (PID v4.2 - decisions belong to people)."
+            },
+            "decisionDate": {
+              "type": "string",
+              "format": "date",
+              "title": "Decision date"
+            },
+            "rationale": {
+              "type": "string",
+              "title": "Rationale",
+              "description": "The rule or reasoning behind the decision. Optional but strongly preferred - include the PID clause if one applies."
+            }
+          },
+          "required": [
+            "category",
+            "decision",
+            "decidedBy",
+            "decisionDate"
+          ]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Get_last_decision": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('GovernanceSiteUrl')",
+              "table": "Decision Log",
+              "$top": 1,
+              "$orderby": "Title desc"
+            }
+          },
+          "runAfter": {}
+        },
+        "Compose_next_number": {
+          "type": "Compose",
+          "inputs": "@if(equals(length(body('Get_last_decision')?['value']), 0), 1, add(int(substring(first(body('Get_last_decision')?['value'])?['Title'], 2, sub(length(first(body('Get_last_decision')?['value'])?['Title']), 2))), 1))",
+          "runAfter": {
+            "Get_last_decision": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Compose_next_title": {
+          "type": "Compose",
+          "inputs": "@{concat('DL', substring(concat('00', string(outputs('Compose_next_number'))), sub(length(concat('00', string(outputs('Compose_next_number')))), 3)))}",
+          "runAfter": {
+            "Compose_next_number": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Create_decision_log_item": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "PostItem",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('GovernanceSiteUrl')",
+              "table": "Decision Log",
+              "item/Title": "@outputs('Compose_next_title')",
+              "item/Category": "@triggerBody()?['category']",
+              "item/Decision": "@triggerBody()?['decision']",
+              "item/DecidedBy": "@triggerBody()?['decidedBy']",
+              "item/DecisionDate": "@triggerBody()?['decisionDate']",
+              "item/Rationale": "@triggerBody()?['rationale']"
+            }
+          },
+          "runAfter": {
+            "Compose_next_title": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Response_logged": {
+          "type": "Response",
+          "kind": "Http",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "logged",
+              "message": "@{concat('Logged as ', outputs('Compose_next_title'), '.')}",
+              "reference": "@outputs('Compose_next_title')"
+            }
+          },
+          "runAfter": {
+            "Create_decision_log_item": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {}
+    }
+  }
+}

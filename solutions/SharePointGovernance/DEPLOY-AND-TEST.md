@@ -1,4 +1,4 @@
-# Governance deployment and test guide (solution 1.9.0.0)
+# Governance deployment and test guide (solution 1.10.0.0)
 
 How to deploy the SharePoint governance flows, runbook, dashboard and SAM
 policies to a test environment, test them, and then go live. Work through it
@@ -14,8 +14,17 @@ in order; each section says who does it.
 > and T04b–d pass in test on 1.9.0.0, the reviewer has re-reviewed this kit,
 > and the Control Board records the release decision. Don't import into
 > production before then.
+>
+> **1.10.0.0 adds flows 09-10** (the Governance Copilot skill's two
+> agent-callable actions) on top of 1.9.0.0 unchanged. They're new,
+> optional, and off the critical path of the hold above: neither makes a
+> governance decision, both only create the same intake item the native
+> form would (see `copilot/README.md`). They still need T30-T32 to pass in
+> test before anyone switches the SharePoint Agent on, but they don't gate
+> the production activation decision above, which remains about flows
+> 01/03's provisioning controls.
 
-Deploy from the **deployment kit** (`SharePointGovernance-DeploymentKit_1_9_0_0.zip`,
+Deploy from the **deployment kit** (`SharePointGovernance-DeploymentKit_1_10_0_0.zip`,
 CI artifact *SharePointGovernance-DeploymentKit*, or `python tools/build_kit.py`).
 It holds everything this guide refers to and a `MANIFEST.json` of SHA-256
 checksums: check them before you start and keep the manifest with the test
@@ -36,7 +45,7 @@ evidence.
 - [ ] **Test site**: a copy of the IT Enterprise Governance site (or a test site collection), plus two or three throwaway test sites to provision and break.
 - [ ] **Test people**: two internal test users who can act as site owners, one unlicensed or F3 user, one external test mailbox for a guest.
 - [ ] **Licences**: the flow owner has Power Automate premium (HTTP with Entra ID and Azure Automation are premium). Confirm SAM covers each policy (restricted site creation needs SAM Plan 1).
-- [ ] **Kit**: `SharePointGovernance-DeploymentKit_1_9_0_0.zip`; checksums match `MANIFEST.json`.
+- [ ] **Kit**: `SharePointGovernance-DeploymentKit_1_10_0_0.zip`; checksums match `MANIFEST.json`.
 
 ## 2. Deploy to test
 
@@ -162,10 +171,14 @@ Record each result (pass, fail, notes) in the UAT log. For any fail, keep the fl
 | T27 | Recovery: group change, register write fails | In test, make Guest Access Register read-only for the flow owner and run T08 | The guest is in the Guests group but no register row exists; *Flow failed* email; following section 5, the verifier finds the membership, adds the register row by hand (or removes the guest with InfoSec's agreement) and records it |
 | T28 | Recovery: stop with an approval open | Start T01, and before the service owner answers, turn flow 03 off and cancel the run | The approval can no longer change anything; the requester and approver are told; the Site Requests item is set back to Submitted or Rejected by hand, with the reason in DecisionLog |
 | T29 | Recovery: partial site | Use T04c's partial site | The service owner corrects or deletes the partial site with IT Ops, using the steps listed in the failure email; the result is recorded |
+| T30 | 09 Copilot access request (found) | Call flow 09's trigger URL with a `targetSiteTitle` that matches a Site Register `SiteTitle`, a valid `userType` and a justification | 200 response confirming submission; an Access Requests item exists with the given fields and Status *Submitted*; within the trigger's 5-minute poll, flow 01 processes it exactly as T05-T10 (no difference in outcome from a form-submitted request) |
+| T31 | 09 Copilot access request (site not found) | Same, with a `targetSiteTitle` that doesn't match any Site Register item | 404 response naming the site as not found; no Access Requests item created |
+| T32 | 10 Copilot log a decision | Call flow 10's trigger URL twice in a row with different `category`/`decision`/`decidedBy`/`decisionDate` values (and once with `rationale` omitted) | Each call creates one Decision Log item with the fields given, unchanged; the second call's `Title` is the first call's `DLnnn` + 1, zero-padded; the response names the reference it logged |
 
 **Exit criteria:**
 
 - These tests can't be waived: T01, T03b, T04a–d, T06–T06c, T07–T10, T12–T12c, T19–T20, T25, T26. A failure blocks go-live until fixed and retested.
+- T30-T32 gate switching the Governance Copilot skill on, not the rest of go-live: the flows and lists above work the same whether or not the SharePoint Agent is ever set up, so a T30-T32 failure delays only README.md's Deploying step 8 (registering the agent), never the production activation decision.
 - Any other failure can be accepted only by the owner of that control (InfoSec/IAM for access and guests, records owner for retention, IT Operations for automation), recorded with an expiry date and a compensating control. The IT PM and service owner can't waive it alone.
 - The verifier signs off each test against its evidence (run history, `###RESULT###` lines, list items, emails), with the kit's `MANIFEST.json`, the environment variable values and the test identities.
 
