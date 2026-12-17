@@ -166,6 +166,25 @@ Audit trail of governance decisions (access, file share, InfoPath), recorded by 
 | `DecisionDate` | Date and time (include time) | Decision date | Yes |  |  |
 | `Rationale` | Multiple lines of text |  |  |  |  |
 
+### Page Requests
+
+Requests for new pages on governed sites, made in the Page Request app and processed by flow 10 when the requester taps Create page. Item-level security: requesters read and edit only their own requests (Read and Create/Edit access: only their own). Requesters (site owners and authors) contribute; the governance flow owner edits. Title is the page title.
+
+**CSV:** `Page_Requests.csv`. *New > List > From CSV*, name the list exactly **Page Requests**, then set each column's type as below. After it's created, delete the 8 EXAMPLE rows.
+
+| CSV header = internal name | Type to choose | Then rename to | Required | Choices / default | After import |
+|---|---|---|---|---|---|
+| `TargetSiteUrl` | Single line of text | Site URL | Yes |  |  |
+| `PageTemplate` | Choice | Page template | Yes | Standard page, Policy or procedure, Team or department, Project page; default Standard page |  |
+| `Purpose` | Multiple lines of text |  | Yes |  |  |
+| `ContentOwner` | Person | Content owner | Yes |  |  |
+| `ReviewMonths` | Choice | Review every (months) | Yes | 6, 12, 24; default 12 |  |
+| `RequestStatus` | Choice | Request status | Yes | Submitted, Processing, Draft created, Rejected - site not registered, Rejected - site not active, Rejected - no edit rights, Rejected - content owner invalid, Failed; default Submitted |  |
+| `PageUrl` | Single line of text | Page URL |  |  |  |
+| `NextReviewDue` | Date and time (date only) | Next review due |  |  |  |
+| `ErrorDetail` | Multiple lines of text | Error detail |  |  |  |
+| `FlowRunId` | Single line of text | Flow run ID |  |  |  |
+
 ## PortalSnapshots
 
 ### Compliance Register

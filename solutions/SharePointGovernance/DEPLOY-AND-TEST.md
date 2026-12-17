@@ -1,4 +1,4 @@
-# Governance deployment and test guide (solution 1.9.0.0)
+# Governance deployment and test guide (solution 1.10.0.0)
 
 How to deploy the SharePoint governance flows, runbook, dashboard and SAM
 policies to a test environment, test them, and then go live. Work through it
@@ -10,12 +10,14 @@ in order; each section says who does it.
 > label check passed when a site had no label, the secondary admin was never
 > read back, and the requested group IDs were never checked to be real
 > security groups. 1.9.0.0 fixes these (runbook read-back; flow 03 looks each
-> group up and shows it in the approval). The hold lifts only when T01, T03b
-> and T04b–d pass in test on 1.9.0.0, the reviewer has re-reviewed this kit,
-> and the Control Board records the release decision. Don't import into
-> production before then.
+> group up and shows it in the approval). 1.10.0.0 adds flow 10 (page
+> creation from brand centre templates, as the requester), switched off by
+> `PageCreationEnabled` = No. The hold lifts only when T01, T03b and T04b–d
+> pass in test on 1.10.0.0, T30–T35 pass if flow 10 is to be switched on,
+> the reviewer has re-reviewed this kit, and the Control Board records the
+> release decision. Don't import into production before then.
 
-Deploy from the **deployment kit** (`SharePointGovernance-DeploymentKit_1_9_0_0.zip`,
+Deploy from the **deployment kit** (`SharePointGovernance-DeploymentKit_1_10_0_0.zip`,
 CI artifact *SharePointGovernance-DeploymentKit*, or `python tools/build_kit.py`).
 It holds everything this guide refers to and a `MANIFEST.json` of SHA-256
 checksums: check them before you start and keep the manifest with the test
@@ -44,7 +46,25 @@ evidence.
 
 1. On the test governance site, create the lists in `sharepoint/list-schema.json` (PnP.PowerShell, or by hand from the column guide in `sharepoint/csv/README.md`).
 2. Check the Site Register has the **Urgent alert sent for** text column (`UrgentAlertKey`, flow 08), and the Guest Access Register has **Decision due by** (`DecisionDueBy`) and **Kept until** (`KeptUntil`) date columns (flow 02). On lists created before 1.5.0.0, add these by hand.
-3. Load a **small** Site Register sample from `Site_Register.csv`: five or six rows for the test sites and test owners, not all 225. Include one site with no secondary owner, one with external sharing on, and one with no sensitivity label, so the digest has something to report.
+3. **Page Requests** (flow 10): break its permission inheritance, give the requesters' group (site owners and authors who may ask for pages) **Contribute**, and turn on item-level security so each person reads and edits only their own requests. The flow owner keeps Edit through the site. With PnP.PowerShell:
+
+   ```powershell
+   Set-PnPList -Identity 'Page Requests' -BreakRoleInheritance -CopyRoleAssignments
+   Set-PnPListPermission -Identity 'Page Requests' -Group '<requesters group>' -AddRole 'Contribute'
+   $l = Get-PnPList -Identity 'Page Requests'; $l.ReadSecurity = 2; $l.WriteSecurity = 2; $l.Update(); Invoke-PnPQuery
+   ```
+
+   Check: a test requester sees only their own items; the support mailbox owner (IT Operations) can read all.
+4. Load a **small** Site Register sample from `Site_Register.csv`: five or six rows for the test sites and test owners, not all 225. Include one site with no secondary owner, one with external sharing on, and one with no sensitivity label, so the digest has something to report.
+
+### 2.1b Brand centre page templates (SharePoint service owner)
+
+Flow 10 copies one of four template pages from the brand centre's `SitePages/Templates` folder: **Standard page**, **Policy or procedure**, **Team or department** and **Project page**, under the file names in `PageTemplateFiles` (default `Standard-page.aspx`, `Policy-or-procedure.aspx`, `Team-or-department.aspx`, `Project-page.aspx`).
+
+- If they aren't there yet: `./provisioning/New-BrandCentrePageTemplates.ps1 -BrandCentreSiteUrl <brand centre> -ClientId <pnp-app-id>` creates and publishes them with headings and guidance text.
+- If Communications made them by hand: set `PageTemplateFiles` to their file names, then run the script with `-CheckOnly`.
+
+Either way the script ends with a read-back of each template, the same call flow 10 makes: each line must say **OK** (content present, published major version). Templates may use `[[PageOwner]]`, `[[NextReviewDue]]`, `[[SiteTitle]]` and `[[Department]]`; flow 10 fills them in. Every requester needs read access to the brand centre (normally everyone has it).
 
 ### 2.2 Dashboard (IT PM)
 
@@ -66,6 +86,8 @@ In the test environment, signed in as the named flow owner, create one connectio
 | HTTP with Microsoft Entra ID | Base resource and Azure AD resource URI both `https://graph.microsoft.com` |
 | Azure Automation | |
 
+Flow 10 also has a second SharePoint connection reference, *SharePoint (requester's own, flow 10)*. Map it to the same SharePoint connection at import: at run time each Page Request app user supplies their own (see 2.7b).
+
 ### 2.4 Graph permissions (InfoSec approves)
 
 For the HTTP with Entra ID connection: `User.Read.All`, `GroupMember.ReadWrite.All`, `User.Invite.All`, `RoleManagement.Read.Directory`.
@@ -79,7 +101,7 @@ For the HTTP with Entra ID connection: `User.Read.All`, `GroupMember.ReadWrite.A
 ### 2.6 Import the solution (IT PM)
 
 1. make.powerautomate.com → test environment → **Solutions → Import solution** → choose the .zip.
-2. Map each of the five connection references to the connections from 2.3.
+2. Map each of the six connection references to the connections from 2.3 (the requester one to the flow owner's SharePoint connection).
 3. Leave the environment variables empty on the import screen; **Import**.
 4. Open the solution → **Environment variables** and set the current values:
 
@@ -99,12 +121,20 @@ For the HTTP with Entra ID connection: `User.Read.All`, `GroupMember.ReadWrite.A
 | Send all-clear digests | **No** (until the digest's coverage is accepted) |
 | Send urgent site alerts | **No** for now |
 | Run privileged review in any month | **No** (Yes only while running T14) |
+| Brand centre site URL | The brand centre site (the test brand centre if you have one) |
+| Page template files | Leave the default unless the templates have other names (2.1b) |
+| Create pages from page requests | **No** (Yes from T31) |
 
 5. If 1.2.0.0 or earlier was imported before, delete the unused **Access review interval (days)** variable.
 
 ### 2.7 Turn the flows on (IT PM)
 
-In this order: **03**, **06**, then **01**, **02**, then **05**, then **07** and **08**. Flows 07 and 08 stay quiet until their switches are Yes (tests T15–T21).
+In this order: **03**, **06**, then **01**, **02**, then **05**, then **07** and **08**, then **10**. Flows 07, 08 and 10 stay quiet until their switches are Yes (tests T15–T21, T30–T35).
+
+### 2.7b Page Request app and run-only connection (IT PM)
+
+1. Open flow 10 → **Details → Run only users → Edit**: *SharePoint (requester's own, flow 10)* = **Provided by run-only user**; every other connection = the flow owner's. Save.
+2. Build the Page Request app from [`pages/Page-Request-App.md`](pages/Page-Request-App.md), add it to the solution and share it with the test requester only.
 
 ### 2.8 SAM policies (IT Operations owner, InfoSec approves)
 
@@ -162,10 +192,16 @@ Record each result (pass, fail, notes) in the UAT log. For any fail, keep the fl
 | T27 | Recovery: group change, register write fails | In test, make Guest Access Register read-only for the flow owner and run T08 | The guest is in the Guests group but no register row exists; *Flow failed* email; following section 5, the verifier finds the membership, adds the register row by hand (or removes the guest with InfoSec's agreement) and records it |
 | T28 | Recovery: stop with an approval open | Start T01, and before the service owner answers, turn flow 03 off and cancel the run | The approval can no longer change anything; the requester and approver are told; the Site Requests item is set back to Submitted or Rejected by hand, with the reason in DecisionLog |
 | T29 | Recovery: partial site | Use T04c's partial site | The service owner corrects or deletes the partial site with IT Ops, using the steps listed in the failure email; the result is recorded |
+| T30 | 10 Off | *Create pages from page requests* = No; as the test requester, create a request in the app | App says page creation isn't on; request stays *Submitted*; no page anywhere |
+| T31 | 10 Draft created | Switch Yes. Test requester (Edit on a registered Active test site, not an admin) asks for a *Policy or procedure* page on it, review 6 months, a named content owner; then taps *Create page* again on the same request | One draft page, from the brand centre template, with owner, review date (today + 6 months), site title and department filled in; not published (draft, minor version) and its version history shows the **test requester** as creator, not the flow owner; request *Draft created* with Page URL and Next review due; requester and owner emailed; the second tap says it was already processed and makes no second page |
+| T32 | 10 Site checks | Three requests: an unregistered site URL; a registered site set to *Read-only*; a URL on another host | *Rejected - site not registered*, *Rejected - site not active*, *Rejected - site not registered*; no pages; requester told why |
+| T33 | 10 Rights | A registered Active site where the test requester has Read only; and a guest as content owner on a site they can edit | *Rejected - no edit rights* (and no page: the requester's own connection was used); *Rejected - content owner invalid* |
+| T34 | 10 Not your request | A second test requester runs flow 10 (from a test copy of the app) on the first requester's *Submitted* request ID | App says they can only run their own requests; the request is unchanged; no page |
+| T35 | 10 Template and failure | Set `PageTemplateFiles` so *Project page* points at a file that doesn't exist and request one; then restore it, and make the target site's Site Pages read-only for the requester between the check and creation (or remove their rights during the run) | First: *Failed*, IT Ops and the support mailbox told to check the templates. Second: *Failed* with each step's status; the alert names any partial page; after it is dealt with, IT Ops sets the request back to *Submitted* and it completes |
 
 **Exit criteria:**
 
-- These tests can't be waived: T01, T03b, T04a–d, T06–T06c, T07–T10, T12–T12c, T19–T20, T25, T26. A failure blocks go-live until fixed and retested.
+- These tests can't be waived: T01, T03b, T04a–d, T06–T06c, T07–T10, T12–T12c, T19–T20, T25, T26, and T31–T34 before flow 10 is switched on. A failure blocks go-live until fixed and retested.
 - Any other failure can be accepted only by the owner of that control (InfoSec/IAM for access and guests, records owner for retention, IT Operations for automation), recorded with an expiry date and a compensating control. The IT PM and service owner can't waive it alone.
 - The verifier signs off each test against its evidence (run history, `###RESULT###` lines, list items, emails), with the kit's `MANIFEST.json`, the environment variable values and the test identities.
 
@@ -174,12 +210,13 @@ Review findings R10 to R17 have build changes in solution 1.9.0.0 (governance) a
 ## 4. Go live (production)
 
 1. Agree the date with the Control Board (plan: w/c 4 January 2027).
-2. Repeat 2.1 to 2.7 in production with **real** values: the real governance site, role mailboxes and Automation account. Load the full Site Register (225 sites) after the owner emails have been checked.
-3. Turn the flows on in the same order, with both switches still **No**.
+2. Repeat 2.1 to 2.7b in production with **real** values: the real governance site, role mailboxes and Automation account. Load the full Site Register (225 sites) after the owner emails have been checked.
+3. Turn the flows on in the same order, with the switches still **No**.
 4. Run the production smoke tests: T01 with a real request, T05 and T10 with real accounts, T22, and T25 on a test copy of a flow: the *Flow failed* email reaches IT Ops, the service owner and the support mailbox (Intercommunications@fdrc.co.uk).
 5. Brief site owners (comms lead), then set **Send urgent site alerts** = Yes and, from the 1st of the next month, **Send the monthly owner digest** = Yes.
 6. Configure the SAM policies in the order in `SAM-POLICIES.md`, notify-only until the Board approves enforcement.
-7. Hand over to the SharePoint service owner's team: flows, connections (backup owner signed in), runbook, dashboard and this guide.
+7. When the brand centre templates are checked (2.1b) and the app is shared with the requesters' group, set **Create pages from page requests** = Yes and run T31 once with a real request.
+8. Hand over to the SharePoint service owner's team: flows, connections (backup owner signed in), runbook, dashboard and this guide.
 
 ## 5. Stopping and recovery
 
@@ -191,10 +228,12 @@ Turning a flow off stops new runs. It doesn't undo what runs already did: sites 
 4. **Keep evidence**: run history, job output and the list item versions.
 5. **Fix forward**: a lower solution version can't be imported over a higher one, so correct the flow, bump the version, rebuild the kit, retest the affected tests and import.
 
-Recovery is tested by T27 to T29.
+**Flow 10**: a request left *Processing* means a run stopped part-way. Open the target site's Site Pages, find any page the run created (the *Flow failed* or *Page request failed* email names it), finish or delete it with the requester, then set the request back to *Submitted* so they can run it again. Flow 10 never publishes, so a partial page is only a draft.
+
+Recovery is tested by T27 to T29 and T35.
 
 ### Daily run check (IT Operations)
 
-The *Flow failed* email covers errors inside a run, not a run that never started (flow turned off, connection broken before the trigger, environment paused). Each working day, IT Operations opens each flow's run history (or the Power Platform admin centre's flow analytics) and checks that the scheduled flows ran: 02 daily at 06:00, 06 on the 1st, 07 on the 1st, and that 01, 03, 05 and 08 show runs when items were added. A missed run is handled like a failure: find why, fix it, run the flow by hand.
+The *Flow failed* email covers errors inside a run, not a run that never started (flow turned off, connection broken before the trigger, environment paused). Each working day, IT Operations opens each flow's run history (or the Power Platform admin centre's flow analytics) and checks that the scheduled flows ran: 02 daily at 06:00, 06 on the 1st, 07 on the 1st, and that 01, 03, 05 and 08 show runs when items were added. Flow 10 runs only when someone uses the app: check that Page Requests has no item left *Processing*. A missed run is handled like a failure: find why, fix it, run the flow by hand.
 
 Note: with **Remove expired guests automatically** = Yes (only if the Board rules it, D-GSA-03), flow 02 removes guests without asking. With the default No, removals need an owner's decision.

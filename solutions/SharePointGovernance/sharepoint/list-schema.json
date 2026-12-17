@@ -591,6 +591,102 @@
           "required": false
         }
       ]
+    },
+    {
+      "listTitle": "Page Requests",
+      "listDescription": "Requests for new pages on governed sites, made in the Page Request app and processed by flow 10 when the requester taps Create page. Item-level security: requesters read and edit only their own requests (Read and Create/Edit access: only their own). Requesters (site owners and authors) contribute; the governance flow owner edits. Title is the page title.",
+      "fields": [
+        {
+          "internalName": "TargetSiteUrl",
+          "displayName": "Site URL",
+          "type": "Text",
+          "required": true,
+          "notes": "Full URL of the site the page goes on, e.g. https://hphneu.sharepoint.com/sites/hpuk-pof-finance-payroll. Must be an Active site in the Site Register."
+        },
+        {
+          "internalName": "PageTemplate",
+          "displayName": "Page template",
+          "type": "Choice",
+          "required": true,
+          "choices": [
+            "Standard page",
+            "Policy or procedure",
+            "Team or department",
+            "Project page"
+          ],
+          "default": "Standard page",
+          "notes": "Each choice is a template page in the brand centre's SitePages/Templates folder (PageTemplateFiles)."
+        },
+        {
+          "internalName": "Purpose",
+          "displayName": "Purpose",
+          "type": "Note",
+          "required": true,
+          "notes": "What the page is for and who reads it. The first 255 characters become the page description."
+        },
+        {
+          "internalName": "ContentOwner",
+          "displayName": "Content owner",
+          "type": "Person",
+          "required": true,
+          "notes": "Named, enabled, internal person who keeps the page accurate and reviews it."
+        },
+        {
+          "internalName": "ReviewMonths",
+          "displayName": "Review every (months)",
+          "type": "Choice",
+          "required": true,
+          "choices": [
+            "6",
+            "12",
+            "24"
+          ],
+          "default": "12"
+        },
+        {
+          "internalName": "RequestStatus",
+          "displayName": "Request status",
+          "type": "Choice",
+          "required": true,
+          "choices": [
+            "Submitted",
+            "Processing",
+            "Draft created",
+            "Rejected - site not registered",
+            "Rejected - site not active",
+            "Rejected - no edit rights",
+            "Rejected - content owner invalid",
+            "Failed"
+          ],
+          "default": "Submitted",
+          "notes": "Set by flow 10. Processing means a run has claimed it; a request left Processing after a failed run is set back to Submitted by IT Operations once any partial page is dealt with."
+        },
+        {
+          "internalName": "PageUrl",
+          "displayName": "Page URL",
+          "type": "Text",
+          "required": false
+        },
+        {
+          "internalName": "NextReviewDue",
+          "displayName": "Next review due",
+          "type": "DateOnly",
+          "required": false,
+          "notes": "Set by flow 10: today plus Review every (months)."
+        },
+        {
+          "internalName": "ErrorDetail",
+          "displayName": "Error detail",
+          "type": "Note",
+          "required": false
+        },
+        {
+          "internalName": "FlowRunId",
+          "displayName": "Flow run ID",
+          "type": "Text",
+          "required": false
+        }
+      ]
     }
   ]
 }

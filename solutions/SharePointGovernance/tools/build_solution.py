@@ -4,8 +4,9 @@ The output imports through Power Automate > Solutions > Import solution. It
 contains:
 
   * one cloud flow per file in powerautomate/flows/ (created switched off)
-  * one connection reference per connector, which the import wizard asks
-    you to bind to a connection
+  * one connection reference per connection a flow names (normally one per
+    connector; flow 10 has a second SharePoint one that runs as the requester),
+    which the import wizard asks you to bind to a connection
   * one environment variable per flow parameter (the governance site URL,
     the role mailboxes, the Automation account), which the import wizard asks
     you to fill in
@@ -63,6 +64,18 @@ def conn_ref_name(api):
     return f"{CONFIG['publisher']['prefix']}_{CONFIG.get('connectionReferenceTag', '')}{api.replace('_', '')}"
 
 
+# A flow can hold two connections to one connector (e.g. flow 10's SharePoint as the flow owner and as
+# the requester). The key names the connection reference; apiId names the connector.
+CONNECTORS = {}
+
+
+def connector_of(key, ref):
+    api = ref.get("apiId", key).rsplit("/", 1)[-1]
+    if CONNECTORS.setdefault(key, api) != api:
+        sys.exit(f"connection {key} points at two connectors: {CONNECTORS[key]} and {api}")
+    return api
+
+
 def rewrite_params(node, mapping):
     """Point every parameters('X') reference at the environment-variable parameter."""
     if isinstance(node, str):
@@ -100,12 +113,15 @@ def build_flow(src):
         }
 
     conn_refs = {}
-    for api in flow["connectionReferences"]:
-        if api not in CONFIG["connectionReferences"]:
-            sys.exit(f"{src.name}: connector {api} has no connection reference in solution-config.json")
-        conn_refs[api] = {
-            "runtimeSource": "embedded",
-            "connection": {"connectionReferenceLogicalName": conn_ref_name(api)},
+    for key, ref in flow["connectionReferences"].items():
+        if key not in CONFIG["connectionReferences"]:
+            sys.exit(f"{src.name}: connection {key} has no connection reference in solution-config.json")
+        api = connector_of(key, ref)
+        conn_refs[key] = {
+            # "invoker": the person running an instant flow supplies this connection (run-only user),
+            # so the flow acts with their own rights. Everything else uses the flow owner's ("embedded").
+            "runtimeSource": ref.get("runtimeSource", "embedded"),
+            "connection": {"connectionReferenceLogicalName": conn_ref_name(key)},
             "api": {"name": api},
         }
     body = {"properties": {"connectionReferences": conn_refs, "definition": definition},
@@ -155,7 +171,7 @@ def workflow_xml(f):
 def connection_reference_xml(api):
     return f"""    <connectionreference connectionreferencelogicalname="{conn_ref_name(api)}">
       <connectionreferencedisplayname>{escape(CONFIG['connectionReferences'][api])}</connectionreferencedisplayname>
-      <connectorid>/providers/Microsoft.PowerApps/apis/{api}</connectorid>
+      <connectorid>/providers/Microsoft.PowerApps/apis/{CONNECTORS.get(api, api)}</connectorid>
       <iscustomizable>1</iscustomizable>
       <statecode>0</statecode>
       <statuscode>1</statuscode>

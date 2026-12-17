@@ -1,0 +1,9 @@
+﻿Title,TargetSiteUrl,PageTemplate,Purpose,ContentOwner,ReviewMonths,RequestStatus,PageUrl,NextReviewDue,ErrorDetail,FlowRunId
+EXAMPLE 1 - delete after import,Example,Standard page,Example text,,6,Submitted,Example,2026-12-01,Example text,Example
+EXAMPLE 2 - delete after import,Example,Policy or procedure,Example text,,12,Processing,Example,2026-12-01,Example text,Example
+EXAMPLE 3 - delete after import,Example,Team or department,Example text,,24,Draft created,Example,2026-12-01,Example text,Example
+EXAMPLE 4 - delete after import,Example,Project page,Example text,,6,Rejected - site not registered,Example,2026-12-01,Example text,Example
+EXAMPLE 5 - delete after import,Example,Standard page,Example text,,12,Rejected - site not active,Example,2026-12-01,Example text,Example
+EXAMPLE 6 - delete after import,Example,Policy or procedure,Example text,,24,Rejected - no edit rights,Example,2026-12-01,Example text,Example
+EXAMPLE 7 - delete after import,Example,Team or department,Example text,,6,Rejected - content owner invalid,Example,2026-12-01,Example text,Example
+EXAMPLE 8 - delete after import,Example,Project page,Example text,,12,Failed,Example,2026-12-01,Example text,Example

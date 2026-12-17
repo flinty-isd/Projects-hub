@@ -1,0 +1,1095 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "10 - Page creation request",
+  "description": "Runs when a requester taps Create page in the Page Request app, for one of their own Page Requests items. While PageCreationEnabled is No it changes nothing. It works only on a request the requester can read (item-level security: their own) whose status is Submitted, and claims it with an ETag check so it is processed once. It then checks that the target site is in the Site Register and Active, that the content owner is a named, enabled, internal person (Graph), and that the requester can add and edit items in the site's Site Pages library. It reads the chosen template (Standard page, Policy or procedure, Team or department, Project page) from the brand centre's SitePages/Templates folder (file names in PageTemplateFiles) and creates a draft page from it on the target site with the requester's own SharePoint connection, so SharePoint enforces their rights and the flow owner gets none on that site. [[PageOwner]], [[NextReviewDue]], [[SiteTitle]] and [[Department]] in the template are filled in. The page is left as a checked-in draft for the content owner to finish and publish; nothing is published. It reads the page back, writes RequestStatus, PageUrl and NextReviewDue, emails the requester and content owner, and answers the app. Anything not confirmed is marked Failed and reported to IT Operations and the support mailbox.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    },
+    "shared_sharepointonline_requester": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+      "runtimeSource": "invoker"
+    },
+    "shared_office365": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    "shared_webcontents": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "GovernanceSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{governance-site}"
+    },
+    "TenantRootUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com"
+    },
+    "BrandCentreSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{brand-centre}"
+    },
+    "PageTemplateFiles": {
+      "type": "String",
+      "defaultValue": "{\"Standard page\":\"Standard-page.aspx\",\"Policy or procedure\":\"Policy-or-procedure.aspx\",\"Team or department\":\"Team-or-department.aspx\",\"Project page\":\"Project-page.aspx\"}"
+    },
+    "PageCreationEnabled": {
+      "type": "Bool",
+      "defaultValue": false
+    },
+    "ITOpsOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{it-operations-owner}@{domain}"
+    },
+    "SharePointServiceOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{sharepoint-service-owner}@{domain}"
+    },
+    "SupportMailboxEmail": {
+      "type": "String",
+      "defaultValue": ""
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "PowerAppV2",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "number": {
+              "title": "RequestId",
+              "type": "number",
+              "description": "ID of the Page Requests item to process",
+              "x-ms-content-hint": "NUMBER"
+            }
+          },
+          "required": [
+            "number"
+          ]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Initialize_Outcome": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Outcome",
+            "type": "string",
+            "value": "Not started"
+          }
+        ]
+      },
+      "runAfter": {}
+    },
+    "Initialize_Message": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Message",
+            "type": "string",
+            "value": ""
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_Outcome": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Initialize_PageUrl": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "PageUrl",
+            "type": "string",
+            "value": ""
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_Message": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Condition_enabled": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@parameters('PageCreationEnabled')",
+              true
+            ]
+          },
+          "actions": {
+            "Request_id": {
+              "type": "Compose",
+              "inputs": "@triggerBody()?['number']",
+              "runAfter": {}
+            },
+            "Can_read_request": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline_requester",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('GovernanceSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Page Requests')/items(@{outputs('Request_id')})?$select=ID",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                }
+              },
+              "runAfter": {
+                "Request_id": [
+                  "Succeeded"
+                ]
+              },
+              "description": "As the requester. Item-level security lets people read only their own requests, so this proves the request is theirs."
+            },
+            "Get_request": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('GovernanceSiteUrl')",
+                  "table": "Page Requests",
+                  "id": "@outputs('Request_id')"
+                }
+              },
+              "runAfter": {
+                "Can_read_request": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Condition_own_submitted_request": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@outputs('Can_read_request')?['statusCode']",
+                      200
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@outputs('Get_request')?['statusCode']",
+                      200
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@body('Get_request')?['RequestStatus']?['Value']",
+                      "Submitted"
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Site_raw": {
+                  "type": "Compose",
+                  "inputs": "@{trim(coalesce(body('Get_request')?['TargetSiteUrl'], ''))}",
+                  "runAfter": {}
+                },
+                "Site_url": {
+                  "type": "Compose",
+                  "inputs": "@{if(endsWith(outputs('Site_raw'), '/'), take(outputs('Site_raw'), sub(length(outputs('Site_raw')), 1)), outputs('Site_raw'))}",
+                  "runAfter": {
+                    "Site_raw": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Claim_request": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('GovernanceSiteUrl')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/lists/GetByTitle('Page Requests')/items(@{outputs('Request_id')})",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata",
+                        "X-HTTP-Method": "MERGE",
+                        "IF-MATCH": "@{coalesce(body('Get_request')?['@odata.etag'], '\"no-etag\"')}"
+                      },
+                      "parameters/body": {
+                        "RequestStatus": "Processing",
+                        "FlowRunId": "@{workflow()?['run']?['name']}"
+                      }
+                    },
+                    "retryPolicy": {
+                      "type": "none"
+                    }
+                  },
+                  "runAfter": {
+                    "Site_url": [
+                      "Succeeded"
+                    ]
+                  },
+                  "description": "Claims the request only if nobody has changed it since it was read (If-Match on its ETag), so a double tap or a second run can't create two pages."
+                },
+                "Condition_claimed": {
+                  "type": "If",
+                  "expression": {
+                    "equals": [
+                      "@outputs('Claim_request')?['statusCode']",
+                      204
+                    ]
+                  },
+                  "actions": {
+                    "Template_file": {
+                      "type": "Compose",
+                      "inputs": "@{coalesce(json(parameters('PageTemplateFiles'))?[coalesce(body('Get_request')?['PageTemplate']?['Value'], 'none')], '')}",
+                      "runAfter": {},
+                      "description": "File name of the chosen template in the brand centre's SitePages/Templates folder."
+                    },
+                    "Get_register": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('GovernanceSiteUrl')",
+                          "parameters/method": "GET",
+                          "parameters/uri": "_api/web/lists/GetByTitle('Site Register')/items?$select=ID,SiteTitle,SiteUrl,Department,Status&$top=1&$filter=@{encodeUriComponent(concat('SiteUrl eq ''', replace(outputs('Site_url'), '''', ''''''), ''' or SiteUrl eq ''', replace(outputs('Site_url'), '''', ''''''), '/'''))}",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Template_file": [
+                          "Succeeded"
+                        ]
+                      },
+                      "description": "Only sites in the Site Register can take page requests."
+                    },
+                    "Get_content_owner": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_webcontents",
+                          "operationId": "InvokeHttp",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents"
+                        },
+                        "parameters": {
+                          "request/method": "GET",
+                          "request/url": "https://graph.microsoft.com/v1.0/users/@{encodeUriComponent(coalesce(body('Get_request')?['ContentOwner']?['Email'], 'none'))}?$select=accountEnabled,userType"
+                        }
+                      },
+                      "runAfter": {
+                        "Get_register": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      }
+                    },
+                    "Get_permissions": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline_requester",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@{outputs('Site_url')}",
+                          "parameters/method": "GET",
+                          "parameters/uri": "_api/web/lists/GetByTitle('Site Pages')/EffectiveBasePermissions",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_content_owner": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      },
+                      "description": "The requester's own rights on Site Pages: needs Add Items (bit 2) and Edit Items (bit 3)."
+                    },
+                    "Get_template": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline_requester",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('BrandCentreSiteUrl')",
+                          "parameters/method": "GET",
+                          "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(concat(uriPath(parameters('BrandCentreSiteUrl')), '/SitePages/Templates/', outputs('Template_file')), '''', '''''')}')/ListItemAllFields?$select=Id,Title,CanvasContent1,LayoutWebpartsContent,PageLayoutType",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_permissions": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      },
+                      "description": "Reads the provisioned template page from the brand centre, as the requester (the brand centre is readable by everyone)."
+                    },
+                    "Problem": {
+                      "type": "Compose",
+                      "inputs": "@if(empty(outputs('Template_file')), json(concat('{\"status\":\"Failed\",\"support\":true,\"message\":\"No template file is set for ', replace(coalesce(body('Get_request')?['PageTemplate']?['Value'], ''), '\"', ''''), ' in PageTemplateFiles.\"}')), if(not(or(startsWith(toLower(outputs('Site_url')), toLower(concat(parameters('TenantRootUrl'), '/sites/'))), startsWith(toLower(outputs('Site_url')), toLower(concat(parameters('TenantRootUrl'), '/teams/'))))), json('{\"status\":\"Rejected - site not registered\",\"support\":false,\"message\":\"The site URL must be a full SharePoint site address in this tenant, for example https://tenant.sharepoint.com/sites/site-name.\"}'), if(or(not(equals(outputs('Get_register')?['statusCode'], 200)), empty(body('Get_register')?['value'])), json('{\"status\":\"Rejected - site not registered\",\"support\":false,\"message\":\"The site is not in the Site Register, so it is not a governed site. Ask the SharePoint service owner to register it, or choose a registered site.\"}'), if(not(equals(first(body('Get_register')?['value'])?['Status'], 'Active')), json(concat('{\"status\":\"Rejected - site not active\",\"support\":false,\"message\":\"The site is ', coalesce(first(body('Get_register')?['value'])?['Status'], 'not active'), ' in the Site Register. Pages can only be added to Active sites.\"}')), if(not(and(equals(outputs('Get_content_owner')?['statusCode'], 200), equals(body('Get_content_owner')?['accountEnabled'], true), equals(body('Get_content_owner')?['userType'], 'Member'))), json('{\"status\":\"Rejected - content owner invalid\",\"support\":false,\"message\":\"The content owner must be a named, enabled, internal person (not a guest, service or shared account).\"}'), if(not(and(equals(outputs('Get_permissions')?['statusCode'], 200), equals(mod(div(int(string(coalesce(body('Get_permissions')?['Low'], '0'))), 2), 2), 1), equals(mod(div(int(string(coalesce(body('Get_permissions')?['Low'], '0'))), 4), 2), 1))), json('{\"status\":\"Rejected - no edit rights\",\"support\":false,\"message\":\"You can''t add pages to this site. Ask a site owner for edit rights on its Site Pages library, then submit the request again.\"}'), if(not(and(equals(outputs('Get_template')?['statusCode'], 200), not(empty(body('Get_template')?['CanvasContent1'])))), json(concat('{\"status\":\"Failed\",\"support\":true,\"message\":\"The ', replace(coalesce(body('Get_request')?['PageTemplate']?['Value'], ''), '\"', ''''), ' template could not be read from the brand centre (', string(coalesce(outputs('Get_template')?['statusCode'], 'no response')), ').\"}')), json('{\"status\":\"\",\"support\":false,\"message\":\"\"}'))))))))",
+                      "runAfter": {
+                        "Get_template": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      },
+                      "description": "The first check that fails, as status, message and whether support must be told. Empty status: all checks passed."
+                    },
+                    "Condition_checks_passed": {
+                      "type": "If",
+                      "expression": {
+                        "equals": [
+                          "@outputs('Problem')?['status']",
+                          ""
+                        ]
+                      },
+                      "actions": {
+                        "Next_review_due": {
+                          "type": "Compose",
+                          "inputs": "@formatDateTime(addToTime(utcNow(), int(coalesce(body('Get_request')?['ReviewMonths']?['Value'], '12')), 'Month'), 'yyyy-MM-dd')",
+                          "runAfter": {}
+                        },
+                        "Canvas": {
+                          "type": "Compose",
+                          "inputs": "@replace(replace(replace(replace(string(body('Get_template')?['CanvasContent1']), '[[PageOwner]]', replace(replace(replace(replace(coalesce(body('Get_request')?['ContentOwner']?['DisplayName'], body('Get_request')?['ContentOwner']?['Email'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '\"', '&quot;')), '[[NextReviewDue]]', formatDateTime(outputs('Next_review_due'), 'd MMMM yyyy')), '[[SiteTitle]]', replace(replace(replace(replace(coalesce(first(body('Get_register')?['value'])?['SiteTitle'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '\"', '&quot;')), '[[Department]]', replace(replace(replace(replace(coalesce(first(body('Get_register')?['value'])?['Department'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '\"', '&quot;'))",
+                          "runAfter": {
+                            "Next_review_due": [
+                              "Succeeded"
+                            ]
+                          },
+                          "description": "The template's content, with [[PageOwner]], [[NextReviewDue]], [[SiteTitle]] and [[Department]] filled in."
+                        },
+                        "Create_page": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline_requester",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@{outputs('Site_url')}",
+                              "parameters/method": "POST",
+                              "parameters/uri": "_api/sitepages/pages",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=verbose",
+                                "Content-Type": "application/json;odata=verbose"
+                              },
+                              "parameters/body": {
+                                "__metadata": {
+                                  "type": "SP.Publishing.SitePage"
+                                },
+                                "PageLayoutType": "@{coalesce(body('Get_template')?['PageLayoutType'], 'Article')}",
+                                "Title": "@{body('Get_request')?['Title']}"
+                              }
+                            },
+                            "retryPolicy": {
+                              "type": "none"
+                            }
+                          },
+                          "runAfter": {
+                            "Canvas": [
+                              "Succeeded"
+                            ]
+                          },
+                          "description": "Runs as the requester: SharePoint itself decides whether they may add a page here."
+                        },
+                        "Page_id": {
+                          "type": "Compose",
+                          "inputs": "@body('Create_page')?['d']?['Id']",
+                          "runAfter": {
+                            "Create_page": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Save_page": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline_requester",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@{outputs('Site_url')}",
+                              "parameters/method": "POST",
+                              "parameters/uri": "_api/sitepages/pages(@{outputs('Page_id')})/savepage",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=verbose",
+                                "Content-Type": "application/json;odata=verbose"
+                              },
+                              "parameters/body": {
+                                "__metadata": {
+                                  "type": "SP.Publishing.SitePage"
+                                },
+                                "Title": "@{body('Get_request')?['Title']}",
+                                "Description": "@{take(coalesce(body('Get_request')?['Purpose'], ''), 255)}",
+                                "CanvasContent1": "@{outputs('Canvas')}",
+                                "LayoutWebpartsContent": "@{coalesce(body('Get_template')?['LayoutWebpartsContent'], '')}"
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Page_id": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Check_in_draft": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline_requester",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@{outputs('Site_url')}",
+                              "parameters/method": "POST",
+                              "parameters/uri": "_api/web/lists/GetByTitle('Site Pages')/items(@{outputs('Page_id')})/File/CheckIn(comment='Draft from page request',checkintype=0)",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=nometadata",
+                                "Content-Type": "application/json;odata=nometadata"
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Save_page": [
+                              "Succeeded"
+                            ]
+                          },
+                          "description": "Leaves a checked-in draft (minor version) for the content owner to finish and publish. Fails harmlessly if it wasn't checked out."
+                        },
+                        "Read_back": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline_requester",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@{outputs('Site_url')}",
+                              "parameters/method": "GET",
+                              "parameters/uri": "_api/web/lists/GetByTitle('Site Pages')/items(@{outputs('Page_id')})?$select=Title,FileRef,File/Level&$expand=File",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=nometadata",
+                                "Content-Type": "application/json;odata=nometadata"
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Check_in_draft": [
+                              "Succeeded",
+                              "Failed",
+                              "Skipped",
+                              "TimedOut"
+                            ]
+                          }
+                        },
+                        "Condition_confirmed": {
+                          "type": "If",
+                          "expression": {
+                            "and": [
+                              {
+                                "equals": [
+                                  "@outputs('Read_back')?['statusCode']",
+                                  200
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "equals": [
+                                    "@coalesce(body('Read_back')?['FileRef'], '')",
+                                    ""
+                                  ]
+                                }
+                              },
+                              {
+                                "equals": [
+                                  "@outputs('Save_page')?['statusCode']",
+                                  200
+                                ]
+                              }
+                            ]
+                          },
+                          "actions": {
+                            "Page_url": {
+                              "type": "Compose",
+                              "inputs": "@{concat(parameters('TenantRootUrl'), body('Read_back')?['FileRef'])}",
+                              "runAfter": {}
+                            },
+                            "Mark_draft_created": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connectionName": "shared_sharepointonline",
+                                  "operationId": "PatchItem",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                },
+                                "parameters": {
+                                  "dataset": "@parameters('GovernanceSiteUrl')",
+                                  "table": "Page Requests",
+                                  "id": "@outputs('Request_id')",
+                                  "item/RequestStatus/Value": "Draft created",
+                                  "item/PageUrl": "@{outputs('Page_url')}",
+                                  "item/NextReviewDue": "@{outputs('Next_review_due')}",
+                                  "item/ErrorDetail": "",
+                                  "item/FlowRunId": "@{workflow()?['run']?['name']}"
+                                }
+                              },
+                              "runAfter": {
+                                "Page_url": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Email_page_ready": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connectionName": "shared_office365",
+                                  "operationId": "SendEmailV2",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                },
+                                "parameters": {
+                                  "emailMessage/To": "@{concat(body('Get_request')?['Author']?['Email'], if(equals(toLower(coalesce(body('Get_request')?['ContentOwner']?['Email'], '')), toLower(coalesce(body('Get_request')?['Author']?['Email'], ''))), '', concat(';', body('Get_request')?['ContentOwner']?['Email'])))}",
+                                  "emailMessage/Subject": "@{concat('Draft page ready: ', body('Get_request')?['Title'])}",
+                                  "emailMessage/Body": "<p>A draft page <b>@{body('Get_request')?['Title']}</b> has been created on <a href=\"@{outputs('Site_url')}\">@{coalesce(first(body('Get_register')?['value'])?['SiteTitle'], outputs('Site_url'))}</a> from the <b>@{body('Get_request')?['PageTemplate']?['Value']}</b> template.</p><p><a href=\"@{outputs('Page_url')}\">Open the draft</a>, replace the guidance text, then select <b>Publish</b>. Nobody else sees it until it is published.</p><p>Content owner: @{coalesce(body('Get_request')?['ContentOwner']?['DisplayName'], body('Get_request')?['ContentOwner']?['Email'])}. Next review due: @{formatDateTime(outputs('Next_review_due'), 'd MMMM yyyy')}.</p><p>Request: <a href=\"@{concat(parameters('GovernanceSiteUrl'), '/Lists/Page%20Requests/DispForm.aspx?ID=', string(outputs('Request_id')))}\">Page request @{outputs('Request_id')}</a></p>",
+                                  "emailMessage/Importance": "Normal"
+                                }
+                              },
+                              "runAfter": {
+                                "Mark_draft_created": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Set_outcome_created": {
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "Outcome",
+                                "value": "Draft created"
+                              },
+                              "runAfter": {
+                                "Email_page_ready": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Set_page_url": {
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "PageUrl",
+                                "value": "@{outputs('Page_url')}"
+                              },
+                              "runAfter": {
+                                "Set_outcome_created": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Set_message_created": {
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "Message",
+                                "value": "Your draft page is ready. Open it, replace the guidance text and publish it. We have emailed you the link."
+                              },
+                              "runAfter": {
+                                "Set_page_url": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Failure_detail": {
+                                "type": "Compose",
+                                "inputs": "@{concat('Create page: ', coalesce(string(outputs('Create_page')?['statusCode']), 'not run'), '; save: ', coalesce(string(outputs('Save_page')?['statusCode']), 'not run'), '; check in: ', coalesce(string(outputs('Check_in_draft')?['statusCode']), 'not run'), '; read back: ', coalesce(string(outputs('Read_back')?['statusCode']), 'not run'), if(empty(outputs('Page_id')), '. No page was created.', concat('. A partly created page may exist: Site Pages item ', string(outputs('Page_id')), '. Delete it or finish it by hand.')), ' ', take(coalesce(string(body('Create_page')?['error']), string(body('Save_page')?['error']), ''), 500))}",
+                                "runAfter": {}
+                              },
+                              "Mark_failed": {
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "host": {
+                                    "connectionName": "shared_sharepointonline",
+                                    "operationId": "PatchItem",
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                  },
+                                  "parameters": {
+                                    "dataset": "@parameters('GovernanceSiteUrl')",
+                                    "table": "Page Requests",
+                                    "id": "@outputs('Request_id')",
+                                    "item/RequestStatus/Value": "Failed",
+                                    "item/ErrorDetail": "@{outputs('Failure_detail')}",
+                                    "item/FlowRunId": "@{workflow()?['run']?['name']}"
+                                  }
+                                },
+                                "runAfter": {
+                                  "Failure_detail": [
+                                    "Succeeded"
+                                  ]
+                                }
+                              },
+                              "Alert_support_failed": {
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "host": {
+                                    "connectionName": "shared_office365",
+                                    "operationId": "SendEmailV2",
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                  },
+                                  "parameters": {
+                                    "emailMessage/To": "@{concat(parameters('ITOpsOwnerEmail'), if(empty(parameters('SupportMailboxEmail')), '', concat(';', parameters('SupportMailboxEmail'))))}",
+                                    "emailMessage/Subject": "@{concat('Page request failed: ', body('Get_request')?['Title'])}",
+                                    "emailMessage/Body": "<p>Flow 10 could not confirm the page <b>@{body('Get_request')?['Title']}</b> on @{outputs('Site_url')} for @{body('Get_request')?['Author']?['DisplayName']}.</p><p>@{outputs('Failure_detail')}</p><p>Request: <a href=\"@{concat(parameters('GovernanceSiteUrl'), '/Lists/Page%20Requests/DispForm.aspx?ID=', string(outputs('Request_id')))}\">Page request @{outputs('Request_id')}</a></p><p>The page was created with the requester's own rights, so check the site's Site Pages library for a partial page before the request is submitted again (set it back to Submitted).</p>",
+                                    "emailMessage/Importance": "High"
+                                  }
+                                },
+                                "runAfter": {
+                                  "Mark_failed": [
+                                    "Succeeded"
+                                  ]
+                                }
+                              },
+                              "Email_requester_failed": {
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "host": {
+                                    "connectionName": "shared_office365",
+                                    "operationId": "SendEmailV2",
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                  },
+                                  "parameters": {
+                                    "emailMessage/To": "@{body('Get_request')?['Author']?['Email']}",
+                                    "emailMessage/Subject": "@{concat('Page request not completed: ', body('Get_request')?['Title'])}",
+                                    "emailMessage/Body": "<p>Your page <b>@{body('Get_request')?['Title']}</b> could not be created. IT Operations has been told and will contact you.</p><p>Request: <a href=\"@{concat(parameters('GovernanceSiteUrl'), '/Lists/Page%20Requests/DispForm.aspx?ID=', string(outputs('Request_id')))}\">Page request @{outputs('Request_id')}</a></p>",
+                                    "emailMessage/Importance": "Normal"
+                                  }
+                                },
+                                "runAfter": {
+                                  "Alert_support_failed": [
+                                    "Succeeded"
+                                  ]
+                                }
+                              },
+                              "Set_outcome_failed": {
+                                "type": "SetVariable",
+                                "inputs": {
+                                  "name": "Outcome",
+                                  "value": "Failed"
+                                },
+                                "runAfter": {
+                                  "Email_requester_failed": [
+                                    "Succeeded"
+                                  ]
+                                }
+                              },
+                              "Set_message_failed": {
+                                "type": "SetVariable",
+                                "inputs": {
+                                  "name": "Message",
+                                  "value": "The page could not be created. IT Operations has been told."
+                                },
+                                "runAfter": {
+                                  "Set_outcome_failed": [
+                                    "Succeeded"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Read_back": [
+                              "Succeeded",
+                              "Failed",
+                              "Skipped",
+                              "TimedOut"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Mark_rejected": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "PatchItem",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                              },
+                              "parameters": {
+                                "dataset": "@parameters('GovernanceSiteUrl')",
+                                "table": "Page Requests",
+                                "id": "@outputs('Request_id')",
+                                "item/RequestStatus/Value": "@{outputs('Problem')?['status']}",
+                                "item/ErrorDetail": "@{outputs('Problem')?['message']}",
+                                "item/FlowRunId": "@{workflow()?['run']?['name']}"
+                              }
+                            },
+                            "runAfter": {}
+                          },
+                          "Condition_tell_support": {
+                            "type": "If",
+                            "expression": {
+                              "equals": [
+                                "@outputs('Problem')?['support']",
+                                true
+                              ]
+                            },
+                            "actions": {
+                              "Alert_support_config": {
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "host": {
+                                    "connectionName": "shared_office365",
+                                    "operationId": "SendEmailV2",
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                  },
+                                  "parameters": {
+                                    "emailMessage/To": "@{concat(parameters('ITOpsOwnerEmail'), if(empty(parameters('SupportMailboxEmail')), '', concat(';', parameters('SupportMailboxEmail'))))}",
+                                    "emailMessage/Subject": "Page request failed: template set-up",
+                                    "emailMessage/Body": "<p>Flow 10 could not process a page request: @{outputs('Problem')?['message']}</p><p>Request: <a href=\"@{concat(parameters('GovernanceSiteUrl'), '/Lists/Page%20Requests/DispForm.aspx?ID=', string(outputs('Request_id')))}\">Page request @{outputs('Request_id')}</a></p><p>Check PageTemplateFiles, BrandCentreSiteUrl and that the template page exists and is published in the brand centre's SitePages/Templates folder. Then set the request back to Submitted and ask the requester to run it again.</p>",
+                                    "emailMessage/Importance": "High"
+                                  }
+                                },
+                                "runAfter": {}
+                              }
+                            },
+                            "runAfter": {
+                              "Mark_rejected": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Email_requester_rejected": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_office365",
+                                "operationId": "SendEmailV2",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                              },
+                              "parameters": {
+                                "emailMessage/To": "@{body('Get_request')?['Author']?['Email']}",
+                                "emailMessage/Subject": "@{concat('Page request not completed: ', body('Get_request')?['Title'])}",
+                                "emailMessage/Body": "<p>Your page <b>@{body('Get_request')?['Title']}</b> was not created: @{outputs('Problem')?['message']}</p><p>Request: <a href=\"@{concat(parameters('GovernanceSiteUrl'), '/Lists/Page%20Requests/DispForm.aspx?ID=', string(outputs('Request_id')))}\">Page request @{outputs('Request_id')}</a></p>",
+                                "emailMessage/Importance": "Normal"
+                              }
+                            },
+                            "runAfter": {
+                              "Condition_tell_support": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Set_outcome_rejected": {
+                            "type": "SetVariable",
+                            "inputs": {
+                              "name": "Outcome",
+                              "value": "@{outputs('Problem')?['status']}"
+                            },
+                            "runAfter": {
+                              "Email_requester_rejected": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Set_message_rejected": {
+                            "type": "SetVariable",
+                            "inputs": {
+                              "name": "Message",
+                              "value": "@{outputs('Problem')?['message']}"
+                            },
+                            "runAfter": {
+                              "Set_outcome_rejected": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Problem": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Set_outcome_busy": {
+                        "type": "SetVariable",
+                        "inputs": {
+                          "name": "Outcome",
+                          "value": "Not started"
+                        },
+                        "runAfter": {}
+                      },
+                      "Set_message_busy": {
+                        "type": "SetVariable",
+                        "inputs": {
+                          "name": "Message",
+                          "value": "This request is already being handled. Check its status in a minute."
+                        },
+                        "runAfter": {
+                          "Set_outcome_busy": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Claim_request": [
+                      "Succeeded",
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Set_outcome_not_started": {
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "Outcome",
+                      "value": "Not started"
+                    },
+                    "runAfter": {}
+                  },
+                  "Set_message_not_started": {
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "Message",
+                      "value": "@{if(not(equals(outputs('Can_read_request')?['statusCode'], 200)), 'You can only run your own page requests.', concat('This request has already been processed (status: ', coalesce(body('Get_request')?['RequestStatus']?['Value'], 'unknown'), '). Submit a new request for another page.'))}"
+                    },
+                    "runAfter": {
+                      "Set_outcome_not_started": [
+                        "Succeeded"
+                      ]
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_request": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Set_outcome_off": {
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "Outcome",
+                  "value": "Not started"
+                },
+                "runAfter": {}
+              },
+              "Set_message_off": {
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "Message",
+                  "value": "Page creation is not switched on yet. Your request is saved; run it again once IT Operations tells you it is on."
+                },
+                "runAfter": {
+                  "Set_outcome_off": [
+                    "Succeeded"
+                  ]
+                }
+              }
+            }
+          },
+          "runAfter": {}
+        }
+      },
+      "runAfter": {
+        "Initialize_PageUrl": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Catch_run_failed": {
+      "type": "Scope",
+      "description": "Run-level failure alert: any error in Scope_Main that no step handled.",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat('<li><b>', item()?['name'], '</b>: ', item()?['status'], ' ', coalesce(item()?['error']?['code'], item()?['outputs']?['statusCode'], ''), ' ', coalesce(item()?['error']?['message'], ''), '</li>')"
+          },
+          "runAfter": {}
+        },
+        "Alert_run_failed": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SendEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "emailMessage/To": "@{concat(parameters('ITOpsOwnerEmail'), ';', parameters('SharePointServiceOwnerEmail'), if(empty(parameters('SupportMailboxEmail')), '', concat(';', parameters('SupportMailboxEmail'))))}",
+              "emailMessage/Subject": "@{concat('Flow failed: ', workflow()?['tags']?['flowDisplayName'])}",
+              "emailMessage/Body": "<p>The flow <b>@{workflow()?['tags']?['flowDisplayName']}</b> stopped with an error it did not handle, so some of its work may not have been done. Nothing has been retried.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a> (started @{workflow()?['run']?['startTime']})</p><p>Page request: @{triggerBody()?['number']}. If its status is Processing, check the target site's Site Pages library for a partial page, then set the request back to Submitted so the requester can run it again.</p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>Open the run, find the failed step and its raw output, fix the cause, then resubmit the run or deal with the items by hand. Check for partial changes first (see Stopping and recovery in the deployment guide).</p>",
+              "emailMessage/Importance": "High"
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Set_outcome_crashed": {
+          "type": "SetVariable",
+          "inputs": {
+            "name": "Outcome",
+            "value": "Failed"
+          },
+          "runAfter": {
+            "Alert_run_failed": [
+              "Succeeded",
+              "Failed",
+              "Skipped",
+              "TimedOut"
+            ]
+          }
+        },
+        "Set_message_crashed": {
+          "type": "SetVariable",
+          "inputs": {
+            "name": "Message",
+            "value": "Something went wrong and the page may not have been created. IT Operations has been told."
+          },
+          "runAfter": {
+            "Set_outcome_crashed": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    },
+    "Respond_to_app": {
+      "type": "Response",
+      "kind": "PowerApp",
+      "inputs": {
+        "statusCode": 200,
+        "body": {
+          "outcome": "@{variables('Outcome')}",
+          "message": "@{variables('Message')}",
+          "pageurl": "@{variables('PageUrl')}"
+        },
+        "schema": {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "title": "outcome",
+              "x-ms-dynamically-added": true,
+              "type": "string"
+            },
+            "message": {
+              "title": "message",
+              "x-ms-dynamically-added": true,
+              "type": "string"
+            },
+            "pageurl": {
+              "title": "pageurl",
+              "x-ms-dynamically-added": true,
+              "type": "string"
+            }
+          }
+        }
+      },
+      "runAfter": {
+        "Catch_run_failed": [
+          "Succeeded",
+          "Failed",
+          "Skipped",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}
