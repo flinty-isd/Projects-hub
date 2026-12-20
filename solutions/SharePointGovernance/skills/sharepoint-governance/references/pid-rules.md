@@ -20,7 +20,7 @@
 | G-05 | FullWidth sections don't take Text web parts | Provisioned pages use OneColumn sections |
 | G-06 | Embed web part sandboxes HTML, ES5 only | Link dashboards from Site Assets |
 | G-07 | Branding | Re-baselining to Brand Guidelines V6 |
-| G-08 | Naming | RefIDs zero-padded (R001, A001, DS001). URLs `sites/[org]-[location]-[department]-[site]`, lower case, org `hpuk`, location `pof`, `har`, `ltp`, `ldn`. Existing migrated sites under `/teams/` or with short aliases are covered by a recorded exception |
+| G-08 | Naming | RefIDs zero-padded (R001, A001, DS001). **New sites:** URLs `sites/[org]-[location]-[department]-[site]`, lower case, org `hpuk`, location `pof`, `har`, `ltp`, `ldn`. **Existing sites:** every existing site is authorised with the URL it has, whether legacy `/teams/`, upper-case HPUK (for example `teams/hpuk-pof-HPUKNEWS`), a short alias or a non-hpuk name, (service owner ruling, 3 December 2026) and will not be renamed or moved. Don't report them as G-08 failures or open items |
 | G-09 | Verified schema is authoritative | Re-verify internal column names by CSV export before wiring a flow |
 | G-10 | Independent verification | Success comes from the jobs log and result object, never a flow's or agent's claim |
 | G-11 | No silent revocation outside four critical classes | Access decisions stay with site owners; SAM enforcement (read-only, archive) needs Board approval |
