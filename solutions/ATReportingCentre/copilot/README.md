@@ -34,6 +34,7 @@ decision outcomes.
 | Agent instructions (paste in) | [`instructions.md`](instructions.md) (about 5,200 characters; Copilot Studio allows 8,000) |
 | Knowledge file | [`../templates/CSV-FORMAT.md`](../templates/CSV-FORMAT.md) |
 | Tools | `powerautomate/flows/AT2`–`AT5` in the ATReportingCentre solution, built by `tools/build_flows.py` |
+| Briefing documents | [`../docs/AT-Reporting-Assistant-Overview.docx`](../docs/AT-Reporting-Assistant-Overview.docx) (overview, design and deployment guide) and [`../docs/AT-Reporting-Assistant-Briefing.pptx`](../docs/AT-Reporting-Assistant-Briefing.pptx) (stakeholder deck), built by `tools/build_agent_docs.py` |
 
 ## Set it up
 
