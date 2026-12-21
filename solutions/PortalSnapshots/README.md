@@ -23,7 +23,22 @@ HTML pages, where they can't read lists, and keeps them clear of the no-custom-s
 | P3 | [IT Governance portal snapshot](powerautomate/flows/P3-Governance-Portal-Snapshot.json) | `hpuk-it-governance-portal.html` | Site Register and Decision Log (from the SharePointGovernance solution), Compliance Register, Governance Risks, Policy Exceptions, Governance Actions, Automation Run Log (last 30 days) |
 
 All three run on **weekdays at 06:30 and 12:30 UK time**. Any of them can also be run on
-demand from Power Automate. They do nothing until `PortalSnapshotsEnabled` = Yes.
+demand from Power Automate.
+
+**The Asset Management portal runs separately from the other portals.** P1 has its own
+settings, all prefixed `PortalAsset...`: its own page site, pages and templates folders, on/off
+switch (`PortalAssetSnapshotEnabled`) and support mailbox (`PortalAssetOwnerEmail`). P2 and P3
+share `PortalSiteUrl`, `PortalPagesFolder`, `PortalTemplatesFolder`, `PortalSnapshotsEnabled`
+and `PortalOwnerEmail`, and none of those touch P1. So the asset portal can sit on the asset
+site with the asset team's own permissions, be switched on or off on its own, and its failure
+emails go only to its owners. A failure or a paused switch on the Control Board or Governance
+portal never stops the asset page refreshing, and the other way round. The page itself shares
+nothing with the other portals at run time: it keeps its own browser storage keys
+(`hpuk_am_portal_*`), loads no shared scripts or styles, and only looks for its own CSV files
+(`latest-asset-register.csv`, `latest-asset-requests.csv`).
+
+P1 does nothing until `PortalAssetSnapshotEnabled` = Yes. P2 and P3 do nothing until
+`PortalSnapshotsEnabled` = Yes.
 
 The **SharePoint UI Design System** page has no flow. Its "data" is a page-builder
 configuration, not list data, so its Save Snapshot HTML button stays the way to publish it.
@@ -61,7 +76,9 @@ The shared validation and packaging tools are in `../SharePointGovernance/tools/
 
 **What viewers see.** The Control Board and Governance portal show **SHAREPOINT LIST
 SNAPSHOT**, with *Last Updated* and the lists as the source. The Asset portal keeps its own
-labels (*Saved extract data*), and its source names the lists and flow P1.
+labels (*Saved extract data*), and its source names the lists and flow P1. Before any data is
+loaded it shows **NO DATA LOADED**, never sample figures; example data appears only when a
+viewer presses *Show example data (not real)*, and is labelled **EXAMPLE DATA — NOT REAL**.
 
 **Manual workflows still work.** A viewer can still load a CSV and press Save Snapshot HTML.
 Whatever they upload is replaced at the next flow run, so treat a manual upload as a stopgap.
@@ -69,7 +86,11 @@ Whatever they upload is replaced at the next flow run, so treat a manual upload 
 ## Things to know
 
 - **Asset portal with an empty Asset Register.** The portal ignores a snapshot with no assets
-  and shows its built-in sample data. Fill the list before switching P1 on.
+  and shows *No data loaded*. Fill the list before switching P1 on.
+- **Asset portal requests.** The page's *+ Practice Request* form only saves in the viewer's browser
+  and says so. To send people to the real Asset Requests form, set `REQUEST_FORM_URL` in the
+  template to the list's New form link before uploading it.
+- **London** is a port location in the asset portal and in both asset lists.
 - **SAM permissions** come from a CSV export (`latest-permissions-report.csv`), not a list, so
   P3 can't read them. Seed them once: open the published governance page, load the SAM CSV,
   press **Save Snapshot HTML** and upload that file over the published page. P3 carries those
@@ -79,9 +100,9 @@ Whatever they upload is replaced at the next flow run, so treat a manual upload 
   `PortalTemplatesFolder` with the same file name. Never upload a *saved snapshot* as a
   template: it has no empty block, and the flow then emails the support mailbox and writes
   nothing.
-- **`PortalPagesFolder`.** Leave it at `/SitePages` to publish as SharePoint HTML pages
-  ("Allow HTML files" must be on in that library). Set it to `/SiteAssets` to keep existing
-  SiteAssets links working.
+- **`PortalPagesFolder` and `PortalAssetPagesFolder`.** Leave them at `/SitePages` to publish
+  as SharePoint HTML pages ("Allow HTML files" must be on in that library). Set them to
+  `/SiteAssets` to keep existing SiteAssets links working.
 - **Environment variable names are unique.** Every variable is prefixed `Portal...` so it
   can't clash with the governance, news or PMO solutions in the same environment.
   `tools/check_solutions.py` (shared) checks this, and that no two solutions share a flow file
@@ -89,15 +110,22 @@ Whatever they upload is replaced at the next flow run, so treat a manual upload 
 
 ## Environment variables
 
-| Variable | Default |
-|---|---|
-| `PortalSiteUrl` | set after import |
-| `PortalPagesFolder` | `/SitePages` |
-| `PortalTemplatesFolder` | `/SiteAssets/PortalTemplates` |
-| `PortalSnapshotsEnabled` | No |
-| `PortalOwnerEmail` | set after import (shared mailbox) |
-| `PortalSupportMailboxEmail` | empty |
-| `PortalAssetSiteUrl`, `PortalBoardSiteUrl`, `PortalGovernanceSiteUrl` | set after import |
+| Variable | Used by | Default |
+|---|---|---|
+| `PortalAssetPagesSiteUrl` | P1 | set after import (e.g. the asset site) |
+| `PortalAssetPagesFolder` | P1 | `/SitePages` |
+| `PortalAssetTemplatesFolder` | P1 | `/SiteAssets/PortalTemplates` |
+| `PortalAssetSnapshotEnabled` | P1 | No |
+| `PortalAssetOwnerEmail` | P1 | set after import (asset team's shared mailbox) |
+| `PortalAssetSiteUrl` | P1 | set after import (site with the asset lists) |
+| `PortalSiteUrl` | P2, P3 | set after import |
+| `PortalPagesFolder` | P2, P3 | `/SitePages` |
+| `PortalTemplatesFolder` | P2, P3 | `/SiteAssets/PortalTemplates` |
+| `PortalSnapshotsEnabled` | P2, P3 | No |
+| `PortalOwnerEmail` | P2, P3 | set after import (shared mailbox) |
+| `PortalSupportMailboxEmail` | P2, P3 | empty |
+| `PortalBoardSiteUrl` | P2 | set after import |
+| `PortalGovernanceSiteUrl` | P3 | set after import |
 
 Connectors: SharePoint and Office 365 Outlook, both standard. Paging beyond 5,000 rows needs
 the flow owner's Power Automate Premium licence. Run the flows under the named flow owner, as
@@ -105,7 +133,9 @@ the other solutions do (no service accounts, D-03).
 
 ## When a refresh fails
 
-- **Failure email.** Every failure emails `PortalOwnerEmail` with the run link. The published
+- **Failure email.** Every failure emails the flow's own mailbox with the run link:
+  `PortalAssetOwnerEmail` for P1, `PortalOwnerEmail` (and `PortalSupportMailboxEmail`) for P2
+  and P3. The published
   page keeps its previous snapshot and *Last Updated* time, so viewers can see how old the
   figures are. Fix the cause and run the flow again.
 - **"Template has no empty snapshot block".** Upload the template from `templates/` in the
@@ -131,7 +161,8 @@ errors. The flows themselves haven't run in Power Automate yet.
 
 `templates/` holds the portal files:
 
-- the Asset Management portal as supplied
+- the Asset Management portal as supplied (December 2026 version: no sample data by default,
+  London port, practice-only request form, ES5-safe for older browsers)
 - the Control Board and IT Governance portal with Save Snapshot HTML added
 
 If a portal changes, replace its template here and in `PortalTemplatesFolder`.

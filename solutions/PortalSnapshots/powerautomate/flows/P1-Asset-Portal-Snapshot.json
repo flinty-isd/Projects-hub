@@ -2,7 +2,7 @@
   "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
   "contentVersion": "1.0.0.0",
   "displayName": "Portal P1 - Asset Management portal snapshot",
-  "description": "Weekdays at 06:30 and 12:30 UK. Reads the Asset Register and Asset Requests lists and republishes the Asset Management portal page with them embedded as its snapshot, so everyone sees current figures and the time they were taken. Uses the portal's own snapshot format (assets, requests, meta). The portal ignores a snapshot with no assets, so an empty Asset Register leaves it showing its sample data. Does nothing while PortalSnapshotsEnabled is No.",
+  "description": "Weekdays at 06:30 and 12:30 UK. Reads the Asset Register and Asset Requests lists and republishes the Asset Management portal page with them embedded as its snapshot, so everyone sees current figures and the time they were taken. Runs separately from P2 and P3: its own page site and folders (PortalAsset...), its own switch (PortalAssetSnapshotEnabled) and its own support mailbox (PortalAssetOwnerEmail), so the other portals' settings and failures never affect it. Uses the portal's own snapshot format (assets, requests, meta). The portal ignores a snapshot with no assets, so an empty Asset Register leaves it showing No data loaded. Does nothing while PortalAssetSnapshotEnabled is No.",
   "connectionReferences": {
     "shared_sharepointonline": {
       "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
@@ -20,29 +20,25 @@
       "type": "SecureObject",
       "defaultValue": {}
     },
-    "PortalSiteUrl": {
+    "PortalAssetPagesSiteUrl": {
       "type": "String",
-      "defaultValue": "https://{tenant}.sharepoint.com/sites/{portal-site}"
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{asset-portal-site}"
     },
-    "PortalPagesFolder": {
+    "PortalAssetPagesFolder": {
       "type": "String",
       "defaultValue": "/SitePages"
     },
-    "PortalTemplatesFolder": {
+    "PortalAssetTemplatesFolder": {
       "type": "String",
       "defaultValue": "/SiteAssets/PortalTemplates"
     },
-    "PortalSnapshotsEnabled": {
+    "PortalAssetSnapshotEnabled": {
       "type": "Bool",
       "defaultValue": false
     },
-    "PortalOwnerEmail": {
+    "PortalAssetOwnerEmail": {
       "type": "String",
-      "defaultValue": "{portal-support-mailbox}@{domain}"
-    },
-    "PortalSupportMailboxEmail": {
-      "type": "String",
-      "defaultValue": ""
+      "defaultValue": "{asset-portal-support-mailbox}@{domain}"
     },
     "PortalAssetSiteUrl": {
       "type": "String",
@@ -101,7 +97,7 @@
           "type": "If",
           "expression": {
             "equals": [
-              "@parameters('PortalSnapshotsEnabled')",
+              "@parameters('PortalAssetSnapshotEnabled')",
               true
             ]
           },
@@ -120,8 +116,8 @@
                   "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                 },
                 "parameters": {
-                  "dataset": "@parameters('PortalSiteUrl')",
-                  "path": "@{concat(parameters('PortalTemplatesFolder'), '/hpuk-asset-management-portal.html')}",
+                  "dataset": "@parameters('PortalAssetPagesSiteUrl')",
+                  "path": "@{concat(parameters('PortalAssetTemplatesFolder'), '/hpuk-asset-management-portal.html')}",
                   "inferContentType": false
                 }
               },
@@ -150,8 +146,8 @@
                   "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                 },
                 "parameters": {
-                  "dataset": "@parameters('PortalSiteUrl')",
-                  "path": "@{concat(parameters('PortalPagesFolder'), '/hpuk-asset-management-portal.html')}",
+                  "dataset": "@parameters('PortalAssetPagesSiteUrl')",
+                  "path": "@{concat(parameters('PortalAssetPagesFolder'), '/hpuk-asset-management-portal.html')}",
                   "inferContentType": false
                 }
               },
@@ -378,8 +374,8 @@
                           "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                         },
                         "parameters": {
-                          "dataset": "@parameters('PortalSiteUrl')",
-                          "folderPath": "@parameters('PortalPagesFolder')",
+                          "dataset": "@parameters('PortalAssetPagesSiteUrl')",
+                          "folderPath": "@parameters('PortalAssetPagesFolder')",
                           "name": "hpuk-asset-management-portal.html",
                           "body": "@outputs('Compose_page')"
                         }
@@ -398,9 +394,9 @@
                             "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
                           },
                           "parameters": {
-                            "emailMessage/To": "@{concat(parameters('PortalOwnerEmail'), if(empty(parameters('PortalSupportMailboxEmail')), '', concat(';', parameters('PortalSupportMailboxEmail'))))}",
+                            "emailMessage/To": "@parameters('PortalAssetOwnerEmail')",
                             "emailMessage/Subject": "Portal snapshot not published: hpuk-asset-management-portal.html is too large",
-                            "emailMessage/Body": "<p>The refreshed hpuk-asset-management-portal.html would be @{div(length(outputs('Compose_page')), 1048576)} MB, over SharePoint's 10 MB limit for HTML pages, so it was not written. The published page still shows the previous snapshot.</p><p>Reduce what the flow publishes (for example fewer Run Log days) or archive closed items.</p>",
+                            "emailMessage/Body": "<p>The refreshed hpuk-asset-management-portal.html would be @{div(length(outputs('Compose_page')), 1048576)} MB, over SharePoint's 10 MB limit for HTML pages, so it was not written. The published page still shows the previous snapshot.</p><p>Archive retired assets and closed requests out of the Asset Register and Asset Requests lists.</p>",
                             "emailMessage/Importance": "High"
                           }
                         },
@@ -426,9 +422,9 @@
                         "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
                       },
                       "parameters": {
-                        "emailMessage/To": "@{concat(parameters('PortalOwnerEmail'), if(empty(parameters('PortalSupportMailboxEmail')), '', concat(';', parameters('PortalSupportMailboxEmail'))))}",
+                        "emailMessage/To": "@parameters('PortalAssetOwnerEmail')",
                         "emailMessage/Subject": "Portal snapshot not published: hpuk-asset-management-portal.html template has no empty snapshot block",
-                        "emailMessage/Body": "<p>The template @{concat(parameters('PortalTemplatesFolder'), '/hpuk-asset-management-portal.html')} doesn't contain the empty snapshot block, so the flow can't fill it in. This happens when a saved snapshot is uploaded as the template.</p><p>Upload the portal file from the PortalSnapshots kit (templates/hpuk-asset-management-portal.html) to the templates folder, then run the flow again.</p>",
+                        "emailMessage/Body": "<p>The template @{concat(parameters('PortalAssetTemplatesFolder'), '/hpuk-asset-management-portal.html')} doesn't contain the empty snapshot block, so the flow can't fill it in. This happens when a saved snapshot is uploaded as the template.</p><p>Upload the portal file from the PortalSnapshots kit (templates/hpuk-asset-management-portal.html) to the templates folder, then run the flow again.</p>",
                         "emailMessage/Importance": "High"
                       }
                     },
@@ -476,7 +472,7 @@
               "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
             },
             "parameters": {
-              "emailMessage/To": "@{concat(parameters('PortalOwnerEmail'), if(empty(parameters('PortalSupportMailboxEmail')), '', concat(';', parameters('PortalSupportMailboxEmail'))))}",
+              "emailMessage/To": "@parameters('PortalAssetOwnerEmail')",
               "emailMessage/Subject": "@{concat('Flow failed: ', workflow()?['tags']?['flowDisplayName'])}",
               "emailMessage/Body": "<p>The flow <b>@{workflow()?['tags']?['flowDisplayName']}</b> stopped with an error, so the portal page was not refreshed; it still shows the previous snapshot and its Last Updated time.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>Fix the cause and resubmit the run (or run the flow again). See PortalSnapshots/README.md, When a refresh fails.</p>",
               "emailMessage/Importance": "High"
