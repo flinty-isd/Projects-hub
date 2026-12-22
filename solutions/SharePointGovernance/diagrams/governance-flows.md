@@ -167,23 +167,28 @@ flowchart TD
 
 ## 10 — Page creation request
 
-Called by the Page Request app. Every SharePoint step on the target site runs
-as the requester, so the flow can never create a page the requester could not
-create by hand. Pages are left as checked-in drafts; the requester publishes.
+Starts by itself (checked every 5 minutes) when a Page Requests item is saved
+as *Submitted*, from the list or the optional Page Request app. It runs as the
+flow owner, who is a site collection administrator on sites that take page
+requests; the requester's own rights are looked up first, so a page is only
+created where they could add one. Pages are left as checked-in drafts; the
+requester publishes. Setting a request back to *Submitted* runs it again.
 
 ```mermaid
 flowchart TD
-  A([App submits Page Requests item]) --> E{"PageCreationEnabled?"}
-  E -->|No| X([Message: not switched on yet])
-  E -->|Yes| O{"Requester's own item,<br/>status Submitted?"}
-  O -->|No| X2([Message: nothing done])
+  A([Page Requests item saved as Submitted]) --> E{"PageCreationEnabled?"}
+  E -->|No| X([Nothing changes; stays Submitted])
+  E -->|Yes| O{"Still Submitted<br/>on a fresh read?"}
+  O -->|No| X2([Nothing done])
   O -->|Yes| C[("Claim: Processing (ETag)")]
   C --> R{"Site Active in<br/>Site Register?"}
   R -->|Not registered| B1[/"Rejected - site not registered"/]:::bad
   R -->|Not active| B2[/"Rejected - site not active"/]:::bad
   R -->|Yes| CO{"Content owner an enabled<br/>member account?"}
   CO -->|No| B3[/"Rejected - content owner invalid"/]:::bad
-  CO -->|Yes| P{"Requester can add and edit<br/>in Site Pages?"}
+  CO -->|Yes| L{"Flow owner can read<br/>the site's permissions?"}
+  L -->|No| F0[/"Failed: alert support<br/>(needs site collection admin)"/]:::bad
+  L -->|Yes| P{"Requester (Created By) can<br/>add and edit in Site Pages?"}
   P -->|No| B4[/"Rejected - no edit rights"/]:::bad
   P -->|Yes| T["Copy brand centre template,<br/>fill owner, review date, site, department"]
   T --> D{"Draft read back<br/>and checked in?"}

@@ -1,31 +1,34 @@
-# Page Request app: build it (flow 10)
+# Page Request app: build it (optional, flow 10)
 
 A small canvas app where site owners and authors ask for a new page on a
-governed site. The app saves a **Page Requests** item, then runs **flow 10**,
-which creates a draft page from a brand centre template **with the
-requester's own SharePoint rights** and answers the app with the result.
-About 30 minutes to build. Build it in the same environment as the
+governed site. **It is optional**: from 1.11.0.0 flow 10 starts by itself
+when a **Page Requests** item is saved as *Submitted*, so requesters can just
+as well use **New** in the list. The app only gives them a simpler form and
+a *My requests* view; it saves the item and doesn't run the flow. Flow 10
+picks the request up within 5 minutes, creates a draft page from a brand
+centre template (only where the requester can add pages) and emails them.
+About 20 minutes to build. Build it in the same environment as the
 governance solution, then add it to the solution.
 
 ## What the requester sees
 
 1. **New page**: page title, site URL, template, purpose, content owner and
-   review interval. **Create page** saves the request and runs flow 10.
-2. A message: *Draft created* (the draft opens in a new tab), a reason it was
-   not created (for example, the site isn't registered or they can't add
-   pages there), or *not switched on yet*.
+   review interval. **Request page** saves the request.
+2. A message: *Request saved. You'll get an email with the draft link within
+   a few minutes.*
 3. **My requests**: their own requests (item-level security), with status,
-   page link and error. **Create page** on a request that is still
-   *Submitted* runs flow 10 again (for example after page creation is
-   switched on, or IT Operations has set a failed request back to
-   *Submitted*).
+   page link and error. **Try again** on a rejected or failed request sets
+   it back to *Submitted*, which runs flow 10 again (for example after they
+   fix the site URL or get edit rights).
 
 ## Before you start
 
 - The Page Requests list exists on the governance site with item-level
   security, and the requesters' group can contribute
   ([DEPLOY-AND-TEST.md §2.1](../DEPLOY-AND-TEST.md)).
-- Flow 10 is imported and turned on.
+- Flow 10 is imported and turned on, and the flow owner is site collection
+  admin on the sites that take requests
+  ([DEPLOY-AND-TEST.md §2.1c](../DEPLOY-AND-TEST.md)).
 - The four templates are in the brand centre
   (`provisioning/New-BrandCentrePageTemplates.ps1 -CheckOnly` says *All four
   templates are ready*).
@@ -36,9 +39,7 @@ governance solution, then add it to the solution.
    tablet layout, name **Page Request**.
 2. **Data → Add data → SharePoint**: the governance site, list **Page
    Requests**.
-3. **Power Automate** pane (or *Action → Power Automate*) → **Add flow** →
-   **10 - Page creation request**. Power Apps names it without spaces, for
-   example `'10-Pagecreationrequest'`; use the name it shows.
+   You don't add flow 10 to the app.
 
 ## 2. New page screen
 
@@ -51,20 +52,14 @@ governance solution, then add it to the solution.
 - Under the Site URL field add a label: *The full address of the site, for
   example https://hphneu.sharepoint.com/sites/hpuk-pof-finance-payroll. It
   must be a registered, active site where you can edit pages.*
-- **Create page** button:
+- **Request page** button:
   - `DisplayMode`: `If(frmRequest.Valid && !varBusy, DisplayMode.Edit, DisplayMode.Disabled)`
   - `OnSelect`: `Set(varBusy, true); SubmitForm(frmRequest)`
 - `frmRequest.OnSuccess`:
 
 ```
-Set(varResult, '10-Pagecreationrequest'.Run(frmRequest.LastSubmit.ID));
 Set(varBusy, false);
-Notify(
-    varResult.message,
-    If(varResult.outcome = "Draft created", NotificationType.Success, NotificationType.Warning),
-    10000
-);
-If(!IsBlank(varResult.pageurl), Launch(varResult.pageurl));
+Notify("Request saved. You'll get an email with the draft link within a few minutes.", NotificationType.Success, 8000);
 ResetForm(frmRequest);
 Navigate(scrMyRequests)
 ```
@@ -80,33 +75,26 @@ Navigate(scrMyRequests)
   `ThisItem.'Error detail'`, and a link label with `Text: "Open page"`,
   `Visible: !IsBlank(ThisItem.'Page URL')`,
   `OnSelect: Launch(ThisItem.'Page URL')`.
-- **Create page** button in the template, `Visible:
-  ThisItem.'Request status'.Value = "Submitted"`, `OnSelect`:
+- **Try again** button in the template, `Visible:
+  StartsWith(ThisItem.'Request status'.Value, "Rejected") || ThisItem.'Request status'.Value = "Failed"`, `OnSelect`:
 
 ```
-Set(varResult, '10-Pagecreationrequest'.Run(ThisItem.ID));
-Notify(varResult.message, If(varResult.outcome = "Draft created", NotificationType.Success, NotificationType.Warning), 10000);
-If(!IsBlank(varResult.pageurl), Launch(varResult.pageurl));
+Patch('Page Requests', ThisItem, {'Request status': {Value: "Submitted"}});
+Notify("Sent again. Check back in a few minutes.", NotificationType.Information, 6000);
 Refresh('Page Requests')
 ```
 
+- A **Refresh** button: `Refresh('Page Requests')`.
+
 - A **New page** button: `Navigate(scrNewPage)`.
 
-## 4. Connections: who the flow acts as
+## 4. Who the flow acts as
 
-Flow 10 has two SharePoint connections:
-
-| Connection reference | Runs as | Used for |
-|---|---|---|
-| SharePoint | Governance flow owner | Reading the request, the Site Register check, claiming and updating the request |
-| SharePoint (requester's own, flow 10) | **The person using the app** | Proving the request is theirs, checking their rights on Site Pages, reading the brand centre template, creating the draft page |
-
-The second is marked *run-only user* in the solution. After import, open
-flow 10 → **Details → Run only users → Edit** and check: *SharePoint
-(requester's own, flow 10)* = **Provided by run-only user**; every other
-connection = the flow owner's connection. The first time someone uses the
-app, Power Apps asks them to allow it to use SharePoint as them: that is
-this connection.
+The app uses only the requester's own access to the Page Requests list.
+Flow 10 runs separately as the governance flow owner: it reads the requester
+from the item's *Created By* (set by SharePoint, so the form can't change
+it), looks up their rights on the target site's Site Pages, and creates the
+page only if they can add and edit pages there.
 
 ## 5. Share and publish
 
@@ -118,14 +106,16 @@ this connection.
 
 ## Advantages and limits
 
-- The requester can only create pages where SharePoint already lets them,
-  and the flow owner needs no rights on the target sites.
+- Requesters get pages only where they can already add pages; the flow
+  owner does the work, so nobody signs in to a connection.
 - Every page starts from the approved brand centre layout, with a named
   content owner and a review date recorded in Page Requests.
 - Pages arrive as drafts. The content owner fills them in and publishes them;
   nothing goes live automatically.
 - The app doesn't list sites: the requester types the site URL. Requesters
   can't read the Site Register, so the flow checks it for them.
-- Power Apps waits for the flow's answer for up to about two minutes. A run
-  that takes longer still finishes, and the requester sees the result in My
-  requests and in their email.
+- The result isn't instant: flow 10 checks for new requests every 5
+  minutes, so the requester sees the outcome in My requests and in their
+  email a few minutes later.
+- The flow owner is a site collection administrator on each site that
+  takes requests (PERMISSIONS.md §7).

@@ -2,14 +2,10 @@
   "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
   "contentVersion": "1.0.0.0",
   "displayName": "10 - Page creation request",
-  "description": "Runs when a requester taps Create page in the Page Request app, for one of their own Page Requests items. While PageCreationEnabled is No it changes nothing. It works only on a request the requester can read (item-level security: their own) whose status is Submitted, and claims it with an ETag check so it is processed once. It then checks that the target site is in the Site Register and Active, that the content owner is a named, enabled, internal person (Graph), and that the requester can add and edit items in the site's Site Pages library. It reads the chosen template (Standard page, Policy or procedure, Team or department, Project page) from the brand centre's SitePages/Templates folder (file names in PageTemplateFiles) and creates a draft page from it on the target site with the requester's own SharePoint connection, so SharePoint enforces their rights and the flow owner gets none on that site. [[PageOwner]], [[NextReviewDue]], [[SiteTitle]] and [[Department]] in the template are filled in. The page is left as a checked-in draft for the content owner to finish and publish; nothing is published. It reads the page back, writes RequestStatus, PageUrl and NextReviewDue, emails the requester and content owner, and answers the app. Anything not confirmed is marked Failed and reported to IT Operations and the support mailbox.",
+  "description": "Starts by itself when a Page Requests item is created or changed with RequestStatus Submitted (checked every 5 minutes). While PageCreationEnabled is No it changes nothing. It re-reads the request, and claims it with an ETag check so it is processed once. The requester is the item's Created By, which SharePoint sets. It then checks that the target site is in the Site Register and Active, that the content owner is a named, enabled, internal person (Graph), and looks up whether the requester can add and edit items in the site's Site Pages library. It reads the chosen template (Standard page, Policy or procedure, Team or department, Project page) from the brand centre's SitePages/Templates folder (file names in PageTemplateFiles) and creates a draft page from it on the target site with the flow owner's SharePoint connection, so the flow owner needs Full Control on target sites. [[PageOwner]], [[NextReviewDue]], [[SiteTitle]] and [[Department]] in the template are filled in. The page is left as a checked-in draft for the content owner to finish and publish; nothing is published. It reads the page back, writes RequestStatus, PageUrl and NextReviewDue and emails the requester and content owner. Rejections are emailed to the requester; anything not confirmed is marked Failed and reported to IT Operations and the support mailbox. Setting a request back to Submitted runs it again.",
   "connectionReferences": {
     "shared_sharepointonline": {
       "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-    },
-    "shared_sharepointonline_requester": {
-      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
-      "runtimeSource": "invoker"
     },
     "shared_office365": {
       "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
@@ -61,75 +57,38 @@
     }
   },
   "triggers": {
-    "manual": {
-      "type": "Request",
-      "kind": "PowerAppV2",
+    "When_a_page_request_is_submitted": {
+      "type": "OpenApiConnection",
       "inputs": {
-        "schema": {
-          "type": "object",
-          "properties": {
-            "number": {
-              "title": "RequestId",
-              "type": "number",
-              "description": "ID of the Page Requests item to process",
-              "x-ms-content-hint": "NUMBER"
-            }
-          },
-          "required": [
-            "number"
-          ]
+        "host": {
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetOnUpdatedItems",
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+        },
+        "parameters": {
+          "dataset": "@parameters('GovernanceSiteUrl')",
+          "table": "Page Requests"
         }
-      }
+      },
+      "recurrence": {
+        "frequency": "Minute",
+        "interval": 5
+      },
+      "splitOn": "@triggerOutputs()?['body/value']",
+      "runtimeConfiguration": {
+        "concurrency": {
+          "runs": 1
+        }
+      },
+      "conditions": [
+        {
+          "expression": "@equals(triggerBody()?['RequestStatus']?['Value'], 'Submitted')"
+        }
+      ],
+      "description": "Created or changed items only start a run while Submitted, so the flow's own status updates never start one."
     }
   },
   "actions": {
-    "Initialize_Outcome": {
-      "type": "InitializeVariable",
-      "inputs": {
-        "variables": [
-          {
-            "name": "Outcome",
-            "type": "string",
-            "value": "Not started"
-          }
-        ]
-      },
-      "runAfter": {}
-    },
-    "Initialize_Message": {
-      "type": "InitializeVariable",
-      "inputs": {
-        "variables": [
-          {
-            "name": "Message",
-            "type": "string",
-            "value": ""
-          }
-        ]
-      },
-      "runAfter": {
-        "Initialize_Outcome": [
-          "Succeeded"
-        ]
-      }
-    },
-    "Initialize_PageUrl": {
-      "type": "InitializeVariable",
-      "inputs": {
-        "variables": [
-          {
-            "name": "PageUrl",
-            "type": "string",
-            "value": ""
-          }
-        ]
-      },
-      "runAfter": {
-        "Initialize_Message": [
-          "Succeeded"
-        ]
-      }
-    },
     "Scope_Main": {
       "type": "Scope",
       "actions": {
@@ -141,36 +100,12 @@
               true
             ]
           },
+          "description": "While off, requests stay Submitted. After switching on, set a waiting request to Submitted again (edit and save it) to run it.",
           "actions": {
             "Request_id": {
               "type": "Compose",
-              "inputs": "@triggerBody()?['number']",
+              "inputs": "@triggerBody()?['ID']",
               "runAfter": {}
-            },
-            "Can_read_request": {
-              "type": "OpenApiConnection",
-              "inputs": {
-                "host": {
-                  "connectionName": "shared_sharepointonline_requester",
-                  "operationId": "HttpRequest",
-                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                },
-                "parameters": {
-                  "dataset": "@parameters('GovernanceSiteUrl')",
-                  "parameters/method": "GET",
-                  "parameters/uri": "_api/web/lists/GetByTitle('Page Requests')/items(@{outputs('Request_id')})?$select=ID",
-                  "parameters/headers": {
-                    "Accept": "application/json;odata=nometadata",
-                    "Content-Type": "application/json;odata=nometadata"
-                  }
-                }
-              },
-              "runAfter": {
-                "Request_id": [
-                  "Succeeded"
-                ]
-              },
-              "description": "As the requester. Item-level security lets people read only their own requests, so this proves the request is theirs."
             },
             "Get_request": {
               "type": "OpenApiConnection",
@@ -186,37 +121,19 @@
                   "id": "@outputs('Request_id')"
                 }
               },
+              "description": "Fresh read: the item may have changed since the trigger polled.",
               "runAfter": {
-                "Can_read_request": [
-                  "Succeeded",
-                  "Failed",
-                  "Skipped",
-                  "TimedOut"
+                "Request_id": [
+                  "Succeeded"
                 ]
               }
             },
-            "Condition_own_submitted_request": {
+            "Condition_still_submitted": {
               "type": "If",
               "expression": {
-                "and": [
-                  {
-                    "equals": [
-                      "@outputs('Can_read_request')?['statusCode']",
-                      200
-                    ]
-                  },
-                  {
-                    "equals": [
-                      "@outputs('Get_request')?['statusCode']",
-                      200
-                    ]
-                  },
-                  {
-                    "equals": [
-                      "@body('Get_request')?['RequestStatus']?['Value']",
-                      "Submitted"
-                    ]
-                  }
+                "equals": [
+                  "@body('Get_request')?['RequestStatus']?['Value']",
+                  "Submitted"
                 ]
               },
               "actions": {
@@ -266,7 +183,7 @@
                       "Succeeded"
                     ]
                   },
-                  "description": "Claims the request only if nobody has changed it since it was read (If-Match on its ETag), so a double tap or a second run can't create two pages."
+                  "description": "Claims the request only if nobody has changed it since it was read (If-Match on its ETag), so two saves close together can't create two pages."
                 },
                 "Condition_claimed": {
                   "type": "If",
@@ -334,14 +251,14 @@
                       "type": "OpenApiConnection",
                       "inputs": {
                         "host": {
-                          "connectionName": "shared_sharepointonline_requester",
+                          "connectionName": "shared_sharepointonline",
                           "operationId": "HttpRequest",
                           "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                         },
                         "parameters": {
                           "dataset": "@{outputs('Site_url')}",
                           "parameters/method": "GET",
-                          "parameters/uri": "_api/web/lists/GetByTitle('Site Pages')/EffectiveBasePermissions",
+                          "parameters/uri": "_api/web/lists/GetByTitle('Site Pages')/getusereffectivepermissions(@u)?@u=@{encodeUriComponent(concat('''', replace(coalesce(body('Get_request')?['Author']?['Claims'], concat('i:0#.f|membership|', body('Get_request')?['Author']?['Email'])), '''', ''''''), ''''))}",
                           "parameters/headers": {
                             "Accept": "application/json;odata=nometadata",
                             "Content-Type": "application/json;odata=nometadata"
@@ -356,13 +273,13 @@
                           "TimedOut"
                         ]
                       },
-                      "description": "The requester's own rights on Site Pages: needs Add Items (bit 2) and Edit Items (bit 3)."
+                      "description": "Looks up the requester's rights on Site Pages (Created By of the request, set by SharePoint): needs Add Items (bit 2) and Edit Items (bit 3). The flow owner needs Full Control on the site to read them."
                     },
                     "Get_template": {
                       "type": "OpenApiConnection",
                       "inputs": {
                         "host": {
-                          "connectionName": "shared_sharepointonline_requester",
+                          "connectionName": "shared_sharepointonline",
                           "operationId": "HttpRequest",
                           "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                         },
@@ -384,11 +301,11 @@
                           "TimedOut"
                         ]
                       },
-                      "description": "Reads the provisioned template page from the brand centre, as the requester (the brand centre is readable by everyone)."
+                      "description": "Reads the provisioned template page from the brand centre's SitePages/Templates folder."
                     },
                     "Problem": {
                       "type": "Compose",
-                      "inputs": "@if(empty(outputs('Template_file')), json(concat('{\"status\":\"Failed\",\"support\":true,\"message\":\"No template file is set for ', replace(coalesce(body('Get_request')?['PageTemplate']?['Value'], ''), '\"', ''''), ' in PageTemplateFiles.\"}')), if(not(or(startsWith(toLower(outputs('Site_url')), toLower(concat(parameters('TenantRootUrl'), '/sites/'))), startsWith(toLower(outputs('Site_url')), toLower(concat(parameters('TenantRootUrl'), '/teams/'))))), json('{\"status\":\"Rejected - site not registered\",\"support\":false,\"message\":\"The site URL must be a full SharePoint site address in this tenant, for example https://tenant.sharepoint.com/sites/site-name.\"}'), if(or(not(equals(outputs('Get_register')?['statusCode'], 200)), empty(body('Get_register')?['value'])), json('{\"status\":\"Rejected - site not registered\",\"support\":false,\"message\":\"The site is not in the Site Register, so it is not a governed site. Ask the SharePoint service owner to register it, or choose a registered site.\"}'), if(not(equals(first(body('Get_register')?['value'])?['Status'], 'Active')), json(concat('{\"status\":\"Rejected - site not active\",\"support\":false,\"message\":\"The site is ', coalesce(first(body('Get_register')?['value'])?['Status'], 'not active'), ' in the Site Register. Pages can only be added to Active sites.\"}')), if(not(and(equals(outputs('Get_content_owner')?['statusCode'], 200), equals(body('Get_content_owner')?['accountEnabled'], true), equals(body('Get_content_owner')?['userType'], 'Member'))), json('{\"status\":\"Rejected - content owner invalid\",\"support\":false,\"message\":\"The content owner must be a named, enabled, internal person (not a guest, service or shared account).\"}'), if(not(and(equals(outputs('Get_permissions')?['statusCode'], 200), equals(mod(div(int(string(coalesce(body('Get_permissions')?['Low'], '0'))), 2), 2), 1), equals(mod(div(int(string(coalesce(body('Get_permissions')?['Low'], '0'))), 4), 2), 1))), json('{\"status\":\"Rejected - no edit rights\",\"support\":false,\"message\":\"You can''t add pages to this site. Ask a site owner for edit rights on its Site Pages library, then submit the request again.\"}'), if(not(and(equals(outputs('Get_template')?['statusCode'], 200), not(empty(body('Get_template')?['CanvasContent1'])))), json(concat('{\"status\":\"Failed\",\"support\":true,\"message\":\"The ', replace(coalesce(body('Get_request')?['PageTemplate']?['Value'], ''), '\"', ''''), ' template could not be read from the brand centre (', string(coalesce(outputs('Get_template')?['statusCode'], 'no response')), ').\"}')), json('{\"status\":\"\",\"support\":false,\"message\":\"\"}'))))))))",
+                      "inputs": "@if(empty(outputs('Template_file')), json(concat('{\"status\":\"Failed\",\"support\":true,\"message\":\"No template file is set for ', replace(coalesce(body('Get_request')?['PageTemplate']?['Value'], ''), '\"', ''''), ' in PageTemplateFiles.\"}')), if(not(or(startsWith(toLower(outputs('Site_url')), toLower(concat(parameters('TenantRootUrl'), '/sites/'))), startsWith(toLower(outputs('Site_url')), toLower(concat(parameters('TenantRootUrl'), '/teams/'))))), json('{\"status\":\"Rejected - site not registered\",\"support\":false,\"message\":\"The site URL must be a full SharePoint site address in this tenant, for example https://tenant.sharepoint.com/sites/site-name.\"}'), if(or(not(equals(outputs('Get_register')?['statusCode'], 200)), empty(body('Get_register')?['value'])), json('{\"status\":\"Rejected - site not registered\",\"support\":false,\"message\":\"The site is not in the Site Register, so it is not a governed site. Ask the SharePoint service owner to register it, or choose a registered site.\"}'), if(not(equals(first(body('Get_register')?['value'])?['Status'], 'Active')), json(concat('{\"status\":\"Rejected - site not active\",\"support\":false,\"message\":\"The site is ', coalesce(first(body('Get_register')?['value'])?['Status'], 'not active'), ' in the Site Register. Pages can only be added to Active sites.\"}')), if(not(and(equals(outputs('Get_content_owner')?['statusCode'], 200), equals(body('Get_content_owner')?['accountEnabled'], true), equals(body('Get_content_owner')?['userType'], 'Member'))), json('{\"status\":\"Rejected - content owner invalid\",\"support\":false,\"message\":\"The content owner must be a named, enabled, internal person (not a guest, service or shared account).\"}'), if(not(equals(outputs('Get_permissions')?['statusCode'], 200)), json(concat('{\"status\":\"Failed\",\"support\":true,\"message\":\"The flow could not read the requester''s rights on the site (', string(coalesce(outputs('Get_permissions')?['statusCode'], 'no response')), '). The flow owner account needs Full Control on the site (site collection administrator).\"}')), if(not(and(equals(outputs('Get_permissions')?['statusCode'], 200), equals(mod(div(int(string(coalesce(body('Get_permissions')?['Low'], '0'))), 2), 2), 1), equals(mod(div(int(string(coalesce(body('Get_permissions')?['Low'], '0'))), 4), 2), 1))), json('{\"status\":\"Rejected - no edit rights\",\"support\":false,\"message\":\"You can''t add pages to this site. Ask a site owner for edit rights on its Site Pages library, then set this request back to Submitted.\"}'), if(not(and(equals(outputs('Get_template')?['statusCode'], 200), not(empty(body('Get_template')?['CanvasContent1'])))), json(concat('{\"status\":\"Failed\",\"support\":true,\"message\":\"The ', replace(coalesce(body('Get_request')?['PageTemplate']?['Value'], ''), '\"', ''''), ' template could not be read from the brand centre (', string(coalesce(outputs('Get_template')?['statusCode'], 'no response')), ').\"}')), json('{\"status\":\"\",\"support\":false,\"message\":\"\"}')))))))))",
                       "runAfter": {
                         "Get_template": [
                           "Succeeded",
@@ -427,7 +344,7 @@
                           "type": "OpenApiConnection",
                           "inputs": {
                             "host": {
-                              "connectionName": "shared_sharepointonline_requester",
+                              "connectionName": "shared_sharepointonline",
                               "operationId": "HttpRequest",
                               "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                             },
@@ -456,7 +373,7 @@
                               "Succeeded"
                             ]
                           },
-                          "description": "Runs as the requester: SharePoint itself decides whether they may add a page here."
+                          "description": "Created by the flow owner, only after the requester's own rights were checked."
                         },
                         "Page_id": {
                           "type": "Compose",
@@ -471,7 +388,7 @@
                           "type": "OpenApiConnection",
                           "inputs": {
                             "host": {
-                              "connectionName": "shared_sharepointonline_requester",
+                              "connectionName": "shared_sharepointonline",
                               "operationId": "HttpRequest",
                               "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                             },
@@ -504,7 +421,7 @@
                           "type": "OpenApiConnection",
                           "inputs": {
                             "host": {
-                              "connectionName": "shared_sharepointonline_requester",
+                              "connectionName": "shared_sharepointonline",
                               "operationId": "HttpRequest",
                               "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                             },
@@ -529,7 +446,7 @@
                           "type": "OpenApiConnection",
                           "inputs": {
                             "host": {
-                              "connectionName": "shared_sharepointonline_requester",
+                              "connectionName": "shared_sharepointonline",
                               "operationId": "HttpRequest",
                               "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                             },
@@ -629,42 +546,6 @@
                                   "Succeeded"
                                 ]
                               }
-                            },
-                            "Set_outcome_created": {
-                              "type": "SetVariable",
-                              "inputs": {
-                                "name": "Outcome",
-                                "value": "Draft created"
-                              },
-                              "runAfter": {
-                                "Email_page_ready": [
-                                  "Succeeded"
-                                ]
-                              }
-                            },
-                            "Set_page_url": {
-                              "type": "SetVariable",
-                              "inputs": {
-                                "name": "PageUrl",
-                                "value": "@{outputs('Page_url')}"
-                              },
-                              "runAfter": {
-                                "Set_outcome_created": [
-                                  "Succeeded"
-                                ]
-                              }
-                            },
-                            "Set_message_created": {
-                              "type": "SetVariable",
-                              "inputs": {
-                                "name": "Message",
-                                "value": "Your draft page is ready. Open it, replace the guidance text and publish it. We have emailed you the link."
-                              },
-                              "runAfter": {
-                                "Set_page_url": [
-                                  "Succeeded"
-                                ]
-                              }
                             }
                           },
                           "else": {
@@ -708,7 +589,7 @@
                                   "parameters": {
                                     "emailMessage/To": "@{concat(parameters('ITOpsOwnerEmail'), if(empty(parameters('SupportMailboxEmail')), '', concat(';', parameters('SupportMailboxEmail'))))}",
                                     "emailMessage/Subject": "@{concat('Page request failed: ', body('Get_request')?['Title'])}",
-                                    "emailMessage/Body": "<p>Flow 10 could not confirm the page <b>@{body('Get_request')?['Title']}</b> on @{outputs('Site_url')} for @{body('Get_request')?['Author']?['DisplayName']}.</p><p>@{outputs('Failure_detail')}</p><p>Request: <a href=\"@{concat(parameters('GovernanceSiteUrl'), '/Lists/Page%20Requests/DispForm.aspx?ID=', string(outputs('Request_id')))}\">Page request @{outputs('Request_id')}</a></p><p>The page was created with the requester's own rights, so check the site's Site Pages library for a partial page before the request is submitted again (set it back to Submitted).</p>",
+                                    "emailMessage/Body": "<p>Flow 10 could not confirm the page <b>@{body('Get_request')?['Title']}</b> on @{outputs('Site_url')} for @{body('Get_request')?['Author']?['DisplayName']}.</p><p>@{outputs('Failure_detail')}</p><p>Request: <a href=\"@{concat(parameters('GovernanceSiteUrl'), '/Lists/Page%20Requests/DispForm.aspx?ID=', string(outputs('Request_id')))}\">Page request @{outputs('Request_id')}</a></p><p>Check the site's Site Pages library for a partial page first. Setting the request back to Submitted runs the flow again.</p>",
                                     "emailMessage/Importance": "High"
                                   }
                                 },
@@ -735,30 +616,6 @@
                                 },
                                 "runAfter": {
                                   "Alert_support_failed": [
-                                    "Succeeded"
-                                  ]
-                                }
-                              },
-                              "Set_outcome_failed": {
-                                "type": "SetVariable",
-                                "inputs": {
-                                  "name": "Outcome",
-                                  "value": "Failed"
-                                },
-                                "runAfter": {
-                                  "Email_requester_failed": [
-                                    "Succeeded"
-                                  ]
-                                }
-                              },
-                              "Set_message_failed": {
-                                "type": "SetVariable",
-                                "inputs": {
-                                  "name": "Message",
-                                  "value": "The page could not be created. IT Operations has been told."
-                                },
-                                "runAfter": {
-                                  "Set_outcome_failed": [
                                     "Succeeded"
                                   ]
                                 }
@@ -816,7 +673,7 @@
                                   "parameters": {
                                     "emailMessage/To": "@{concat(parameters('ITOpsOwnerEmail'), if(empty(parameters('SupportMailboxEmail')), '', concat(';', parameters('SupportMailboxEmail'))))}",
                                     "emailMessage/Subject": "Page request failed: template set-up",
-                                    "emailMessage/Body": "<p>Flow 10 could not process a page request: @{outputs('Problem')?['message']}</p><p>Request: <a href=\"@{concat(parameters('GovernanceSiteUrl'), '/Lists/Page%20Requests/DispForm.aspx?ID=', string(outputs('Request_id')))}\">Page request @{outputs('Request_id')}</a></p><p>Check PageTemplateFiles, BrandCentreSiteUrl and that the template page exists and is published in the brand centre's SitePages/Templates folder. Then set the request back to Submitted and ask the requester to run it again.</p>",
+                                    "emailMessage/Body": "<p>Flow 10 could not process a page request: @{outputs('Problem')?['message']}</p><p>Request: <a href=\"@{concat(parameters('GovernanceSiteUrl'), '/Lists/Page%20Requests/DispForm.aspx?ID=', string(outputs('Request_id')))}\">Page request @{outputs('Request_id')}</a></p><p>Check PageTemplateFiles, BrandCentreSiteUrl, that the template page exists and is published in the brand centre's SitePages/Templates folder, and that the flow owner has Full Control on the target site. Then set the request back to Submitted: the flow runs again.</p>",
                                     "emailMessage/Importance": "High"
                                   }
                                 },
@@ -849,30 +706,6 @@
                                 "Succeeded"
                               ]
                             }
-                          },
-                          "Set_outcome_rejected": {
-                            "type": "SetVariable",
-                            "inputs": {
-                              "name": "Outcome",
-                              "value": "@{outputs('Problem')?['status']}"
-                            },
-                            "runAfter": {
-                              "Email_requester_rejected": [
-                                "Succeeded"
-                              ]
-                            }
-                          },
-                          "Set_message_rejected": {
-                            "type": "SetVariable",
-                            "inputs": {
-                              "name": "Message",
-                              "value": "@{outputs('Problem')?['message']}"
-                            },
-                            "runAfter": {
-                              "Set_outcome_rejected": [
-                                "Succeeded"
-                              ]
-                            }
                           }
                         }
                       },
@@ -884,29 +717,9 @@
                     }
                   },
                   "else": {
-                    "actions": {
-                      "Set_outcome_busy": {
-                        "type": "SetVariable",
-                        "inputs": {
-                          "name": "Outcome",
-                          "value": "Not started"
-                        },
-                        "runAfter": {}
-                      },
-                      "Set_message_busy": {
-                        "type": "SetVariable",
-                        "inputs": {
-                          "name": "Message",
-                          "value": "This request is already being handled. Check its status in a minute."
-                        },
-                        "runAfter": {
-                          "Set_outcome_busy": [
-                            "Succeeded"
-                          ]
-                        }
-                      }
-                    }
+                    "actions": {}
                   },
+                  "description": "Not claimed: another run has it, or it was edited again (which starts a new run).",
                   "runAfter": {
                     "Claim_request": [
                       "Succeeded",
@@ -917,71 +730,22 @@
                 }
               },
               "else": {
-                "actions": {
-                  "Set_outcome_not_started": {
-                    "type": "SetVariable",
-                    "inputs": {
-                      "name": "Outcome",
-                      "value": "Not started"
-                    },
-                    "runAfter": {}
-                  },
-                  "Set_message_not_started": {
-                    "type": "SetVariable",
-                    "inputs": {
-                      "name": "Message",
-                      "value": "@{if(not(equals(outputs('Can_read_request')?['statusCode'], 200)), 'You can only run your own page requests.', concat('This request has already been processed (status: ', coalesce(body('Get_request')?['RequestStatus']?['Value'], 'unknown'), '). Submit a new request for another page.'))}"
-                    },
-                    "runAfter": {
-                      "Set_outcome_not_started": [
-                        "Succeeded"
-                      ]
-                    }
-                  }
-                }
+                "actions": {}
               },
               "runAfter": {
                 "Get_request": [
-                  "Succeeded",
-                  "Failed",
-                  "Skipped",
-                  "TimedOut"
+                  "Succeeded"
                 ]
               }
             }
           },
           "else": {
-            "actions": {
-              "Set_outcome_off": {
-                "type": "SetVariable",
-                "inputs": {
-                  "name": "Outcome",
-                  "value": "Not started"
-                },
-                "runAfter": {}
-              },
-              "Set_message_off": {
-                "type": "SetVariable",
-                "inputs": {
-                  "name": "Message",
-                  "value": "Page creation is not switched on yet. Your request is saved; run it again once IT Operations tells you it is on."
-                },
-                "runAfter": {
-                  "Set_outcome_off": [
-                    "Succeeded"
-                  ]
-                }
-              }
-            }
+            "actions": {}
           },
           "runAfter": {}
         }
       },
-      "runAfter": {
-        "Initialize_PageUrl": [
-          "Succeeded"
-        ]
-      }
+      "runAfter": {}
     },
     "Catch_run_failed": {
       "type": "Scope",
@@ -1006,7 +770,7 @@
             "parameters": {
               "emailMessage/To": "@{concat(parameters('ITOpsOwnerEmail'), ';', parameters('SharePointServiceOwnerEmail'), if(empty(parameters('SupportMailboxEmail')), '', concat(';', parameters('SupportMailboxEmail'))))}",
               "emailMessage/Subject": "@{concat('Flow failed: ', workflow()?['tags']?['flowDisplayName'])}",
-              "emailMessage/Body": "<p>The flow <b>@{workflow()?['tags']?['flowDisplayName']}</b> stopped with an error it did not handle, so some of its work may not have been done. Nothing has been retried.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a> (started @{workflow()?['run']?['startTime']})</p><p>Page request: @{triggerBody()?['number']}. If its status is Processing, check the target site's Site Pages library for a partial page, then set the request back to Submitted so the requester can run it again.</p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>Open the run, find the failed step and its raw output, fix the cause, then resubmit the run or deal with the items by hand. Check for partial changes first (see Stopping and recovery in the deployment guide).</p>",
+              "emailMessage/Body": "<p>The flow <b>@{workflow()?['tags']?['flowDisplayName']}</b> stopped with an error it did not handle, so some of its work may not have been done. Nothing has been retried.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a> (started @{workflow()?['run']?['startTime']})</p><p>Page request: @{triggerBody()?['ID']}. If its status is Processing, check the target site's Site Pages library for a partial page, then set the request back to Submitted: that runs the flow again.</p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>Open the run, find the failed step and its raw output, fix the cause, then resubmit the run or deal with the items by hand. Check for partial changes first (see Stopping and recovery in the deployment guide).</p>",
               "emailMessage/Importance": "High"
             }
           },
@@ -1015,78 +779,11 @@
               "Succeeded"
             ]
           }
-        },
-        "Set_outcome_crashed": {
-          "type": "SetVariable",
-          "inputs": {
-            "name": "Outcome",
-            "value": "Failed"
-          },
-          "runAfter": {
-            "Alert_run_failed": [
-              "Succeeded",
-              "Failed",
-              "Skipped",
-              "TimedOut"
-            ]
-          }
-        },
-        "Set_message_crashed": {
-          "type": "SetVariable",
-          "inputs": {
-            "name": "Message",
-            "value": "Something went wrong and the page may not have been created. IT Operations has been told."
-          },
-          "runAfter": {
-            "Set_outcome_crashed": [
-              "Succeeded"
-            ]
-          }
         }
       },
       "runAfter": {
         "Scope_Main": [
           "Failed",
-          "TimedOut"
-        ]
-      }
-    },
-    "Respond_to_app": {
-      "type": "Response",
-      "kind": "PowerApp",
-      "inputs": {
-        "statusCode": 200,
-        "body": {
-          "outcome": "@{variables('Outcome')}",
-          "message": "@{variables('Message')}",
-          "pageurl": "@{variables('PageUrl')}"
-        },
-        "schema": {
-          "type": "object",
-          "properties": {
-            "outcome": {
-              "title": "outcome",
-              "x-ms-dynamically-added": true,
-              "type": "string"
-            },
-            "message": {
-              "title": "message",
-              "x-ms-dynamically-added": true,
-              "type": "string"
-            },
-            "pageurl": {
-              "title": "pageurl",
-              "x-ms-dynamically-added": true,
-              "type": "string"
-            }
-          }
-        }
-      },
-      "runAfter": {
-        "Catch_run_failed": [
-          "Succeeded",
-          "Failed",
-          "Skipped",
           "TimedOut"
         ]
       }

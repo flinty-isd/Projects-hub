@@ -3,7 +3,7 @@
   "uniqueName": "SharePointGovernance",
   "displayName": "SharePoint Governance (BAU)",
   "description": "Power Automate flows that enforce SharePoint Online governance controls (PID v4.2) in BAU.",
-  "version": "1.10.0.0",
+  "version": "1.11.0.0",
   "kitInclude": ["README.md", "DEPLOY-AND-TEST.md", "SAM-POLICIES.md", "PERMISSIONS.md", "solution-config.json", "powerautomate", "runbooks", "provisioning", "sharepoint", "diagrams", "skills", "tools", "pages", "list-csv"],
   "publisher": {
     "uniqueName": "HPUKIT",
@@ -114,7 +114,7 @@
     },
     "PageCreationEnabled": {
       "displayName": "Create pages from page requests",
-      "description": "No (default): flow 10 changes nothing and tells the requester page creation is not on yet. Set Yes once the templates are in the brand centre and T30-T35 have passed in test. Keep No while production activation is on hold.",
+      "description": "No (default): flow 10 changes nothing and requests stay Submitted (save a request again as Submitted to run it once this is on). Set Yes once the templates are in the brand centre and T30-T35 have passed in test. Keep No while production activation is on hold.",
       "default": false
     }
   },
@@ -123,7 +123,6 @@
     "shared_office365": "Office 365 Outlook",
     "shared_approvals": "Approvals",
     "shared_webcontents": "HTTP with Microsoft Entra ID (Graph)",
-    "shared_azureautomation": "Azure Automation",
-    "shared_sharepointonline_requester": "SharePoint (requester's own, flow 10)"
+    "shared_azureautomation": "Azure Automation"
   }
 }
