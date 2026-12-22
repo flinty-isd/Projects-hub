@@ -74,6 +74,8 @@ from the same deployment kit (check `MANIFEST.json`), under the rules in the
 | T5 | Run P3 | The Governance portal shows *SHAREPOINT LIST SNAPSHOT*. The Site Register tab matches the Site Register (archived sites excluded), with ports read from the site URL codes. Each register's source names its list. SAM still shows the built-in sample |
 | T6 | Seed SAM: open the published governance page, load the SAM CSV, *Save Snapshot HTML*, upload over the page. Run P3 | The SAM rows from the CSV are still there after P3 |
 | T7 | Put `</script>` in an asset title and run P1 | The page opens normally and the title shows the text literally |
+| T7a | On the asset page, *+ Bulk load (CSV / Excel)*: pick one .xlsx with an Asset Register sheet and an Asset Requests sheet missing its Status column | Register shows Ready with its row count; Requests shows Can't load, Missing: ApprovalStatus; the button reads *Load Asset Register only* |
+| T7b | Add a complete Asset Requests CSV in the same dialog, then load | Both Ready; *Load both files* loads both; dates from Excel show as dd/mm/yyyy |
 | T8 | Upload a *saved snapshot* as the P1 template and run P1 | Nothing written; "template has no empty snapshot block" email to `PortalAssetOwnerEmail` only. Put the kit template back |
 | T9 | Point `PortalAssetSiteUrl` at a wrong URL and run P1 | *Flow failed* email to `PortalAssetOwnerEmail` only (not `PortalOwnerEmail`); the published page unchanged |
 | T10 | Open each published page on a phone and as a SharePoint HTML page | Readable. The page makes no data calls (check the browser's network panel) |

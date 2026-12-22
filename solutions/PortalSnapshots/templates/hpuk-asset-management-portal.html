@@ -921,11 +921,10 @@
           <button type="button" class="port-btn" data-port="Corporate">Corporate</button>
         </div>
 
-        <!-- Upload CSV Extract -->
-        <label class="btn btn-primary" for="headerCsvInput" title="Upload an exported SharePoint Asset Register CSV">
-          + Load Asset CSV
-        </label>
-        <input type="file" id="headerCsvInput" accept=".csv,text/csv" style="display:none;" />
+        <!-- Bulk load: the required files, from CSV or Excel -->
+        <button type="button" class="btn btn-primary" id="btnBulkLoad" title="Load the Asset Register and Asset Requests from CSV or Excel. Shows which files and columns are required and checks them first">
+          + Bulk load (CSV / Excel)
+        </button>
 
         <!-- Save Snapshot HTML for SharePoint SiteAssets -->
         <button type="button" class="btn btn-sky" id="btnSaveSnapshotHtml" title="Download this HTML page with your current figures and Last Updated timestamp baked in for SharePoint SiteAssets">
@@ -1266,7 +1265,9 @@
       /* --------------------------------------------------------------------
          3. RFC-4180 CSV PARSER & FLEXIBLE COLUMN MAPPING
          -------------------------------------------------------------------- */
-      function parseCsv(text) {
+      function parseCsv(text) { return rowsToRecords(parseCsvRows(text)); }
+
+      function parseCsvRows(text) {
         var clean = String(text || "").replace(/^\uFEFF/, "");
         var rows = [];
         var row = [];
@@ -1313,6 +1314,10 @@
           if (row.some(function (c) { return c !== ""; })) rows.push(row);
         }
 
+        return rows;
+      }
+
+      function rowsToRecords(rows) {
         if (rows.length < 2) return [];
         var headers = rows[0].map(function (h) {
           return h.toLowerCase().replace(/[\s_-]+/g, "");
@@ -1343,6 +1348,11 @@
         if (!val) return "";
         var s = String(val).trim();
         if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+        if (/^\d{5}(\.\d+)?$/.test(s)) {
+          // Excel date serial (days since 30 Dec 1899), from a date cell in an .xlsx sheet
+          var xd = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * 86400000);
+          return xd.getUTCFullYear() + "-" + pad2(xd.getUTCMonth() + 1) + "-" + pad2(xd.getUTCDate());
+        }
         var uk = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
         if (uk) {
           return uk[3] + "-" + pad2(uk[2]) + "-" + pad2(uk[1]);
@@ -1357,7 +1367,14 @@
           return;
         }
 
-        state.assets = rawRows.map(function (r, idx) {
+        state.assets = rawRows.map(mapAssetRecord);
+
+        persistToStorage(sourceMode || "saved", fileName, null);
+        render();
+        showToast("Saved " + state.assets.length + " assets from " + fileName + " — figures will persist when reopened.");
+      }
+
+      function mapAssetRecord(r, idx) {
           return {
             AssetTag: pickField(r, ["AssetTag", "ID", "Tag", "AssetID"], "HPUK-CSV-" + (1000 + idx)),
             Title: pickField(r, ["Title", "AssetName", "DeviceName", "Name", "Item"], "Unnamed Asset"),
@@ -1370,11 +1387,6 @@
             CostCentre: pickField(r, ["CostCentre", "Department", "CostCenter"], "CC-1100 IT"),
             SensitivityLabel: pickField(r, ["SensitivityLabel", "Sensitivity", "Label"], "Internal")
           };
-        });
-
-        persistToStorage(sourceMode || "saved", fileName, null);
-        render();
-        showToast("Saved " + state.assets.length + " assets from " + fileName + " — figures will persist when reopened.");
       }
 
       function ingestRequestsCsv(csvText, fileName, sourceMode) {
@@ -1384,7 +1396,14 @@
           return;
         }
 
-        state.requests = rawRows.map(function (r, idx) {
+        state.requests = rawRows.map(mapRequestRecord);
+
+        persistToStorage(sourceMode || "saved", null, fileName);
+        render();
+        showToast("Saved " + state.requests.length + " SLA requests from " + fileName + ".");
+      }
+
+      function mapRequestRecord(r, idx) {
           return {
             RequestID: pickField(r, ["RequestID", "ID", "Reference"], "REQ-CSV-" + (100 + idx)),
             Title: pickField(r, ["Title", "Summary", "Request", "Description"], "Asset Request"),
@@ -1395,11 +1414,6 @@
             TargetSLADate: normalizeDate(pickField(r, ["TargetSLADate", "DueDate", "SLADate"], getRelativeDate(4))),
             ApprovalStatus: pickField(r, ["ApprovalStatus", "Status", "Approval"], "Pending Approval")
           };
-        });
-
-        persistToStorage(sourceMode || "saved", null, fileName);
-        render();
-        showToast("Saved " + state.requests.length + " SLA requests from " + fileName + ".");
       }
 
       /* --------------------------------------------------------------------
@@ -1507,7 +1521,7 @@
       function renderEmptyState() {
         var h = '<div class="panel" style="margin-bottom:20px;border-left:4px solid var(--hpuk-sky-blue)">';
         h += '<div class="panel-title"><span>No asset data loaded yet</span></div>';
-        h += '<p style="font-size:13px;margin-bottom:10px">The figures come from the Asset Register and Asset Requests lists. Flow P1 refreshes this page on weekdays at 06:30 and 12:30. Until then, load a list export with <strong>+ Load Asset CSV</strong>.</p>';
+        h += '<p style="font-size:13px;margin-bottom:10px">The figures come from the Asset Register and Asset Requests lists. Flow P1 refreshes this page on weekdays at 06:30 and 12:30. Until then, load the list exports with <strong>+ Bulk load (CSV / Excel)</strong>.</p>';
         h += '<button type="button" class="btn btn-secondary btn-sm" id="btnLoadExample">Show example data (not real)</button>';
         return h + '</div>';
       }
@@ -1639,7 +1653,7 @@
         var html = '<div class="section-header">';
         html += '<div><h2 class="section-title">Enterprise Asset Register (' + rows.length + ' shown)</h2><div class="section-subtitle">Click any row to inspect hardware/software metadata, serial number, and Purview sensitivity label</div></div>';
         html += '<div class="filter-group">';
-        html += '<label class="btn btn-primary btn-sm" for="tabAssetCsvInput">+ Upload Asset CSV</label><input type="file" id="tabAssetCsvInput" accept=".csv,text/csv" style="display:none;" />';
+        html += '<button type="button" class="btn btn-primary btn-sm" data-bulk-open="1">+ Bulk load (CSV / Excel)</button>';
         html += '<button type="button" class="btn btn-secondary btn-sm" id="btnExportFilteredAssets">Export Filtered CSV</button>';
         html += '</div></div>';
 
@@ -1722,7 +1736,7 @@
         html += '<div><h2 class="section-title">Asset Requests &amp; Disposals (BAU Workflow 1 — 5-Working-Day SLA)</h2><div class="section-subtitle">Approving or completing a request automatically updates the saved snapshot and Last Updated timestamp</div></div>';
         html += '<div class="filter-group">';
         html += '' + (REQUEST_FORM_URL ? '<a class="btn btn-primary btn-sm" href="' + esc(REQUEST_FORM_URL) + '" target="_blank" rel="noopener">+ Raise Request</a>' : '<button type="button" class="btn btn-primary btn-sm" data-new-req="New Hardware">+ Practice Request</button>') + '';
-        html += '<label class="btn btn-secondary btn-sm" for="tabReqCsvInput">Load Requests CSV</label><input type="file" id="tabReqCsvInput" accept=".csv,text/csv" style="display:none;" />';
+        html += '<button type="button" class="btn btn-secondary btn-sm" data-bulk-open="1">Bulk load (CSV / Excel)</button>';
         html += '</div></div>';
 
         html += '<div class="filter-bar">';
@@ -1909,6 +1923,7 @@
 
       function closeModal() {
         document.getElementById("modalBackdrop").classList.remove("open");
+        document.querySelector(".modal-card").style.maxWidth = "";
       }
 
       function showToast(msg) {
@@ -2088,6 +2103,21 @@
           return;
         }
 
+        // Bulk load
+        if (target.id === "btnBulkLoad" || target.closest("[data-bulk-open]")) {
+          openBulkModal();
+          return;
+        }
+        if (target.id === "btnBulkConfirm") {
+          bulkConfirm();
+          return;
+        }
+        var tplBtn = target.closest("[data-bulk-template]");
+        if (tplBtn) {
+          downloadBulkTemplate(tplBtn.getAttribute("data-bulk-template"));
+          return;
+        }
+
         // Close Modal
         if (target.id === "btnCloseModal" || target.id === "modalBackdrop") {
           closeModal();
@@ -2119,24 +2149,290 @@
         } else if (t.id === "reqStatusSelect") {
           state.reqStatus = t.value;
           render();
-        } else if ((t.id === "headerCsvInput" || t.id === "tabAssetCsvInput") && t.files && t.files[0]) {
-          var f = t.files[0];
-          var reader = new FileReader();
-          reader.onload = function (ev) {
-            ingestAssetCsv(ev.target.result, f.name, "saved");
-          };
-          reader.readAsText(f);
-          t.value = "";
-        } else if (t.id === "tabReqCsvInput" && t.files && t.files[0]) {
-          var rf = t.files[0];
-          var rReader = new FileReader();
-          rReader.onload = function (ev) {
-            ingestRequestsCsv(ev.target.result, rf.name, "saved");
-          };
-          rReader.readAsText(rf);
+        } else if (t.id === "bulkFileInput" && t.files && t.files.length) {
+          bulkAddFiles(t.files);
           t.value = "";
         }
       });
+
+      /* --------------------------------------------------------------------
+         7b. BULK LOAD: THE REQUIRED FILES, FROM CSV OR EXCEL
+         Shows which files a full load needs and their required columns, works
+         out which file is which from its headers, checks each one, and only
+         loads files that have every required column. Excel (.xlsx) is read in
+         the browser; nothing is uploaded anywhere.
+         -------------------------------------------------------------------- */
+      var BULK_FILES = [
+        {
+          key: "assets", label: "Asset Register", template: "Asset_Register.csv",
+          detect: [["AssetTag", "AssetID", "Tag"]],
+          columns: [
+            { name: "Title", aliases: ["Title", "AssetName", "DeviceName", "Name", "Item"], required: true },
+            { name: "AssetTag", aliases: ["AssetTag", "AssetID", "Tag", "ID"], required: true, unique: true },
+            { name: "Category", aliases: ["Category", "AssetCategory", "Type"], required: true, choices: ["Hardware", "Mobile", "Network", "Port Equipment", "Software"] },
+            { name: "PortLocation", aliases: ["PortLocation", "Port", "Location", "Site"], required: true, choices: ["Felixstowe", "Harwich", "Thamesport", "London", "Corporate"] },
+            { name: "LifecycleStatus", aliases: ["LifecycleStatus", "Status", "State"], required: true, choices: ["In Stock", "Deployed", "Maintenance", "Pending Disposal", "Retired"] },
+            { name: "AssignedOwner", aliases: ["AssignedOwner", "Owner", "AssignedTo", "Custodian"] },
+            { name: "WarrantyExpiry", aliases: ["WarrantyExpiry", "ExpiryDate", "Warranty"], date: true },
+            { name: "SerialNumber", aliases: ["SerialNumber", "Serial", "SN"] },
+            { name: "CostCentre", aliases: ["CostCentre", "CostCenter", "Department"] },
+            { name: "SensitivityLabel", aliases: ["SensitivityLabel", "Sensitivity", "Label"], choices: ["Public", "Internal", "Confidential", "Highly Confidential"] }
+          ]
+        },
+        {
+          key: "requests", label: "Asset Requests", template: "Asset_Requests.csv",
+          detect: [["RequestID", "Reference"], ["RequestType", "ApprovalStatus", "TargetSLADate"]],
+          columns: [
+            { name: "Title", aliases: ["Title", "Summary", "Request", "Description"], required: true },
+            { name: "RequestID", aliases: ["RequestID", "Reference", "ID"], required: true, unique: true },
+            { name: "RequestType", aliases: ["RequestType", "Type", "Category"], required: true, choices: ["New Hardware", "Asset Disposal / WEEE", "Software Licence", "CMDB Update", "Equipment Transfer"] },
+            { name: "PortLocation", aliases: ["PortLocation", "Port", "Location"], required: true, choices: ["Felixstowe", "Harwich", "Thamesport", "London", "Corporate"] },
+            { name: "ApprovalStatus", aliases: ["ApprovalStatus", "Status", "Approval"], required: true, choices: ["Pending Approval", "Approved", "In Progress", "Completed", "Rejected"] },
+            { name: "Requester", aliases: ["Requester", "RequestedBy", "CreatedBy", "Author"] },
+            { name: "SubmittedDate", aliases: ["SubmittedDate", "Created", "DateSubmitted"], date: true },
+            { name: "TargetSLADate", aliases: ["TargetSLADate", "DueDate", "SLADate"], date: true }
+          ]
+        }
+      ];
+      var bulk = { found: {}, other: [], errors: [], busy: false };
+
+      function normKey(h) { return String(h || "").toLowerCase().replace(/[\s_-]+/g, ""); }
+      function hasAny(headerSet, aliases) {
+        for (var i = 0; i < aliases.length; i++) { if (headerSet[normKey(aliases[i])]) return true; }
+        return false;
+      }
+
+      // Which required file is this table? Decided by its headers, then by its file or sheet name.
+      function identifyTable(headers, name) {
+        var set = {}, i, j;
+        for (i = 0; i < headers.length; i++) set[normKey(headers[i])] = true;
+        for (i = 0; i < BULK_FILES.length; i++) {
+          var ok = true;
+          for (j = 0; j < BULK_FILES[i].detect.length; j++) { if (!hasAny(set, BULK_FILES[i].detect[j])) { ok = false; break; } }
+          if (ok) return BULK_FILES[i];
+        }
+        var n = normKey(name);
+        if (n.indexOf("request") !== -1) return BULK_FILES[1];
+        if (n.indexOf("register") !== -1 || n.indexOf("asset") !== -1) return BULK_FILES[0];
+        return null;
+      }
+
+      function checkTable(spec, table) {
+        var set = {}, i, c, res = { source: table.source, rows: table.records.length, missingCols: [], blanks: [], badChoices: [], dupes: [], records: table.records };
+        for (i = 0; i < table.headers.length; i++) set[normKey(table.headers[i])] = true;
+        for (c = 0; c < spec.columns.length; c++) {
+          var col = spec.columns[c];
+          if (!hasAny(set, col.aliases)) { if (col.required) res.missingCols.push(col.name); continue; }
+          var blank = 0, bad = {}, badCount = 0, seen = {}, dupe = {};
+          for (i = 0; i < table.records.length; i++) {
+            var v = pickField(table.records[i], col.aliases, "");
+            if (v === "") { if (col.required) blank++; continue; }
+            if (col.choices && col.choices.indexOf(v) === -1) { badCount++; bad[v] = true; }
+            if (col.unique) { if (seen[v]) dupe[v] = true; seen[v] = true; }
+          }
+          if (blank) res.blanks.push(col.name + " (" + blank + " row" + (blank === 1 ? "" : "s") + ")");
+          if (badCount) res.badChoices.push(col.name + ": " + Object.keys(bad).slice(0, 3).join(", ") + (Object.keys(bad).length > 3 ? "…" : "") + " (" + badCount + " row" + (badCount === 1 ? "" : "s") + ")");
+          var d = Object.keys(dupe);
+          if (d.length) res.dupes.push(col.name + ": " + d.slice(0, 3).join(", ") + (d.length > 3 ? "…" : ""));
+        }
+        if (res.rows === 0) res.missingCols.push("no data rows");
+        res.ready = res.missingCols.length === 0;
+        return res;
+      }
+
+      /* Minimal .xlsx reader: unzip with the browser's DecompressionStream, read every sheet. */
+      function u16(b, o) { return b[o] | (b[o + 1] << 8); }
+      function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16)) + b[o + 3] * 16777216; }
+      function unzipEntries(buf) {
+        var b = new Uint8Array(buf), eocd = -1, i, files = {};
+        for (i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) { if (u32(b, i) === 0x06054b50) { eocd = i; break; } }
+        if (eocd < 0) throw new Error("not an Excel .xlsx file");
+        var count = u16(b, eocd + 10), p = u32(b, eocd + 16);
+        for (i = 0; i < count; i++) {
+          if (u32(b, p) !== 0x02014b50) break;
+          var method = u16(b, p + 10), size = u32(b, p + 20), nLen = u16(b, p + 28), eLen = u16(b, p + 30), cLen = u16(b, p + 32), off = u32(b, p + 42);
+          var name = ""; for (var k = 0; k < nLen; k++) name += String.fromCharCode(b[p + 46 + k]);
+          var start = off + 30 + u16(b, off + 26) + u16(b, off + 28);
+          files[name] = { method: method, data: b.subarray(start, start + size) };
+          p += 46 + nLen + eLen + cLen;
+        }
+        return files;
+      }
+      function zipText(files, name) {
+        var f = files[name];
+        if (!f) return Promise.resolve(null);
+        if (f.method === 0) return Promise.resolve(new TextDecoder("utf-8").decode(f.data));
+        var stream = new Blob([f.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return new Response(stream).text();
+      }
+      function xmlDoc(text) { return new DOMParser().parseFromString(text, "application/xml"); }
+      function colIndex(ref) {
+        var m = String(ref || "").match(/^[A-Z]+/), n = 0;
+        if (!m) return -1;
+        for (var i = 0; i < m[0].length; i++) n = n * 26 + (m[0].charCodeAt(i) - 64);
+        return n - 1;
+      }
+      function readXlsx(buf, fileName) {
+        if (!window.DecompressionStream || !window.Response || !window.TextDecoder) {
+          return Promise.reject(new Error("this browser can't read Excel files. Save each sheet as CSV and load those"));
+        }
+        var files = unzipEntries(buf);
+        return Promise.all([zipText(files, "xl/workbook.xml"), zipText(files, "xl/_rels/workbook.xml.rels"), zipText(files, "xl/sharedStrings.xml")]).then(function (t) {
+          if (!t[0]) throw new Error("not an Excel workbook");
+          var shared = [], rels = {}, i;
+          if (t[2]) {
+            var si = xmlDoc(t[2]).getElementsByTagName("si");
+            for (i = 0; i < si.length; i++) {
+              var ts = si[i].getElementsByTagName("t"), s = "";
+              for (var k = 0; k < ts.length; k++) s += ts[k].textContent;
+              shared.push(s);
+            }
+          }
+          var relEls = xmlDoc(t[1] || "<r/>").getElementsByTagName("Relationship");
+          for (i = 0; i < relEls.length; i++) rels[relEls[i].getAttribute("Id")] = relEls[i].getAttribute("Target");
+          var sheets = xmlDoc(t[0]).getElementsByTagName("sheet"), jobs = [];
+          for (i = 0; i < sheets.length; i++) {
+            (function (sh) {
+              var target = rels[sh.getAttribute("r:id")] || "";
+              var path = target.charAt(0) === "/" ? target.substring(1) : "xl/" + target;
+              jobs.push(zipText(files, path).then(function (xml) {
+                var rows = [];
+                if (!xml) return null;
+                var rEls = xmlDoc(xml).getElementsByTagName("row");
+                for (var r = 0; r < rEls.length; r++) {
+                  var cells = rEls[r].getElementsByTagName("c"), row = [];
+                  for (var c = 0; c < cells.length; c++) {
+                    var cell = cells[c], type = cell.getAttribute("t"), idx = colIndex(cell.getAttribute("r"));
+                    if (idx < 0) idx = row.length;
+                    var vEl = cell.getElementsByTagName("v")[0], val = "";
+                    if (type === "s") val = vEl ? (shared[Number(vEl.textContent)] || "") : "";
+                    else if (type === "inlineStr") { var tEls = cell.getElementsByTagName("t"); for (var q = 0; q < tEls.length; q++) val += tEls[q].textContent; }
+                    else if (type === "b") val = vEl && vEl.textContent === "1" ? "Yes" : "No";
+                    else val = vEl ? vEl.textContent : "";
+                    while (row.length < idx) row.push("");
+                    row[idx] = String(val).trim();
+                  }
+                  var any = false; for (var z = 0; z < row.length; z++) { if (row[z] !== "") { any = true; break; } }
+                  if (any) rows.push(row);
+                }
+                return { source: fileName + " › " + sh.getAttribute("name"), sheet: sh.getAttribute("name"), rows: rows };
+              }));
+            })(sheets[i]);
+          }
+          return Promise.all(jobs);
+        });
+      }
+
+      function readFileAs(file, asText) {
+        return new Promise(function (resolve, reject) {
+          var r = new FileReader();
+          r.onload = function () { resolve(r.result); };
+          r.onerror = function () { reject(new Error("could not read the file")); };
+          if (asText) r.readAsText(file); else r.readAsArrayBuffer(file);
+        });
+      }
+
+      function bulkAddFiles(fileList) {
+        var jobs = [];
+        bulk.busy = true;
+        renderBulkModal();
+        for (var i = 0; i < fileList.length; i++) {
+          (function (f) {
+            var isXlsx = /\.xlsx$/i.test(f.name);
+            if (!isXlsx && !/\.csv$/i.test(f.name)) {
+              bulk.errors.push(f.name + ": not a CSV or Excel (.xlsx) file" + (/\.xls$/i.test(f.name) ? ". Save it as .xlsx or CSV first" : ""));
+              return;
+            }
+            jobs.push(readFileAs(f, !isXlsx).then(function (data) {
+              return isXlsx ? readXlsx(data, f.name) : [{ source: f.name, sheet: "", rows: parseCsvRows(data) }];
+            }).then(function (tables) {
+              for (var t = 0; t < tables.length; t++) {
+                var tb = tables[t];
+                if (!tb || tb.rows.length === 0) continue;
+                tb.headers = tb.rows[0];
+                tb.records = rowsToRecords(tb.rows);
+                var spec = identifyTable(tb.headers, tb.sheet || f.name);
+                if (!spec) { bulk.other.push(tb.source + ": not recognised as the Asset Register or Asset Requests (check the column headers)"); continue; }
+                var checked = checkTable(spec, tb), prev = bulk.found[spec.key];
+                if (!prev || (!prev.ready && checked.ready)) {
+                  if (prev) bulk.other.push(prev.source + ": not used, " + checked.source + " has every required column");
+                  bulk.found[spec.key] = checked;
+                } else bulk.other.push(tb.source + ": another " + spec.label + " (not used; " + prev.source + " is)");
+              }
+            }, function (err) {
+              bulk.errors.push(f.name + ": " + (err && err.message ? err.message : "could not be read"));
+            }));
+          })(fileList[i]);
+        }
+        Promise.all(jobs).then(function () { bulk.busy = false; renderBulkModal(); });
+      }
+
+      function openBulkModal() {
+        bulk = { found: {}, other: [], errors: [], busy: false };
+        document.getElementById("modalTitle").textContent = "Bulk load asset data (CSV or Excel)";
+        document.querySelector(".modal-card").style.maxWidth = "860px";
+        renderBulkModal();
+        document.getElementById("modalBackdrop").classList.add("open");
+      }
+
+      function renderBulkModal() {
+        var h = '<p style="font-size:13px;margin-bottom:10px">A full load needs <strong>both files below</strong>, each with every required column. Pick CSV files, or one Excel workbook with a sheet for each (you can pick several files at once). The page works out which is which from the column headers. SharePoint list exports work as they are.</p>';
+        h += '<table class="data-table" style="width:100%;font-size:12.5px;margin-bottom:12px"><thead><tr><th>Required file</th><th>Required columns</th><th>Status</th></tr></thead><tbody>';
+        var readyCount = 0, missing = [];
+        for (var i = 0; i < BULK_FILES.length; i++) {
+          var spec = BULK_FILES[i], req = [], res = bulk.found[spec.key], status;
+          for (var c = 0; c < spec.columns.length; c++) { if (spec.columns[c].required) req.push(spec.columns[c].name); }
+          if (!res) { status = '<span style="color:#B3261E;font-weight:700">Missing</span>'; missing.push(spec.label); }
+          else if (!res.ready) { status = '<span style="color:#B3261E;font-weight:700">Can\'t load</span><br>' + esc(res.source) + '<br>Missing: ' + esc(res.missingCols.join(", ")); missing.push(spec.label); }
+          else {
+            readyCount++;
+            status = '<span style="color:#1E7B34;font-weight:700">Ready: ' + res.rows + ' row' + (res.rows === 1 ? '' : 's') + '</span><br>' + esc(res.source);
+            var warn = [];
+            if (res.blanks.length) warn.push("Blank required values: " + res.blanks.join("; "));
+            if (res.badChoices.length) warn.push("Not one of the list's choices: " + res.badChoices.join("; "));
+            if (res.dupes.length) warn.push("Duplicates: " + res.dupes.join("; "));
+            if (warn.length) status += '<div style="color:#8A5A00;margin-top:4px">' + esc(warn.join(" · ")) + '</div>';
+          }
+          h += '<tr><td><strong>' + esc(spec.label) + '</strong><br><button type="button" class="btn btn-secondary btn-sm" style="margin-top:4px" data-bulk-template="' + spec.key + '">Blank template</button></td><td>' + esc(req.join(", ")) + '</td><td>' + status + '</td></tr>';
+        }
+        h += '</tbody></table>';
+        var notes = bulk.errors.concat(bulk.other);
+        if (notes.length) h += '<ul style="font-size:12px;color:#8A5A00;margin:0 0 10px 18px">' + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("") + '</ul>';
+        h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">';
+        h += '<label class="btn btn-secondary btn-sm" for="bulkFileInput">Choose files…</label><input type="file" id="bulkFileInput" multiple accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;" />';
+        if (bulk.busy) h += '<span style="font-size:12px">Reading…</span>';
+        else if (readyCount) {
+          var label = missing.length ? "Load " + BULK_FILES.filter(function (s) { return bulk.found[s.key] && bulk.found[s.key].ready; }).map(function (s) { return s.label; }).join(" and ") + " only" : "Load both files";
+          h += '<button type="button" class="btn btn-primary btn-sm" id="btnBulkConfirm">' + esc(label) + '</button>';
+        }
+        h += '</div>';
+        if (!bulk.busy && readyCount && missing.length) h += '<p style="font-size:12px;color:#8A5A00;margin-top:8px">' + esc(missing.join(" and ")) + ' not loaded: what this browser already has for it stays as it is.</p>';
+        h += '<p style="font-size:11.5px;color:#5F6B7A;margin-top:10px">This only changes the page in this browser. To change what everyone sees, update the Asset Register and Asset Requests lists in SharePoint; flow P1 republishes this page on weekdays at 06:30 and 12:30.</p>';
+        document.getElementById("modalBody").innerHTML = h;
+      }
+
+      function bulkConfirm() {
+        var a = bulk.found.assets, r = bulk.found.requests, loaded = [];
+        if (a && a.ready) { state.assets = a.records.map(mapAssetRecord); loaded.push(a.rows + " assets"); }
+        if (r && r.ready) { state.requests = r.records.map(mapRequestRecord); loaded.push(r.rows + " requests"); }
+        if (!loaded.length) return;
+        persistToStorage("saved", a && a.ready ? a.source : null, r && r.ready ? r.source : null);
+        closeModal();
+        render();
+        showToast("Loaded " + loaded.join(" and ") + " (saved in this browser).");
+      }
+
+      function downloadBulkTemplate(key) {
+        var spec = BULK_FILES[key === "requests" ? 1 : 0];
+        var cols = spec.columns.map(function (c) { return c.name; });
+        var blob = new Blob(["\uFEFF" + cols.join(",") + "\r\n"], { type: "text/csv;charset=utf-8;" });
+        var link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = spec.template;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
 
       /* --------------------------------------------------------------------
          8. BOOTSTRAP & OPTIONAL SITEASSETS AUTO-CSV CHECK

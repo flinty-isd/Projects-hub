@@ -91,6 +91,16 @@ Whatever they upload is replaced at the next flow run, so treat a manual upload 
   and says so. To send people to the real Asset Requests form, set `REQUEST_FORM_URL` in the
   template to the list's New form link before uploading it.
 - **London** is a port location in the asset portal and in both asset lists.
+- **Asset portal bulk load.** *+ Bulk load (CSV / Excel)* replaces the single-file CSV buttons.
+  It lists the two required files (Asset Register, Asset Requests) and their required columns,
+  with a blank template for each. Pick CSV files or one Excel workbook (.xlsx) with a sheet for
+  each, several at once. The page works out which file is which from its headers (SharePoint
+  list exports work as they are), then shows each file as Missing, Can't load (required columns
+  missing) or Ready, with warnings for blank required values, values that aren't one of the
+  list's choices, and duplicate asset tags or request IDs. It only loads files that are Ready,
+  and says when one of the two is not being loaded. Like every in-page load, it only changes the
+  page in that browser; the lists stay the source for everyone. Excel needs a current browser
+  (Edge, Chrome, Firefox, Safari 16.4+); older ones are told to save the sheets as CSV.
 - **SAM permissions** come from a CSV export (`latest-permissions-report.csv`), not a list, so
   P3 can't read them. Seed them once: open the published governance page, load the SAM CSV,
   press **Save Snapshot HTML** and upload that file over the published page. P3 carries those
