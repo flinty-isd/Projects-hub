@@ -51,7 +51,7 @@ see and edit only their own items (flow 10).
 **Decision Log:** Title (DL001…), Category (InfoPath | File share | Access),
 Decision, DecidedBy, DecisionDate, Rationale.
 
-## Flows (solution 1.10.0.0)
+## Flows (solution 1.11.0.0)
 
 | Flow | Trigger | Does |
 |---|---|---|
@@ -62,7 +62,7 @@ Decision, DecidedBy, DecisionDate, Rationale.
 | 06 Quarterly privileged role review | monthly, acts Jan/Apr/Jul/Oct | InfoSec confirms SharePoint Administrator is PIM-eligible only; logs to Access Review Log |
 | 07 Monthly site owner digest | monthly, 1st, 08:00 | one email per owner: one-owner sites, sharing on or unconfirmed, no label, guests ending in 30 days or awaiting decision, open access requests; all-clear otherwise; notify only; off until OwnerDigestEnabled = Yes |
 | 08 Urgent site alerts | Site Register item created or changed | immediate email to owners and service owner when a site becomes Orphaned - owner inactive, or is Highly Confidential with sharing not Disabled (InfoSec copied); once per issue via UrgentAlertKey; off until UrgentAlertsEnabled = Yes |
-| 10 Page creation request | called by the Page Request app (Power Apps V2, request ID) | runs as the requester: checks the site is Active in the Site Register, the content owner is an enabled member, and the requester can edit Site Pages; copies a brand centre template (Standard page, Policy or procedure, Team or department, Project page) into a draft page and checks it in; never publishes. Off until PageCreationEnabled = Yes |
+| 10 Page creation request | Page Requests item created or changed with RequestStatus Submitted (every 5 minutes) | runs as the flow owner (site collection admin on sites that take requests): checks the site is Active in the Site Register, the content owner is an enabled member, and looks up whether the requester (Created By) can edit Site Pages; copies a brand centre template (Standard page, Policy or procedure, Team or department, Project page) into a draft page and checks it in; never publishes. Back to Submitted runs it again. Off until PageCreationEnabled = Yes |
 
 Every flow runs inside a main scope: an error no step handles sends a high-importance
 *Flow failed* email (run link and failed steps) to IT Operations, the service owner and the support
@@ -83,6 +83,7 @@ policies, not flows (see pid-rules.md §7). Flow 04 was retired 25/10/2026.
 | Group change didn't happen | group synced from AD (DEP003) | group source in Entra | Service Desk changes it on-premises |
 | Owner says site went read-only | SAM attestation not completed and enforcement on | SAM attestation report | owner attests; service owner restores if within policy |
 | SAM ownership alert | fewer than 2 owners (owner left or disabled) | Entra account; Site Register | service owner names a replacement via request |
+| Page request *Failed*: "could not read the requester's rights" | flow owner isn't site collection admin on that site (flow 10) | support email; site's admins | IT Ops adds it (DEPLOY-AND-TEST 2.1c), then sets the request back to Submitted |
 | Flow stops with a connection error | named owner's connection expired or owner left | flow connections | backup owner re-authenticates; never a shared account |
 
 The runbook's last output line is `###RESULT###{json}` with Status, SiteUrl,

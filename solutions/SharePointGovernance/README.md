@@ -16,7 +16,7 @@ ended with the migration and are not included.
 | 06 | [Quarterly privileged role review](powerautomate/flows/06-Access-Recertification.json) | Monthly, 1st, 07:00 (acts Jan/Apr/Jul/Oct, or any month with `PrivilegedReviewAnyMonth`) | InfoSec reviews every SharePoint Administrator assignment by person: permanent, time-bound, PIM activation or eligible. Evidence logged; a rejection goes to IT Ops to remediate and record closure | PID v4.2 8.4, D-GSA-08 |
 | 07 | [Monthly site owner digest](powerautomate/flows/07-Owner-Digest.json) | Monthly, 1st, 08:00 | One email per site owner: sites with one owner, sharing on or unconfirmed, no sensitivity label, guests ending in 30 days or awaiting their decision, open access requests; all clear when nothing is outstanding. Notify only. Off until `OwnerDigestEnabled` = Yes | PID v4.2 8.4, G-11 |
 | 08 | [Urgent site alerts](powerautomate/flows/08-Urgent-Site-Alerts.json) | Site Register items created or changed (runs one at a time) | Immediate email to owners and service owner when a site becomes *Orphaned - owner inactive*, or is Highly Confidential with external sharing on (InfoSec copied). The alert is claimed in `UrgentAlertKey` before sending, so it goes once; a failed send is marked *SEND FAILED* and support told. Off until `UrgentAlertsEnabled` = Yes | PID v4.2 8.4, G-11 |
-| 10 | [Page creation request](powerautomate/flows/10-Page-Creation.json) | *Create page* in the [Page Request app](pages/Page-Request-App.md) (runs as the requester) | New pages on governed sites start from the approved brand centre templates (Standard page, Policy or procedure, Team or department, Project page), only on Active sites in the Site Register, with a named, internal content owner and a review date. The page is created with the **requester's own** SharePoint rights and left as a draft for the owner to publish. Off until `PageCreationEnabled` = Yes | PID v4.2 8.4 (ownership), G-10 |
+| 10 | [Page creation request](powerautomate/flows/10-Page-Creation.json) | A Page Requests item saved as *Submitted* (checked every 5 minutes; from the list or the optional [Page Request app](pages/Page-Request-App.md)) | New pages on governed sites start from the approved brand centre templates (Standard page, Policy or procedure, Team or department, Project page), only on Active sites in the Site Register, with a named, internal content owner and a review date. The flow checks the requester (the item's Created By) can add and edit pages on the site, creates the page as the flow owner and leaves it as a draft for the owner to publish. Off until `PageCreationEnabled` = Yes | PID v4.2 8.4 (ownership), G-10 |
 
 **There is no flow 09 in this solution.** Two drafts used the number on
 unmerged branches (page review reminder, RAID escalation); neither shipped.
@@ -199,8 +199,8 @@ one person's address: approvals still reach someone during absences.
 6. Turn the flows on in this order: 03 and 06 (sites), then 01 and 02
    (access), then 05, then 07 and 08 (their switches stay No until tested),
    then 10 (`PageCreationEnabled` stays No until the brand centre templates
-   are checked and T30–T35 pass; build the
-   [Page Request app](pages/Page-Request-App.md) after importing).
+   are checked and T30–T35 pass; requesters use the Page Requests list, or
+   the optional [Page Request app](pages/Page-Request-App.md)).
    The full step-by-step deployment and test script is
    [`DEPLOY-AND-TEST.md`](DEPLOY-AND-TEST.md).
 7. **Ownership**: hand the flows and their connections to the SharePoint
@@ -226,11 +226,8 @@ This writes `solutions/SharePointGovernance/dist/SharePointGovernance_<version>.
 1. Go to [make.powerautomate.com](https://make.powerautomate.com) and pick
    the BAU environment (top right). Use a dev or test environment first.
 2. **Solutions → Import solution → Browse**, choose the .zip, **Next**.
-3. **Connections**: for each of the six connection references, pick the
-   connection you created in step 2 of Deploying. *SharePoint (requester's
-   own, flow 10)* also takes the flow owner's SharePoint connection here:
-   at run time the person using the Page Request app supplies their own
-   (check flow 10's **Run only users** after import).
+3. **Connections**: for each of the five connection references, pick the
+   connection you created in step 2 of Deploying.
 4. **Environment variables**: none is mandatory at import, so you can leave
    the boxes on this screen empty. After the import, open the solution →
    **Environment variables**, where each is listed by its title, and set the
@@ -303,15 +300,18 @@ every future build includes it.
   emails the service owner and IT Ops the job ID, errors and steps done. The
   Automation connector inputs follow the connector's documented names;
   confirm the action in the designer after the first import.
-- **Page creation (flow 10)** runs as two identities. The flow owner's
-  SharePoint connection reads and updates the Page Requests item and checks
-  the Site Register. The **requester's own** connection (a run-only user
-  connection from the Page Request app) proves the request is theirs
-  (item-level security), checks they can add and edit items in the target
-  site's Site Pages, reads the template from the brand centre and creates
-  the page. So SharePoint enforces who may add pages where, and the flow
-  owner gets no rights on target sites. The request is claimed with an ETag
-  check (*Processing*), so a double tap creates one page. The page is a
+- **Page creation (flow 10)** starts by itself when a Page Requests item is
+  saved as *Submitted*, and runs as the flow owner. The requester is the
+  item's *Created By*, which SharePoint sets, so it can't be faked from the
+  form. The flow checks the Site Register, the content owner (Graph) and the
+  requester's own rights on the target site's Site Pages (a SharePoint
+  permissions lookup), then reads the template from the brand centre and
+  creates the page. So the **flow owner needs Full Control on each site that
+  takes page requests** (site collection administrator, added by IT
+  Operations); without it the request is marked *Failed* and support is told.
+  The request is claimed with an ETag check (*Processing*), so two saves close
+  together create one page, and the flow's own status changes never start a
+  run. Setting a request back to *Submitted* runs it again. The page is a
   checked-in draft; nothing is published. `[[PageOwner]]`,
   `[[NextReviewDue]]`, `[[SiteTitle]]` and `[[Department]]` in a template are
   filled in. Templates live in the brand centre's `SitePages/Templates`
