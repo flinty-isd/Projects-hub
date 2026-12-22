@@ -3,6 +3,7 @@
 Writes docs/:
   AT-Reporting-Assistant-Overview.docx   overview, design and deployment guide
   AT-Reporting-Assistant-Briefing.pptx   stakeholder slide deck
+  AT-Reporting-Assistant-Briefing.docx   the same briefing as an editable Word document
   agent-architecture.png                 the diagram used in the Word document
 
     python tools/build_agent_docs.py
@@ -217,20 +218,18 @@ def bullets(doc, items, style="List Bullet"):
             p.add_run(it)
 
 
-def build_docx(path, png):
+def new_document(header_text):
+    """A4 Word document in the house style, with a running header and a page-numbered footer."""
     doc = Document()
     st = doc.styles
     st["Normal"].font.name = "Calibri"; st["Normal"].font.size = Pt(11)
     st["Normal"].element.rPr.rFonts.set(qn("w:eastAsia"), "Calibri")
     for name, size in (("Heading 1", 16), ("Heading 2", 13), ("Title", 28)):
         s = st[name]; s.font.name = "Calibri"; s.font.size = Pt(size); s.font.color.rgb = RGBColor.from_string(NAVY)
-        s.element.rPr.rFonts.set(qn("w:asciiTheme"), "") if False else None
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Cm(21), Cm(29.7)
     sec.left_margin = sec.right_margin = Cm(2.2); sec.top_margin = sec.bottom_margin = Cm(2)
-
-    # header / footer
-    hp = sec.header.paragraphs[0]; hp.text = "AT Reporting assistant: overview, design and deployment"
+    hp = sec.header.paragraphs[0]; hp.text = header_text
     hp.runs[0].font.size = Pt(8); hp.runs[0].font.color.rgb = RGBColor.from_string(SLATE)
     fp = sec.footer.paragraphs[0]; fp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     r = fp.add_run(f"Version {VERSION} · {DATE} · Page "); r.font.size = Pt(8)
@@ -241,6 +240,11 @@ def build_docx(path, png):
         else:
             e = OxmlElement("w:instrText"); e.set(qn("xml:space"), "preserve"); e.text = txt; run._r.append(e)
     sec.different_first_page_header_footer = True
+    return doc
+
+
+def build_docx(path, png):
+    doc = new_document("AT Reporting assistant: overview, design and deployment")
 
     # cover
     doc.add_picture(str(LOGO), width=Cm(7))
@@ -400,6 +404,140 @@ def build_docx(path, png):
 
 
 # ------------------------------------------------------------------ PowerPoint
+# Speaker notes, shared by the deck and its Word version.
+NOTES = {
+    1: "Purpose: explain what the AT Reporting assistant is, how it keeps the AT data safe, and ask for agreement to pilot it in a test environment.",
+    2: "The Reporting Centre solved the viewing side and gave us one import route. The remaining friction is preparing correct data; that's what the agent addresses.",
+    3: "Six everyday jobs. Every answer comes from the live lists; every change is previewed and confirmed before it is imported.",
+    4: "The agent never writes to the lists directly. AT3 drops a file in AT CSV Drop and the existing import flow AT1 does the rest, so agent imports and manual uploads get the same checks, audit row and email.",
+    6: "Rules are in the instructions; the important ones are also enforced by design: only AT1 and AT3 can write, nothing can delete, and AT3 can only add files to AT CSV Drop. Tests in the repository check this.",
+    7: "Illustrative conversation; the preview text is the real format produced by the preview tool.",
+    11: "With these agreed, the pilot can be deployed to the test environment and run with two or three AT users.",
+}
+V5_FOUND = ["Utilisation recorded as 8,500%", "A variance that didn't add up", "Category and status swapped",
+            "Blockers with no owner or due date", "An audit run marked Success with 0 records", "A board pack with no output, and a duplicated file"]
+IN_PLACE = ["AT Reporting Centre: a live dashboard on 8 SharePoint lists", "CSV templates and data quality checks",
+            "Flow AT1: drop a CSV, it is imported by key"]
+CHAT = [("You", "Close BLK-002 and add the GPS dropouts blocker for block 7, owner Yard Ops, due 31 Jan, High."),
+        ("Agent", "AT Blockers: 1 to add, 1 to update, 0 unchanged. Nothing is deleted.\n+ BLK-004: new\n~ BLK-002: Status \"Open\" -> \"Closed\"\nImport this?"),
+        ("You", "Yes"),
+        ("Agent", "Submitted. The import runs within about 5 minutes and you'll get an email.")]
+NEXT = ["AT3 saves the confirmed CSV in AT CSV Drop", "Flow AT1 adds or updates by key", "The file shows Imported and a summary",
+        "AT Audit Evidence records who asked", "The requester and AT owner get an email"]
+CONTROLS = ["Requester taken from sign-in (System.User.Email), not chat", "Named on the file, in AT Audit Evidence and in the email",
+            "Agent can't delete or record approvals", "Approvals stay on AT Decisions, by its permissions",
+            "Import switch (ATImportEnabled) stops all imports", "Owner mailbox sees every import and failure"]
+
+
+def build_briefing_docx(path, png):
+    """The briefing deck as an editable Word document: one section per slide, with its speaker notes."""
+    doc = new_document("AT Reporting assistant: briefing and pilot proposal")
+
+    def slide(n, kicker, title):
+        if n > 1:
+            doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+        p = doc.add_paragraph(); r = p.add_run(f"SLIDE {n} · {kicker.upper()}")
+        r.bold = True; r.font.size = Pt(9); r.font.color.rgb = RGBColor.from_string(CYAN)
+        p.paragraph_format.space_after = Pt(0)
+        doc.add_heading(title, 1)
+
+    def speaker_notes(n):
+        if n in NOTES:
+            t = doc.add_table(rows=1, cols=1); t.style = "Table Grid"
+            c = t.rows[0].cells[0]; shade(c, LIGHT)
+            c.text = ""; p = c.paragraphs[0]
+            r = p.add_run("Speaker notes: "); r.bold = True; r.font.size = Pt(10); r.font.color.rgb = RGBColor.from_string(SLATE)
+            r = p.add_run(NOTES[n]); r.font.size = Pt(10); r.font.color.rgb = RGBColor.from_string(SLATE)
+            set_widths(t, [16.6])
+
+    # 1 title
+    doc.add_picture(str(LOGO), width=Cm(7))
+    for _ in range(4):
+        doc.add_paragraph()
+    p = doc.add_paragraph(style="Title"); p.add_run("AT Reporting assistant")
+    p = doc.add_paragraph(); r = p.add_run("A Copilot agent for the Autonomous Trucks reporting lists")
+    r.font.size = Pt(16); r.font.color.rgb = RGBColor.from_string(CYAN)
+    p = doc.add_paragraph(); r = p.add_run(f"Briefing and pilot proposal · {DATE}"); r.font.size = Pt(13)
+    p = doc.add_paragraph(); r = p.add_run(STATUS); r.font.size = Pt(11); r.font.color.rgb = RGBColor.from_string(SLATE)
+    for _ in range(8):
+        doc.add_paragraph()
+    p = doc.add_paragraph(); r = p.add_run("Word version of the 11-slide briefing deck (AT-Reporting-Assistant-Briefing.pptx), "
+                                           "one section per slide, with the speaker notes.")
+    r.italic = True; r.font.size = Pt(10); r.font.color.rgb = RGBColor.from_string(SLATE)
+    speaker_notes(1)
+
+    slide(2, "Why", "Getting good AT data in is still manual")
+    doc.add_heading("What the v5 review found", 2); bullets(doc, V5_FOUND)
+    doc.add_heading("What's in place now", 2); bullets(doc, IN_PLACE)
+    doc.add_paragraph("Still left: people need to know the columns, keys and formats, and want mistakes caught before they reach the lists.")
+    speaker_notes(2)
+
+    slide(3, "What it does", "Chat in Teams or Microsoft 365 Copilot")
+    table(doc, ["Job", "Example request"], [("Ask", "\"How many containers did we move last week, against target?\""),
+                                            ("Spot problems", "\"Show open High blockers\""),
+                                            ("Update", "\"Add a blocker: GPS dropouts on block 7, owner Yard Ops\""),
+                                            ("Check", "\"Check my AT CSV before I import it\""),
+                                            ("Follow up", "\"Did my import work?\""),
+                                            ("Report", "\"Write the weekly update\"")], [4, 12.6])
+    speaker_notes(3)
+
+    slide(4, "How it works", "One agent, four tools, one write path")
+    doc.add_picture(str(png), width=Cm(16.5))
+    doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    bullets(doc, ["The person chats with the AT Reporting assistant in Teams or Microsoft 365 Copilot.",
+                  "AT5 Snapshot and AT2 Preview read the eight AT lists; AT4 Import status reads AT CSV Drop.",
+                  "AT3 Submit, after a yes, saves a new file in AT CSV Drop; flow AT1 adds or updates the lists by key.",
+                  "AT1 writes an AT Audit Evidence row and emails the requester and the AT owner."])
+    speaker_notes(4)
+
+    slide(5, "Tools", "The agent's tools are Power Automate flows")
+    table(doc, ["Flow", "Tool", "What it does", "Access"], TOOLS, [1.5, 2.8, 9.3, 3.0])
+    doc.add_paragraph("All in the HPUK AT Reporting Centre solution (1.1.0.0) with flow AT1; built from the list schema and checked in CI.")
+
+    slide(6, "Safeguards", "Built to keep the data right")
+    bullets(doc, RULES)
+    speaker_notes(6)
+
+    slide(7, "Preview, then yes", "Every change is shown before it happens")
+    doc.add_heading("Example conversation", 2)
+    t = doc.add_table(rows=0, cols=2); t.style = "Table Grid"
+    for who, msg in CHAT:
+        c = t.add_row().cells
+        cell_text(c[0], who, True, "FFFFFF"); shade(c[0], NAVY if who == "Agent" else CYAN)
+        c[1].text = ""
+        for j, ln in enumerate(msg.split("\n")):
+            para = c[1].paragraphs[0] if j == 0 else c[1].add_paragraph()
+            para.paragraph_format.space_after = Pt(1)
+            para.add_run(ln).font.size = Pt(10)
+    set_widths(t, [2.2, 14.4])
+    doc.add_paragraph()
+    doc.add_heading("What happens next", 2)
+    numbered(doc, NEXT)
+    doc.add_paragraph("Ask \"Did my import work?\" any time.")
+    speaker_notes(7)
+
+    slide(8, "Security", "Who can do what")
+    doc.add_heading("The key point", 2)
+    p = doc.add_paragraph()
+    r = p.add_run("The tools run on the flows' service account, not the user's account. So anyone who can use the agent can read all "
+                  "AT lists and submit imports. Control: share the agent only with the AT reporting group.")
+    r.bold = True; r.font.color.rgb = RGBColor.from_string(RED)
+    doc.add_heading("Controls in place", 2)
+    bullets(doc, CONTROLS)
+
+    slide(9, "Plan", "Rollout: test environment first")
+    numbered(doc, STEPS)
+    doc.add_paragraph("Tests: T13–T19 (import flow) and C1–C9 (agent) in DEPLOY-AND-TEST.md and copilot/README.md.")
+
+    slide(10, "Risks", "Risks and mitigations")
+    table(doc, ["Risk", "Rating", "Mitigation"], RISKS, [4.4, 1.8, 10.4])
+
+    slide(11, "Ask", "Decisions requested")
+    numbered(doc, DECISIONS)
+    speaker_notes(11)
+    doc.save(path)
+
+
 def rgb(h):
     return PRGB.from_string(h)
 
@@ -474,7 +612,7 @@ def build_pptx(path):
     text(s, 0.6, 2.2, 12, 1.1, "AT Reporting assistant", 48, True, "FFFFFF")
     text(s, 0.6, 3.3, 12, 0.7, "A Copilot agent for the Autonomous Trucks reporting lists", 24, False, CYAN)
     text(s, 0.6, 5.5, 12, 0.9, [f"Briefing and pilot proposal · {DATE}", STATUS], 16, False, "FFFFFF")
-    notes(s, "Purpose: explain what the AT Reporting assistant is, how it keeps the AT data safe, and ask for agreement to pilot it in a test environment.")
+    notes(s, NOTES[1])
 
     # 2 the problem
     s = base("Getting good AT data in is still manual", "Why", 2)
@@ -485,7 +623,7 @@ def build_pptx(path):
         "• AT Reporting Centre: a live dashboard on 8 SharePoint lists", "• CSV templates and data quality checks",
         "• Flow AT1: drop a CSV, it is imported by key", "", "Still left: people need to know the columns, keys and formats,",
         "and want mistakes caught before they reach the lists."], fill="E6F3FB", title_size=22, body_size=18)
-    notes(s, "The Reporting Centre solved the viewing side and gave us one import route. The remaining friction is preparing correct data; that's what the agent addresses.")
+    notes(s, NOTES[2])
 
     # 3 what it does
     s = base("Chat in Teams or Microsoft 365 Copilot", "What it does", 3)
@@ -495,7 +633,7 @@ def build_pptx(path):
     for i, (t, b) in enumerate(items):
         x = 0.6 + (i % 3) * 4.1; y = 1.8 + (i // 3) * 2.45
         card(s, x, y, 3.85, 2.2, t, b, fill=LIGHT if i % 2 == 0 else "E6F3FB", title_size=24, body_size=19)
-    notes(s, "Six everyday jobs. Every answer comes from the live lists; every change is previewed and confirmed before it is imported.")
+    notes(s, NOTES[3])
 
     # 4 how it works (native diagram)
     s = base("One agent, four tools, one write path", "How it works", 4)
@@ -522,7 +660,7 @@ def build_pptx(path):
     arrow(s, 8.0, 2.22, 8.7, 2.22); arrow(s, 8.0, 3.42, 8.7, 2.6)
     arrow(s, 8.0, 4.62, 8.7, 4.62); arrow(s, 8.0, 5.82, 8.7, 4.95)
     arrow(s, 10.6, 4.62, 10.9, 4.62); arrow(s, 11.85, 4.15, 11.85, 2.8, CYAN); arrow(s, 11.85, 5.1, 11.85, 5.55)
-    notes(s, "The agent never writes to the lists directly. AT3 drops a file in AT CSV Drop and the existing import flow AT1 does the rest, so agent imports and manual uploads get the same checks, audit row and email.")
+    notes(s, NOTES[4])
 
     # 5 tools
     s = base("The agent's tools are Power Automate flows", "Tools", 5)
@@ -537,7 +675,7 @@ def build_pptx(path):
     for i, (t, b) in enumerate(RULES):
         x = 0.6 + (i % 3) * 4.1; y = 1.8 + (i // 3) * 2.45
         card(s, x, y, 3.85, 2.25, t, b, fill=LIGHT, title_size=19, body_size=15)
-    notes(s, "Rules are in the instructions; the important ones are also enforced by design: only AT1 and AT3 can write, nothing can delete, and AT3 can only add files to AT CSV Drop. Tests in the repository check this.")
+    notes(s, NOTES[6])
 
     # 7 preview example
     s = base("Every change is shown before it happens", "Preview, then yes", 7)
@@ -560,7 +698,7 @@ def build_pptx(path):
     card(s, 8.4, 1.8, 4.35, 4.7, "What happens next", ["1. AT3 saves the confirmed CSV in AT CSV Drop", "2. Flow AT1 adds or updates by key",
                                                        "3. The file shows Imported and a summary", "4. AT Audit Evidence records who asked",
                                                        "5. The requester and AT owner get an email", "", "Ask \"Did my import work?\" any time."], title_size=22, body_size=17)
-    notes(s, "Illustrative conversation; the preview text is the real format produced by the preview tool.")
+    notes(s, NOTES[7])
 
     # 8 security
     s = base("Who can do what", "Security", 8)
@@ -609,7 +747,7 @@ def build_pptx(path):
         rect(s, 0.6, y, 0.7, 0.7, CYAN)
         text(s, 0.6, y, 0.7, 0.7, str(i + 1), 22, True, "FFFFFF", PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE)
         text(s, 1.55, y, 11.2, 0.7, d_, 19, False, NAVY, anchor=MSO_ANCHOR.MIDDLE)
-    notes(s, "With these agreed, the pilot can be deployed to the test environment and run with two or three AT users.")
+    notes(s, NOTES[11])
     prs.save(path)
 
 
@@ -619,7 +757,8 @@ def main():
     diagram_png(png)
     build_docx(OUT / "AT-Reporting-Assistant-Overview.docx", png)
     build_pptx(OUT / "AT-Reporting-Assistant-Briefing.pptx")
-    print("wrote docs/AT-Reporting-Assistant-Overview.docx, docs/AT-Reporting-Assistant-Briefing.pptx, docs/agent-architecture.png")
+    build_briefing_docx(OUT / "AT-Reporting-Assistant-Briefing.docx", png)
+    print("wrote docs/AT-Reporting-Assistant-Overview.docx, docs/AT-Reporting-Assistant-Briefing.pptx, docs/AT-Reporting-Assistant-Briefing.docx, docs/agent-architecture.png")
 
 
 if __name__ == "__main__":
