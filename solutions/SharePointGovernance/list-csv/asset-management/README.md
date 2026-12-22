@@ -40,7 +40,7 @@ One row per IT or operational asset. Flow P1 publishes it to the Asset Managemen
 |---|---|---|---|---|---|
 | `AssetTag` | Single line of text | Asset tag | Yes |  | index it |
 | `Category` | Choice |  | Yes | Hardware, Mobile, Network, Port Equipment, Software |  |
-| `PortLocation` | Choice | Port location | Yes | Felixstowe, Harwich, Thamesport, Corporate |  |
+| `PortLocation` | Choice | Port location | Yes | Felixstowe, Harwich, Thamesport, London, Corporate |  |
 | `AssignedOwner` | Single line of text | Assigned owner / custodian |  |  |  |
 | `LifecycleStatus` | Choice | Lifecycle status | Yes | In Stock, Deployed, Maintenance, Pending Disposal, Retired; default In Stock |  |
 | `WarrantyExpiry` | Date and time (date only) | Warranty expiry |  |  |  |
@@ -58,7 +58,7 @@ Asset service requests with their SLA date. Flow P1 publishes them to the Asset 
 |---|---|---|---|---|---|
 | `RequestID` | Single line of text | Request ID | Yes |  |  |
 | `RequestType` | Choice | Request type | Yes | New Hardware, Asset Disposal / WEEE, Software Licence, CMDB Update, Equipment Transfer |  |
-| `PortLocation` | Choice | Port location | Yes | Felixstowe, Harwich, Thamesport, Corporate |  |
+| `PortLocation` | Choice | Port location | Yes | Felixstowe, Harwich, Thamesport, London, Corporate |  |
 | `Requester` | Person |  |  |  |  |
 | `SubmittedDate` | Date and time (date only) | Submitted |  |  |  |
 | `TargetSLADate` | Date and time (date only) | Target SLA date |  |  |  |

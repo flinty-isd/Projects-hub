@@ -2,9 +2,18 @@
   "$comment": "Settings for SharePointGovernance/tools/build_solution.py --root solutions/PortalSnapshots. Bump 'version' for every release you import.",
   "uniqueName": "PortalSnapshots",
   "displayName": "HPUK Portal Snapshots",
-  "description": "Refreshes the HPUK Asset Management, Project Management Control Board and IT Governance portal pages from SharePoint lists by writing their embedded snapshot on a schedule.",
-  "version": "1.0.0.0",
-  "kitInclude": ["README.md", "DEPLOY-AND-TEST.md", "solution-config.json", "powerautomate", "provisioning", "sharepoint", "templates", "tools"],
+  "description": "Refreshes the HPUK Asset Management, Project Management Control Board and IT Governance portal pages from SharePoint lists by writing their embedded snapshot on a schedule. The Asset Management portal (P1) runs on its own settings: its own site, folders, switch and support mailbox, separate from the other two portals.",
+  "version": "1.1.0.0",
+  "kitInclude": [
+    "README.md",
+    "DEPLOY-AND-TEST.md",
+    "solution-config.json",
+    "powerautomate",
+    "provisioning",
+    "sharepoint",
+    "templates",
+    "tools"
+  ],
   "publisher": {
     "uniqueName": "HPUKIT",
     "displayName": "HPUK IT",
@@ -14,35 +23,58 @@
   "environmentVariables": {
     "PortalSiteUrl": {
       "displayName": "Portal site URL",
-      "description": "Site that holds the portal pages and their templates, e.g. https://{tenant}.sharepoint.com/sites/hpuk-it-portals. No trailing slash."
+      "description": "Site that holds the Control Board and IT Governance portal pages and their templates (flows P2 and P3), e.g. https://{tenant}.sharepoint.com/sites/hpuk-it-portals. No trailing slash. The Asset Management portal has its own site, PortalAssetPagesSiteUrl."
     },
     "PortalPagesFolder": {
       "displayName": "Portal pages folder",
-      "description": "Server-relative folder on the portal site the flows write the pages to. /SitePages for SharePoint HTML pages (Allow HTML files must be on), or /SiteAssets to keep the existing SiteAssets links.",
+      "description": "Server-relative folder on the portal site that P2 and P3 write their pages to. /SitePages for SharePoint HTML pages (Allow HTML files must be on), or /SiteAssets to keep the existing SiteAssets links.",
       "default": "/SitePages"
     },
     "PortalTemplatesFolder": {
       "displayName": "Portal templates folder",
-      "description": "Server-relative folder holding the portal templates (pages with an empty snapshot block). Upload new portal versions here, never a saved snapshot.",
+      "description": "Server-relative folder holding the P2 and P3 portal templates (pages with an empty snapshot block). Upload new portal versions here, never a saved snapshot.",
       "default": "/SiteAssets/PortalTemplates"
     },
     "PortalSnapshotsEnabled": {
       "displayName": "Portal snapshots enabled",
-      "description": "Master switch for flows P1-P3. No (the default) means they read and write nothing. Set to Yes once the templates are uploaded and a manual run has been checked.",
+      "description": "Switch for flows P2 and P3 (Control Board and IT Governance portal). No (the default) means they read and write nothing. Does not affect P1, which has PortalAssetSnapshotEnabled.",
       "default": false
     },
     "PortalOwnerEmail": {
       "displayName": "Portal support mailbox email",
-      "description": "Shared mailbox that gets the Flow failed alerts and the not-published emails (template not ready, page too large). Never a person's own address."
+      "description": "Shared mailbox that gets P2 and P3's Flow failed alerts and not-published emails (template not ready, page too large). Never a person's own address."
     },
     "PortalSupportMailboxEmail": {
       "displayName": "Portal support copy mailbox email",
-      "description": "Optional second address copied on every failure email. Empty means no copy.",
+      "description": "Optional second address copied on every P2 and P3 failure email. Empty means no copy.",
       "default": ""
     },
     "PortalAssetSiteUrl": {
       "displayName": "Asset lists site URL",
       "description": "Site holding the Asset Register and Asset Requests lists (flow P1)."
+    },
+    "PortalAssetSnapshotEnabled": {
+      "displayName": "Asset portal snapshot enabled",
+      "description": "Switch for flow P1 (Asset Management portal) only. No (the default) means P1 reads and writes nothing. Independent of PortalSnapshotsEnabled.",
+      "default": false
+    },
+    "PortalAssetPagesSiteUrl": {
+      "displayName": "Asset portal page site URL",
+      "description": "Site that holds the Asset Management portal page and its template, e.g. the asset site. Kept apart from PortalSiteUrl so the asset portal is published, permissioned and supported separately. No trailing slash."
+    },
+    "PortalAssetPagesFolder": {
+      "displayName": "Asset portal pages folder",
+      "description": "Server-relative folder on the asset portal site that P1 writes hpuk-asset-management-portal.html to. /SitePages needs Allow HTML files on.",
+      "default": "/SitePages"
+    },
+    "PortalAssetTemplatesFolder": {
+      "displayName": "Asset portal templates folder",
+      "description": "Server-relative folder on the asset portal site holding the asset portal template (the page with an empty snapshot block). Never a saved snapshot.",
+      "default": "/SiteAssets/PortalTemplates"
+    },
+    "PortalAssetOwnerEmail": {
+      "displayName": "Asset portal support mailbox email",
+      "description": "Shared mailbox of the asset portal's owners. Gets P1's Flow failed alerts and not-published emails. Never a person's own address."
     },
     "PortalBoardSiteUrl": {
       "displayName": "Control Board lists site URL",

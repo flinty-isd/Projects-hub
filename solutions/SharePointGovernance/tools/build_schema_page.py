@@ -63,7 +63,7 @@ SITES = [
        ("Actions", "Action and Decision Tracker", "SP_Actions", "-")])),
     ("asset-management", "Asset Management site", "The asset site (PortalAssetSiteUrl in PortalSnapshots)",
      "The asset register and asset service requests behind the Asset Management portal, republished by portal flow P1 on weekdays at 06:30 and 12:30.",
-     [("Asset Management portal", "PortalSnapshots", "Read by portal flow P1. The portal ignores a snapshot with no assets, so fill the Asset Register before switching P1 on.", portal("asset"), False)], None),
+     [("Asset Management portal", "PortalSnapshots", "Read by portal flow P1, which runs separately from the other portals (its own PortalAsset... settings). The portal ignores a snapshot with no assets and shows No data loaded, so fill the Asset Register before switching P1 on.", portal("asset"), False)], None),
     ("iso27001", "ISO 27001", "Compliance Register on the IT Enterprise Governance site",
      "ISO 27001 isn't a separate site. Controls are tracked in the Compliance Register, one row per control, and shown on the IT Governance portal's Compliance tab. Framework is free text, so filter on Framework = ISO 27001. Only Compliant counts as compliant on the portal.",
      [("Compliance Register", "PortalSnapshots", "The same list as in the governance site section, repeated here for ISO 27001.",

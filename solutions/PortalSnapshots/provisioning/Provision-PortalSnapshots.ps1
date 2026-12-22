@@ -9,9 +9,11 @@
         on versioning and adds missing columns. Lists marked "existing" (the Site Register and
         Decision Log from the SharePointGovernance solution) are never created: the script only
         checks they exist and have the columns flow P3 reads
-      * uploads templates/*.html to the templates folder on -PortalSiteUrl (default
-        SiteAssets/PortalTemplates). Flows P1-P3 read these, fill in the snapshot block and write
-        the pages to the pages folder (default Site Pages)
+      * uploads the Control Board and IT Governance templates to the templates folder on
+        -PortalSiteUrl (flows P2 and P3), and the Asset Management template to the templates
+        folder on -AssetPortalSiteUrl (flow P1). The asset portal is kept apart from the other
+        portals: its own site, folder, switch and support mailbox. Each flow reads its template,
+        fills in the snapshot block and writes the page to its pages folder (default Site Pages)
 
     Safe to re-run: existing lists and columns are left alone; templates are overwritten, which
     is how a new portal version is rolled out.
@@ -22,16 +24,19 @@
 
 .EXAMPLE
     ./Provision-PortalSnapshots.ps1 -PortalSiteUrl https://contoso.sharepoint.com/sites/hpuk-it-portals `
+        -AssetPortalSiteUrl https://contoso.sharepoint.com/sites/hpuk-it-assets `
         -AssetSiteUrl https://contoso.sharepoint.com/sites/hpuk-it-assets `
         -BoardSiteUrl https://contoso.sharepoint.com/sites/hpuk-pmo-spo `
         -GovernanceSiteUrl https://contoso.sharepoint.com/sites/hpuk-pof-it-enterprisegovernance -ClientId <pnp-app-id> -Interactive
 #>
 param(
     [Parameter(Mandatory)] [string] $PortalSiteUrl,
+    [Parameter(Mandatory)] [string] $AssetPortalSiteUrl,
     [Parameter(Mandatory)] [string] $AssetSiteUrl,
     [Parameter(Mandatory)] [string] $BoardSiteUrl,
     [Parameter(Mandatory)] [string] $GovernanceSiteUrl,
     [string] $TemplatesFolder = 'SiteAssets/PortalTemplates',
+    [string] $AssetTemplatesFolder = 'SiteAssets/PortalTemplates',
     [string] $ClientId,
     [string] $Tenant,
     [string] $Thumbprint,
@@ -119,16 +124,20 @@ if (-not $SkipLists) {
 
 # --- Templates -----------------------------------------------------------------------
 if (-not $SkipTemplates) {
-    $conn = Get-Conn $PortalSiteUrl.TrimEnd('/')
-    Resolve-PnPFolder -SiteRelativePath $TemplatesFolder -Connection $conn | Out-Null
+    $assetTemplate = 'hpuk-asset-management-portal.html'
     foreach ($file in Get-ChildItem (Join-Path $root 'templates') -Filter *.html) {
-        Add-PnPFile -Path $file.FullName -Folder $TemplatesFolder -Connection $conn | Out-Null
-        Write-Output "  + $TemplatesFolder/$($file.Name)"
+        # The asset portal runs separately: its template goes to its own site (P1 settings).
+        if ($file.Name -eq $assetTemplate) { $siteUrl = $AssetPortalSiteUrl; $folder = $AssetTemplatesFolder }
+        else { $siteUrl = $PortalSiteUrl; $folder = $TemplatesFolder }
+        $conn = Get-Conn $siteUrl.TrimEnd('/')
+        Resolve-PnPFolder -SiteRelativePath $folder -Connection $conn | Out-Null
+        Add-PnPFile -Path $file.FullName -Folder $folder -Connection $conn | Out-Null
+        Write-Output "  + $($siteUrl.TrimEnd('/'))/$folder/$($file.Name)"
     }
 }
 
 Write-Output ''
 Write-Output 'Next:'
-Write-Output "  1. Site Pages on $PortalSiteUrl : Library settings > File types > Allow HTML files (the flows write .html pages there)."
-Write-Output '  2. Import the PortalSnapshots solution, set its environment variables, turn on P1-P3, then set PortalSnapshotsEnabled = Yes and run each flow once.'
+Write-Output "  1. Site Pages on $PortalSiteUrl and on $AssetPortalSiteUrl : Library settings > File types > Allow HTML files (the flows write .html pages there)."
+Write-Output '  2. Import the PortalSnapshots solution and set its environment variables. Asset portal (P1): set PortalAssetPagesSiteUrl and PortalAssetOwnerEmail, then PortalAssetSnapshotEnabled = Yes. Control Board and Governance portal (P2, P3): PortalSnapshotsEnabled = Yes. Run each flow once.'
 Write-Output '  3. Governance portal SAM tab: load the SAM CSV in the published page, Save Snapshot HTML, upload it over SitePages/hpuk-it-governance-portal.html once; P3 then carries the SAM rows forward.'
