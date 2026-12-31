@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Project Control Centre</title>
+<meta name="claude:search" content="A project management workspace. A short wizard creates a project with its plan, RAID log, actions, decisions, changes, budget, stakeholders, gates and handover list. Project managers then run the project from it, see what needs attention, and download Word documents, an Excel workbook and calendar dates. Navy and sky blue, table-led. Also known as a PMIS, PMO tool or project tracker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#071426);--ink:light-dark(#22262d,#e9eef6);--soft:light-dark(#596273,#a9b6c9);--panel:light-dark(#eef3f9,#0f2140);--line:light-dark(#cfd8e4,#28405f);--sea:light-dark(#002e6d,#0a2a57);--link:light-dark(#00508f,#7cc8f2);--sky:#009bde;
+--red:light-dark(#b3263e,#ff93a5);--redb:light-dark(#fbe3e8,#4a1622);--amber:light-dark(#7a4b00,#ffcf70);--amberb:light-dark(#fdeec6,#43300a);--green:light-dark(#0d6310,#8fdc95);--greenb:light-dark(#def2e0,#12381a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3.4vw,36px);line-height:1.1;text-wrap:balance}h2{font-size:21px;line-height:1.25}h3{font-size:16px}
+a{color:var(--link)}small,.soft{color:var(--soft);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-weight:700;color:var(--link)}
+button:hover{border-color:var(--sky)}button.go{background:var(--sea);border-color:var(--sea);color:#fff}button.go:hover{background:#00458f}
+button.text{border:0;background:none;padding:8px 4px;text-decoration:underline;text-underline-offset:3px}button.danger{color:var(--red)}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1px solid light-dark(#7f8b9d,#5f7797);border-radius:4px;background:var(--bg)}
+textarea{min-height:84px;resize:vertical}label{display:block;font-weight:700;font-size:15px}label input,label select,label textarea{margin-top:4px;font-weight:400}
+.hint{display:block;font-weight:400;font-size:14px;color:var(--soft)}.err{display:block;color:var(--red);font-size:14px}[aria-invalid=true]{border:2px solid var(--red)}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:max(16px,3vw)}
+header{background:var(--sea);color:#fff;border-bottom:4px solid var(--sky)}
+header .wrap{display:flex;align-items:center;gap:8px 22px;min-height:60px;flex-wrap:wrap;padding-block:6px}
+header button{background:none;border:0;color:#fff;font-size:18px;padding-inline:0}header button.go{background:#fff;color:#002e6d;font-size:16px;padding-inline:16px;margin-inline-start:auto}header button.go:hover{background:#dff3fc}
+#state{font-size:14px}main{padding-block:26px 70px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}.bar>.push{margin-inline-start:auto}.bar input{width:min(280px,100%)}.bar select{width:auto;max-width:100%}
+.top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between;margin-bottom:22px}.top p{margin-top:6px;max-width:70ch}
+.rag{display:inline-block;padding:2px 10px;border-radius:3px;font-weight:700;font-size:14px;white-space:nowrap;background:var(--panel)}.Red{color:var(--red);background:var(--redb)}.Amber{color:var(--amber);background:var(--amberb)}.Green{color:var(--green);background:var(--greenb)}
+.note{background:var(--panel);padding:14px 18px;border-radius:4px;margin-bottom:20px}.note.warn{background:var(--amberb);color:var(--amber)}
+table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:start;font-size:14px;background:var(--sea);color:#fff;padding:9px 10px;vertical-align:bottom}td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums;overflow-wrap:normal;white-space:nowrap}td.d{white-space:nowrap}
+tbody tr[data-row]:hover{background:var(--panel)}td button.text{min-height:28px;padding:0;text-align:start;font-weight:700}tr.done td{color:var(--soft)}
+.scroll{overflow-x:auto}.late{color:var(--red);font-weight:700}
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:34px}
+nav h3{color:var(--soft);font-size:14px;margin:16px 0 2px}nav button{display:flex;justify-content:space-between;width:100%;min-height:38px;padding:6px 10px;border:0;background:none;font-weight:400;color:var(--ink);text-align:start}nav button[aria-current]{background:var(--sea);color:#fff;font-weight:700}nav button:hover:not([aria-current]){background:var(--panel)}nav b{font-size:14px;color:inherit}
+#jump{display:none}
+.health{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;margin:18px 0 26px}.health button{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;text-align:start;border:0;border-radius:0;padding:14px;color:inherit;background:var(--panel);font-weight:400;height:100%}.health strong{display:block;font-size:20px}.health .Red strong,.health .Amber strong,.health .Green strong{color:inherit}.health span{font-size:14px;display:block;line-height:1.35}
+.health .Red{background:var(--redb);color:var(--red)}.health .Amber{background:var(--amberb);color:var(--amber)}.health .Green{background:var(--greenb);color:var(--green)}
+.figs{display:flex;flex-wrap:wrap;gap:12px 40px;margin-bottom:26px}.figs div{font-size:14px;color:var(--soft)}.figs strong{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+section{margin-top:32px}section>h2{margin-bottom:10px}
+.todo{list-style:none;margin:0;padding:0}.todo li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}.todo button.text{text-align:start;min-height:28px;padding:0}.todo .sev3 button.text:first-child{color:var(--red)}
+.gantt{--n:230px;border-top:1px solid var(--line);font-size:14px;position:relative}.gantt .r{display:grid;grid-template-columns:var(--n) minmax(0,1fr);align-items:center;min-height:30px;border-bottom:1px solid var(--line)}.gantt .r>button{min-height:28px;border:0;background:none;padding:2px 8px 2px 0;font-weight:400;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}.gantt .t{position:relative;height:28px}
+.gantt i{position:absolute;top:7px;height:13px;border-radius:2px;background:var(--sky);min-width:3px}.gantt i.crit{background:light-dark(#002e6d,#d3e5fa)}.gantt i.done{background:light-dark(#a9b7c9,#4a617f)}.gantt i.base{top:22px;height:3px;background:light-dark(#7f8b9d,#8ba0bb)}.gantt i.pt{width:13px;min-width:13px;margin-left:-7px;transform:rotate(45deg);border-radius:0}.gantt i.base.pt{top:8px;height:11px;width:11px;min-width:11px;background:none;border:2px solid light-dark(#7f8b9d,#8ba0bb)}.gantt i.now{top:0;height:100%;width:2px;min-width:2px;background:var(--red);border-radius:0}
+.gantt .m{color:var(--soft)}.gantt .m .t span{position:absolute;top:5px;white-space:nowrap;border-inline-start:1px solid var(--line);padding-inline-start:4px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--soft);margin:8px 0 22px}.key i{display:inline-block;width:18px;height:10px;margin-inline-end:6px;border-radius:2px}
+.gatez{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:2px;margin-bottom:22px}.gatez div{background:var(--panel);padding:14px}.gatez strong{display:block}.meter{height:8px;background:var(--line);margin-top:8px}.meter i{display:block;height:100%;background:var(--sky)}
+.docs{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:28px;align-items:start}.docs .list button{display:block;width:100%;text-align:start;border:0;background:none;padding:8px 10px;font-weight:400;color:var(--ink)}.docs .list button[aria-current]{background:var(--sea);color:#fff}.docs .list small{display:block;color:inherit;opacity:.8}.docs .list h3{margin:12px 0 2px;font-size:14px;color:var(--soft)}
+.paper{border:1px solid var(--line);padding:clamp(16px,3vw,36px);background:light-dark(#fff,#0b1b33)}.paper h2{font-size:28px}.paper h3{margin:22px 0 8px;font-size:18px;color:var(--link)}.paper p{white-space:pre-line;margin-block:8px 14px}.paper table{font-size:14px}.paper .kv td:first-child{width:180px;font-weight:700;background:var(--panel)}
+.steps{display:flex;gap:4px;list-style:none;padding:0;margin:0 0 24px;overflow-x:auto}.steps li{flex:1 0 auto;padding:8px 12px 8px 0;border-top:4px solid var(--line);color:var(--soft);font-size:14px}.steps li.on{border-color:var(--sky);color:var(--ink);font-weight:700}.steps li.ok{border-color:var(--sea)}
+.wiz{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;align-items:start}.wiz aside{background:var(--sea);color:#fff;padding:22px;border-radius:4px}.wiz aside ul{list-style:none;padding:0;margin:14px 0 0}.wiz aside li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #ffffff33;font-size:15px}.wiz aside b{font-variant-numeric:tabular-nums}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}.f .full{grid-column:1/-1}.f+.bar{margin-top:26px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:700;font-size:15px;padding:0;margin-bottom:6px}.opts{display:grid;gap:8px}.opts label{display:grid;grid-template-columns:22px 1fr;gap:2px 10px;padding:11px 13px;border:1px solid var(--line);border-radius:4px;cursor:pointer}.opts label:has(:checked){border-color:var(--sky);background:var(--panel)}.opts input{width:18px;min-height:18px;height:18px;margin:2px 0 0}.opts .hint{grid-column:2}
+dialog{border:0;border-radius:6px;padding:0;width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink);box-shadow:0 10px 50px #0008}dialog::backdrop{background:#001b42a6}dialog form{padding:24px}dialog h2{margin-bottom:16px}dialog .bar{position:sticky;bottom:0;background:var(--bg);padding-block:16px;margin-bottom:-24px;border-top:1px solid var(--line)}
+#toast{position:fixed;inset-inline:16px;bottom:16px;margin:auto;width:fit-content;max-width:min(560px,calc(100vw - 32px));background:#001b42;color:#fff;padding:12px 18px;border-radius:4px;display:flex;gap:16px;align-items:center;z-index:9;border:1px solid #ffffff44}#toast:empty{display:none}#toast button{background:none;border:0;color:#9fdcf8;padding:0;min-height:28px;text-decoration:underline}
+.empty{padding:clamp(28px,6vw,70px) clamp(18px,5vw,60px);background:var(--sea);color:#fff;border-radius:4px}.empty p{margin:14px 0 24px;max-width:58ch;font-size:18px}.empty button{background:none;border-color:#ffffff80;color:#fff}.empty button.go{background:#fff;color:#002e6d}
+.none{padding:26px 0;color:var(--soft)}[hidden]{display:none!important}
+@media(max-width:1000px){.wiz{grid-template-columns:minmax(0,1fr)}.wiz aside{order:2}.health{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.docs{grid-template-columns:minmax(0,1fr)}.docs .list{display:none}}
+@media(min-width:1001px){#docpick{display:none}}
+@media(max-width:820px){.shell{grid-template-columns:minmax(0,1fr);gap:14px}nav{display:none}#jump{display:block}.gantt{--n:42%}}
+@media(max-width:600px){.f{grid-template-columns:minmax(0,1fr)}.bar>.push{margin-inline-start:0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 8.5em;text-align:start!important;white-space:normal!important}.stack td::before{content:attr(data-l);float:left;width:8em;margin-left:-8.5em;color:var(--soft);font-size:14px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><button id="home" type="button">Project Control Centre</button><span id="state" role="status">Opening…</span><button id="new" class="go" type="button">Create project</button></div></header>
+<main class="wrap" id="main" tabindex="-1"><p class="none">Opening your projects…</p></main>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept=".json" hidden aria-label="Project backup file">
+<script>
+{
+/* What a project is made of: every register, its columns and its choices.
+   RAID, action, decision and change columns use the headings and choices of
+   EnterprisePMO/sharepoint/list-schema.json; tests/core.test.js checks they still match. */
+const RAGS = ['Red', 'Amber', 'Green'];
+const TIERS = ['Light', 'Standard', 'Complex'];
+const GATES = ['G0 Start approved', 'G1 Plan approved', 'G2 Ready to test', 'G3 Ready to go live', 'G4 Project closed'];
+
+/* column types: text, note, date, num, money, choice, pct, deps
+   list: shown in the table; def: default on a new row; auto: calculated, not on the form */
+const REGISTERS = [
+  { k: 'plan', label: 'Plan', one: 'plan item', pre: 'T', group: 'Deliver', min: 0,
+    help: 'Tasks, milestones and gates. Dates are working days, Monday to Friday; bank holidays are not excluded.',
+    cols: [
+      { k: 'title', l: 'Item', t: 'text', req: 1, list: 1 },
+      { k: 'phase', l: 'Phase', t: 'text', list: 1 },
+      { k: 'kind', l: 'Type', t: 'choice', o: ['Task', 'Milestone', 'Gate'], def: 'Task', req: 1 },
+      { k: 'owner', l: 'Owner', t: 'text', list: 1 },
+      { k: 'start', l: 'Start', t: 'date', req: 1, list: 1 },
+      { k: 'end', l: 'Finish', t: 'date', req: 1, list: 1 },
+      { k: 'deps', l: 'Depends on', t: 'deps', hint: 'References separated by commas, such as T-003, T-004' },
+      { k: 'pct', l: '% complete', t: 'pct', def: 0, list: 1 },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Not started', 'In progress', 'Complete'], def: 'Not started', req: 1, list: 1 },
+      { k: 'baseStart', l: 'Baseline start', t: 'date', auto: 1 },
+      { k: 'baseEnd', l: 'Baseline finish', t: 'date', auto: 1 },
+      { k: 'notes', l: 'Notes', t: 'note' }] },
+  { k: 'raid', label: 'RAID log', one: 'RAID item', pre: 'R', group: 'Control', min: 0,
+    help: 'Risks, assumptions, issues and dependencies. A risk is rated from probability × impact: 15 or more is Red, 8 to 14 Amber.',
+    cols: [
+      { k: 'type', l: 'Type', t: 'choice', o: ['Risk', 'Assumption', 'Issue', 'Dependency'], def: 'Risk', req: 1, list: 1 },
+      { k: 'title', l: 'Title', t: 'text', req: 1, list: 1 },
+      { k: 'desc', l: 'Description', t: 'note' },
+      { k: 'prob', l: 'Probability (1 to 5)', t: 'num', lo: 1, hi: 5, hint: 'Risks only' },
+      { k: 'impact', l: 'Impact (1 to 5)', t: 'num', lo: 1, hi: 5, hint: 'Risks only' },
+      { k: 'rag', l: 'RAG rating', t: 'choice', o: RAGS, def: 'Amber', list: 1, hint: 'Set for you when a risk has a probability and impact' },
+      { k: 'owner', l: 'Owner', t: 'text', list: 1 },
+      { k: 'due', l: 'Target resolution date', t: 'date', list: 1 },
+      { k: 'mitigation', l: 'Mitigation / resolution plan', t: 'note' },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Open', 'In progress', 'Closed'], def: 'Open', req: 1, list: 1 }] },
+  { k: 'actions', label: 'Actions', one: 'action', pre: 'A', group: 'Control', min: 0,
+    help: 'Who does what by when. Seven days overdue marks an action for escalation and puts it in the board pack.',
+    cols: [
+      { k: 'title', l: 'Action', t: 'text', req: 1, list: 1 },
+      { k: 'owner', l: 'Assigned owner', t: 'text', req: 1, list: 1 },
+      { k: 'due', l: 'Due date', t: 'date', req: 1, list: 1 },
+      { k: 'raised', l: 'Raised at', t: 'text', hint: 'Meeting or source' },
+      { k: 'related', l: 'Related item', t: 'text', hint: 'For example R-002' },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Open', 'In progress', 'Blocked', 'Completed'], def: 'Open', req: 1, list: 1 },
+      { k: 'notes', l: 'Update', t: 'note' }] },
+  { k: 'decisions', label: 'Decisions', one: 'decision', pre: 'D', group: 'Control', min: 0,
+    help: 'Decisions needed and decisions made, with who decided and why.',
+    cols: [
+      { k: 'title', l: 'Decision', t: 'text', req: 1, list: 1 },
+      { k: 'status', l: 'Category', t: 'choice', o: ['Decision Required', 'Decision Made'], def: 'Decision Required', req: 1, list: 1 },
+      { k: 'forum', l: 'Decision forum', t: 'choice', o: ['Executive Board', 'Steering Committee', 'PMO', 'Workstream'], def: 'Steering Committee', req: 1, list: 1 },
+      { k: 'owner', l: 'Assigned owner', t: 'text', list: 1 },
+      { k: 'due', l: 'Due date', t: 'date', list: 1 },
+      { k: 'options', l: 'Options considered', t: 'note' },
+      { k: 'recommend', l: 'Recommendation', t: 'note' },
+      { k: 'outcome', l: 'Decision / outcome', t: 'note' }] },
+  { k: 'changes', label: 'Changes', one: 'change request', pre: 'CR', group: 'Control', min: 0,
+    help: 'Changes to the approved baseline. Approved changes adjust the approved budget and finish date. Over £25,000 or 10 days, or any scope change, goes to the Steering Committee.',
+    cols: [
+      { k: 'title', l: 'Change', t: 'text', req: 1, list: 1 },
+      { k: 'type', l: 'Change type', t: 'choice', o: ['Scope', 'Budget', 'Timeline', 'Multiple'], def: 'Scope', req: 1, list: 1 },
+      { k: 'desc', l: 'Change requested', t: 'note' },
+      { k: 'why', l: 'Justification', t: 'note' },
+      { k: 'effect', l: 'Impact on baseline', t: 'note' },
+      { k: 'cost', l: 'Budget impact (GBP)', t: 'money', def: 0, list: 1 },
+      { k: 'days', l: 'Schedule impact (days)', t: 'num', def: 0, list: 1 },
+      { k: 'owner', l: 'Requested by', t: 'text' },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Submitted', 'Under review - PMO', 'Under review - Steering Committee', 'Approved', 'Rejected', 'Withdrawn'], def: 'Submitted', req: 1, list: 1 },
+      { k: 'by', l: 'Decided by', t: 'text' },
+      { k: 'on', l: 'Decision date', t: 'date' },
+      { k: 'note', l: 'Decision note', t: 'note' }] },
+  { k: 'budget', label: 'Budget', one: 'budget line', pre: 'B', group: 'Money', min: 0,
+    help: 'Forecast at completion is spend to date plus cost to finish. The first split is a starting point: replace it with quotes.',
+    cols: [
+      { k: 'title', l: 'Cost line', t: 'text', req: 1, list: 1 },
+      { k: 'cat', l: 'Category', t: 'choice', o: ['People', 'Supplier', 'Software', 'Hardware', 'Training', 'Contingency', 'Other'], def: 'Other' },
+      { k: 'base', l: 'Budget', t: 'money', def: 0, req: 1, list: 1 },
+      { k: 'actual', l: 'Spent to date', t: 'money', def: 0, list: 1 },
+      { k: 'togo', l: 'Cost to finish', t: 'money', def: 0, list: 1 },
+      { k: 'fac', l: 'Forecast', t: 'money', auto: 1, list: 1 },
+      { k: 'owner', l: 'Owner', t: 'text' },
+      { k: 'notes', l: 'Notes', t: 'note' }] },
+  { k: 'benefits', label: 'Benefits', one: 'benefit', pre: 'BN', group: 'Money', min: 1,
+    help: 'What the organisation gets, how it is measured and who confirms it after the project closes.',
+    cols: [
+      { k: 'title', l: 'Benefit', t: 'text', req: 1, list: 1 },
+      { k: 'measure', l: 'Measure', t: 'text', list: 1 },
+      { k: 'base', l: 'Today', t: 'text', list: 1 },
+      { k: 'target', l: 'Target', t: 'text', list: 1 },
+      { k: 'actual', l: 'Achieved', t: 'text' },
+      { k: 'owner', l: 'Benefit owner', t: 'text', list: 1 },
+      { k: 'due', l: 'Review date', t: 'date', list: 1 },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Planned', 'On track', 'At risk', 'Realised', 'Not realised'], def: 'Planned', req: 1, list: 1 }] },
+  { k: 'suppliers', label: 'Suppliers', one: 'supplier deliverable', pre: 'S', group: 'Money', min: 1,
+    help: 'Contracts, deliverables and dates owed by third parties.',
+    cols: [
+      { k: 'title', l: 'Supplier', t: 'text', req: 1, list: 1 },
+      { k: 'deliv', l: 'Deliverable', t: 'text', list: 1 },
+      { k: 'contract', l: 'Contract / PO', t: 'text', list: 1 },
+      { k: 'value', l: 'Value', t: 'money', list: 1 },
+      { k: 'contact', l: 'Contact', t: 'text' },
+      { k: 'owner', l: 'Contract owner', t: 'text' },
+      { k: 'due', l: 'Due date', t: 'date', list: 1 },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Not contracted', 'Contracted', 'Delivered', 'Accepted'], def: 'Not contracted', req: 1, list: 1 },
+      { k: 'notes', l: 'Notes', t: 'note' }] },
+  { k: 'stakeholders', label: 'Stakeholders', one: 'stakeholder', pre: 'SH', group: 'People', min: 1,
+    help: 'Who is affected, how much influence they have and how you will keep them on board.',
+    cols: [
+      { k: 'title', l: 'Name or group', t: 'text', req: 1, list: 1 },
+      { k: 'role', l: 'Role', t: 'text', list: 1 },
+      { k: 'influence', l: 'Influence', t: 'choice', o: ['High', 'Medium', 'Low'], def: 'Medium', list: 1 },
+      { k: 'interest', l: 'Interest', t: 'choice', o: ['High', 'Medium', 'Low'], def: 'Medium', list: 1 },
+      { k: 'stance', l: 'Current position', t: 'choice', o: ['Champion', 'Supportive', 'Neutral', 'Resistant', 'Not yet known'], def: 'Not yet known', list: 1 },
+      { k: 'need', l: 'What they need from us', t: 'note' },
+      { k: 'owner', l: 'Relationship owner', t: 'text' }] },
+  { k: 'comms', label: 'Communications', one: 'communication', pre: 'C', group: 'People', min: 1,
+    help: 'Who hears what, how and how often.',
+    cols: [
+      { k: 'title', l: 'Message', t: 'text', req: 1, list: 1 },
+      { k: 'audience', l: 'Audience', t: 'text', list: 1 },
+      { k: 'channel', l: 'Channel', t: 'text', list: 1 },
+      { k: 'freq', l: 'Frequency', t: 'choice', o: ['Once', 'Weekly', 'Fortnightly', 'Monthly', 'At each gate'], def: 'Once', list: 1 },
+      { k: 'owner', l: 'Owner', t: 'text', list: 1 },
+      { k: 'due', l: 'Next due', t: 'date', list: 1 },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Planned', 'Active', 'Done'], def: 'Planned', req: 1, list: 1 }] },
+  { k: 'raci', label: 'RACI', one: 'RACI line', pre: 'RA', group: 'People', min: 1,
+    help: 'One accountable person for each deliverable.',
+    cols: [
+      { k: 'title', l: 'Deliverable', t: 'text', req: 1, list: 1 },
+      { k: 'r', l: 'Responsible', t: 'text', list: 1 },
+      { k: 'a', l: 'Accountable', t: 'text', req: 1, list: 1 },
+      { k: 'c', l: 'Consulted', t: 'text', list: 1 },
+      { k: 'i', l: 'Informed', t: 'text', list: 1 }] },
+  { k: 'resources', label: 'Resources', one: 'resource', pre: 'RS', group: 'People', min: 1,
+    help: 'Who is on the team, when and for how much of their time.',
+    cols: [
+      { k: 'title', l: 'Role', t: 'text', req: 1, list: 1 },
+      { k: 'owner', l: 'Name', t: 'text', list: 1 },
+      { k: 'alloc', l: 'Allocation %', t: 'pct', def: 50, list: 1 },
+      { k: 'start', l: 'From', t: 'date', list: 1 },
+      { k: 'end', l: 'To', t: 'date', list: 1 },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Requested', 'Confirmed', 'Released'], def: 'Requested', req: 1, list: 1 }] },
+  { k: 'reqs', label: 'Requirements', one: 'requirement', pre: 'RQ', group: 'Assure', min: 1,
+    help: 'What must be true for the result to be accepted, and the evidence that it is.',
+    cols: [
+      { k: 'title', l: 'Requirement', t: 'text', req: 1, list: 1 },
+      { k: 'pri', l: 'Priority', t: 'choice', o: ['Must', 'Should', 'Could', "Won't this time"], def: 'Must', list: 1 },
+      { k: 'test', l: 'Acceptance test', t: 'note', list: 1 },
+      { k: 'owner', l: 'Accepted by', t: 'text', list: 1 },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Agreed', 'Built', 'Passed', 'Failed', 'Accepted'], def: 'Agreed', req: 1, list: 1 },
+      { k: 'evidence', l: 'Evidence', t: 'text' }] },
+  { k: 'gates', label: 'Gates', one: 'gate criterion', pre: 'G', group: 'Assure', min: 0,
+    help: 'A gate is ready when every criterion is met or not applicable.',
+    cols: [
+      { k: 'gate', l: 'Gate', t: 'choice', o: GATES, def: GATES[1], req: 1, list: 1 },
+      { k: 'title', l: 'Criterion', t: 'text', req: 1, list: 1 },
+      { k: 'owner', l: 'Owner', t: 'text', list: 1 },
+      { k: 'evidence', l: 'Evidence', t: 'text', list: 1, hint: 'Document name or link' },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Open', 'Met', 'Not applicable'], def: 'Open', req: 1, list: 1 }] },
+  { k: 'handover', label: 'BAU handover', one: 'handover item', pre: 'H', group: 'Assure', min: 0,
+    help: 'What the service owner must have before the project team leaves.',
+    cols: [
+      { k: 'title', l: 'Handover item', t: 'text', req: 1, list: 1 },
+      { k: 'owner', l: 'Owner', t: 'text', list: 1 },
+      { k: 'due', l: 'Due date', t: 'date', list: 1 },
+      { k: 'evidence', l: 'Evidence', t: 'text', list: 1 },
+      { k: 'status', l: 'Status', t: 'choice', o: ['Open', 'Ready', 'Accepted', 'Not applicable'], def: 'Open', req: 1, list: 1 }] },
+  { k: 'lessons', label: 'Lessons', one: 'lesson', pre: 'L', group: 'Assure', min: 0,
+    help: 'Record lessons as they happen, not at the end.',
+    cols: [
+      { k: 'title', l: 'Lesson', t: 'text', req: 1, list: 1 },
+      { k: 'kind', l: 'Type', t: 'choice', o: ['Went well', 'Do differently'], def: 'Do differently', list: 1 },
+      { k: 'cause', l: 'What happened', t: 'note' },
+      { k: 'advice', l: 'Advice for the next project', t: 'note', list: 1 },
+      { k: 'owner', l: 'Raised by', t: 'text' }] },
+  { k: 'reports', label: 'Weekly reports', one: 'weekly report', pre: 'W', group: 'Report', min: 0,
+    help: 'A new report is drafted from the registers. Check it, correct it, save it.',
+    cols: [
+      { k: 'date', l: 'Report date', t: 'date', req: 1, list: 1 },
+      { k: 'rag', l: 'Overall RAG', t: 'choice', o: RAGS, req: 1, list: 1 },
+      { k: 'title', l: 'Summary', t: 'note', req: 1, list: 1 },
+      { k: 'done', l: 'Done this week', t: 'note' },
+      { k: 'next', l: 'Next two weeks', t: 'note' },
+      { k: 'needs', l: 'Help or decisions needed', t: 'note' }] },
+];
+const REG = Object.fromEntries(REGISTERS.map(r => [r.k, r]));
+
+/* Starter content for a new project: plan, risks, budget split, requirements, gates and handover.
+   Plan entries are [title, weight, alongside?]; alongside runs at the same time as the one before. */
+const TYPES = {
+  'Business change': {
+    deliver: [['Map current and future process', 3], ['Impact assessment', 2, 1], ['Design new process and roles', 4], ['Build procedures and guidance', 4], ['Train the trainers', 2, 1], ['Pilot with one team', 4]],
+    risks: [['Teams keep using the old process', 3, 4, 'Name a change lead in each team and track use weekly after go-live'], ['Key people not released for workshops', 3, 3, 'Agree time with line managers before the plan is approved']],
+    split: { People: 55, Training: 20, Software: 10, Other: 5 }, reqs: ['Every affected role has a documented procedure', 'All affected staff are trained before go-live'] },
+  'Infrastructure': {
+    deliver: [['Site and network survey', 3], ['Technical design', 4], ['Procure equipment', 6], ['Prepare environment and power', 3, 1], ['Install and configure', 5], ['Security hardening and build checks', 2]],
+    risks: [['Equipment lead times move the install date', 3, 4, 'Order as soon as the design is approved and hold a written delivery date'], ['Installation disrupts live operations', 2, 5, 'Work in agreed outage windows with a tested back-out plan']],
+    split: { Hardware: 45, Supplier: 25, People: 15, Other: 5 }, reqs: ['The service meets the agreed availability and performance figures', 'Back-out has been tested before the live change'] },
+  'Migration': {
+    deliver: [['Inventory and data owners confirmed', 4], ['Target design and permissions model', 3, 1], ['Clean up and classify content', 4], ['Build and secure target', 3], ['Pilot migration', 3], ['Migration waves', 8]],
+    risks: [['Content or permissions are wrong after the move', 3, 5, 'Reconcile counts and permissions for every wave before sign-off'], ['Owners do not clean up content in time', 4, 3, 'Set a cut-off date for each wave and archive what is not claimed']],
+    split: { Supplier: 35, People: 35, Software: 15, Training: 5 }, reqs: ['Migrated items reconcile to the source inventory', 'Permissions match the approved access model'] },
+  'Supplier-led implementation': {
+    deliver: [['Tender and evaluation', 5], ['Contract and data protection review', 3], ['Supplier mobilisation', 2], ['Solution design sign-off', 3], ['Supplier build and configuration', 7], ['Integration with existing systems', 4, 1]],
+    risks: [['Supplier misses a contracted milestone', 3, 4, 'Link payment to accepted milestones and review progress weekly'], ['Scope gaps between contract and requirement', 3, 4, 'Trace every Must requirement to a contract deliverable before signature']],
+    split: { Supplier: 60, People: 15, Software: 10, Training: 5 }, reqs: ['Every contracted deliverable is accepted in writing', 'Supplier support terms are in place from go-live'] },
+  'Operational improvement': {
+    deliver: [['Measure the current position', 2], ['Find causes and choose the fix', 3], ['Design and approve the fix', 2], ['Trial on one shift or area', 3], ['Roll out', 4]],
+    risks: [['Gains fade after the project team leaves', 3, 4, 'Give the measure an operational owner and review it monthly'], ['Operational peaks stop the trial', 3, 3, 'Plan the trial around the operational calendar']],
+    split: { People: 60, Training: 15, Hardware: 10, Other: 5 }, reqs: ['The measure improves by the agreed amount for four weeks', 'Safety and operating procedures are updated'] },
+};
+const APPROACHES = {
+  'Stage-gated': 'Each phase finishes and is approved before the next starts.',
+  'Hybrid': 'Gates control the project; delivery work runs in short iterations.',
+  'Iterative': 'Delivery runs as a series of iterations, each ending with a review.',
+};
+const CLASSES = ['Public', 'Internal', 'Confidential', 'Highly confidential'];
+const COMMON_RISKS = [
+  ['Key people are not available when needed', 3, 4, 'Confirm names and allocation in the resource register before the plan is approved'],
+  ['Scope grows without approval', 3, 3, 'Route every change through the change register'],
+  ['The service team is not ready to take over', 3, 4, 'Bring the service owner in from the design stage and track the handover list'],
+];
+const GATE_CRITERIA = {
+  0: ['Business case agreed by the sponsor', 'Project manager and sponsor named', 'Funding source confirmed'],
+  1: ['PID approved by the sponsor', 'Plan and budget baselined', 'RAID log reviewed with owners', 'Team and time commitments confirmed'],
+  2: ['Design approved', 'Build complete and checked', 'Test plan and testers agreed', 'Security and data protection review complete'],
+  3: ['All Must requirements passed', 'No open Red issue', 'Go-live and back-out plan approved', 'Users told and trained', 'Support in place for day one'],
+  4: ['Service owner has accepted the handover', 'Final cost reconciled with finance', 'Lessons recorded and shared', 'Benefit reviews scheduled with owners', 'Contracts, access and records closed or transferred'],
+};
+const HANDOVER = ['Service description and support model', 'Named service owner and support contacts', 'Operating procedures and known errors', 'Access, licences and supplier contracts transferred', 'Monitoring and backup confirmed', 'Early life support complete'];
+const TIER_GATES = { Light: [1, 3, 4], Standard: [1, 2, 3, 4], Complex: [0, 1, 2, 3, 4] };
+
+function planShape(o) {
+  const t = TYPES[o.type], g = TIER_GATES[o.tier], out = [];
+  const phase = (name, items, gate) => {
+    items.forEach(([title, w, par]) => out.push({ title, w, par: !!par, phase: name, kind: w ? 'Task' : 'Milestone' }));
+    if (gate != null && g.includes(gate)) out.push({ title: GATES[gate], w: 0, phase: name, kind: 'Gate', sponsor: 1 });
+  };
+  phase('Start up', o.tier === 'Light' ? [['Agree brief and hold kick-off', 1]] : [['Write business case', 2], ['Name team and hold kick-off', 1]], 0);
+  phase('Plan', o.tier === 'Light' ? [['Agree scope, plan and budget', 2]] : [['Agree requirements and scope', 3], ['Engage stakeholders', 2, 1], ['Write PID, plan and budget', 2]], 1);
+  if (o.approach === 'Iterative') {
+    const total = t.deliver.reduce((a, d) => a + (d[2] ? 0 : d[1]), 0), n = o.tier === 'Light' ? 3 : o.tier === 'Standard' ? 4 : 6;
+    phase('Deliver', [['Set up backlog and definition of done', 1], ...Array.from({ length: n }, (_, i) => ['Iteration ' + (i + 1) + (i === n - 1 ? ' and release candidate' : ''), total / n])], 2);
+  } else phase('Deliver', t.deliver, 2);
+  phase('Test and accept', [['Test against requirements', 3], ['Train users and prepare support', 2, 1], ['Fix and retest', 2]], 3);
+  phase('Go live', [['Go live', 0], ['Early life support', 4]]);
+  phase('Close', [['Hand over to BAU', 2], ['Lessons and closure report', 1, 1]], 4);
+  return out;
+}
+
+/* Pure project logic: dates, scheduling, creating a project, health and controls. No DOM. */
+const pad = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '') && iso(day(s)) === s;
+const addDays = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return iso(d); };
+const daysBetween = (a, b) => Math.round((Date.UTC(...ymd(b)) - Date.UTC(...ymd(a))) / 864e5);
+const ymd = s => { const [y, m, d] = s.split('-').map(Number); return [y, m - 1, d]; };
+const isWork = s => ![0, 6].includes(day(s).getDay());
+const toWork = (s, dir = 1) => { while (!isWork(s)) s = addDays(s, dir); return s; };
+/** Move n working days from s (n may be negative). */
+function addWork(s, n) { s = toWork(s, n < 0 ? -1 : 1); for (let i = Math.abs(n); i; i--) s = toWork(addDays(s, Math.sign(n)), Math.sign(n)); return s; }
+/** Working days from a to b: 0 when they are the same day, negative when b is earlier. */
+function workBetween(a, b) {
+  if (b < a) return -workBetween(b, a);
+  let n = 0; for (let s = a; s < b;) { s = addDays(s, 1); if (isWork(s)) n++; } return n;
+}
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDate = s => isDate(s) ? `${+s.slice(8)} ${MONTHS[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}` : '';
+const money = n => (n < 0 ? '-' : '') + '£' + Math.abs(Math.round(+n || 0)).toLocaleString('en-GB');
+const num = v => +v || 0;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+const rowsOf = (data, k) => Object.entries(data[k] || {}).filter(([, r]) => r).map(([id, r]) => ({ id, ...r })).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+/** Next reference. Deleted rows leave a null behind, so a reference is never used twice. */
+function nextRef(map, pre) {
+  const n = Object.keys(map || {}).reduce((m, k) => Math.max(m, +(k.match(/-(\d+)$/) || [0, 0])[1]), 0);
+  return `${pre}-${String(n + 1).padStart(3, '0')}`;
+}
+const depList = r => String(r.deps || '').split(/[\s,;]+/).filter(Boolean).map(x => x.toUpperCase());
+const isPoint = r => r.kind !== 'Task';
+
+/** Order plan rows so that each follows what it depends on. Throws on a loop. */
+function planOrder(rows) {
+  const by = Object.fromEntries(rows.map(r => [r.id, r])), seen = {}, out = [];
+  const visit = r => {
+    if (seen[r.id] === 2) return;
+    if (seen[r.id] === 1) throw new Error(`${r.id} depends on itself through other items`);
+    seen[r.id] = 1; depList(r).forEach(d => by[d] && visit(by[d])); seen[r.id] = 2; out.push(r);
+  };
+  rows.forEach(visit); return out;
+}
+/** Earliest start a row can have given what it depends on, or '' when nothing holds it. */
+function earliest(r, by) {
+  const ends = depList(r).map(d => by[d]?.end).filter(isDate); if (!ends.length) return '';
+  const last = ends.reduce((a, b) => a > b ? a : b);
+  return isPoint(r) ? last : addWork(last, 1);
+}
+/** Push later items so nothing starts before what it depends on ends. Returns only what moves. */
+function reschedule(rows) {
+  const by = Object.fromEntries(rows.map(r => [r.id, { ...r }])), moved = {};
+  for (const { id } of planOrder(rows)) {
+    const r = by[id], min = earliest(r, by);
+    if (!min || r.status === 'Complete' || r.start >= min) continue;
+    const len = isPoint(r) ? 0 : Math.max(0, workBetween(toWork(r.start), r.end));
+    r.start = min; r.end = len ? addWork(min, len) : min; moved[id] = { start: r.start, end: r.end };
+  }
+  return moved;
+}
+const finishOf = rows => rows.reduce((m, r) => r.end > m ? r.end : m, '');
+/** Working days each unfinished item can slip before the finish date moves. 0 means critical. */
+function floats(rows) {
+  const fin = finishOf(rows), late = {}, by = Object.fromEntries(rows.map(r => [r.id, r]));
+  for (const r of planOrder(rows).reverse()) {
+    let lf = fin;
+    for (const s of rows) if (depList(s).includes(r.id)) {
+      const ls = isPoint(s) ? late[s.id] : addWork(late[s.id], -Math.max(0, workBetween(toWork(s.start), s.end)) - 1);
+      if (ls < lf) lf = ls;
+    }
+    late[r.id] = lf;
+  }
+  return Object.fromEntries(rows.map(r => [r.id, r.status === 'Complete' ? null : Math.max(0, workBetween(by[r.id].end, late[r.id]))]));
+}
+
+const riskRag = (p, i) => p * i >= 15 ? 'Red' : p * i >= 8 ? 'Amber' : 'Green';
+const changeRoute = c => /Scope|Multiple/.test(c.type) || Math.abs(num(c.cost)) > 25000 || Math.abs(num(c.days)) > 10 ? 'Steering Committee' : 'PMO';
+
+/** Finish a row before it is saved: calculated fields and completion dates. */
+function settle(k, r, old, today) {
+  r = { ...r };
+  if (k === 'raid' && r.type === 'Risk' && num(r.prob) && num(r.impact)) r.rag = riskRag(num(r.prob), num(r.impact));
+  if (k === 'budget') r.fac = num(r.actual) + num(r.togo);
+  if (k === 'plan') {
+    if (isPoint(r)) r.start = r.end;
+    if (r.status === 'Complete') r.pct = 100; else if (num(r.pct) >= 100) r.status = 'Complete';
+    else if (num(r.pct) > 0 && r.status === 'Not started') r.status = 'In progress';
+  }
+  if (isDone(k, r)) r.doneOn = old?.doneOn && isDone(k, old) ? old.doneOn : today; else r.doneOn = '';
+  return r;
+}
+const DONE = { plan: ['Complete'], raid: ['Closed'], actions: ['Completed'], decisions: ['Decision Made'], changes: ['Approved', 'Rejected', 'Withdrawn'], benefits: ['Realised', 'Not realised'], suppliers: ['Accepted'], comms: ['Done'], resources: ['Released'], reqs: ['Accepted'], gates: ['Met', 'Not applicable'], handover: ['Accepted', 'Not applicable'] };
+const isDone = (k, r) => (DONE[k] || []).includes(r.status);
+
+/** Problems that stop a row being saved: [column, message]. */
+function checkRow(k, r, data, id) {
+  const bad = [];
+  for (const c of REG[k].cols) {
+    const v = r[c.k];
+    if (c.auto) continue;
+    if (c.req && (v === '' || v == null)) bad.push([c.k, `Enter ${c.l.toLowerCase()}`]);
+    else if (c.t === 'date' && v && !isDate(v)) bad.push([c.k, 'Enter a valid date']);
+    else if (['num', 'money', 'pct'].includes(c.t) && v !== '' && v != null && !isFinite(v)) bad.push([c.k, 'Enter a number']);
+    else if (c.t === 'pct' && (v < 0 || v > 100)) bad.push([c.k, 'Enter 0 to 100']);
+    else if (c.lo && v !== '' && v != null && (v < c.lo || v > c.hi)) bad.push([c.k, `Enter ${c.lo} to ${c.hi}`]);
+  }
+  if (r.start && r.end && r.end < r.start && !(k === 'plan' && isPoint(r))) bad.push(['end', 'Finish is before start']);
+  if (k === 'plan') {
+    const rows = rowsOf(data, 'plan'), unknown = depList(r).filter(d => d === id || !rows.some(x => x.id === d));
+    if (unknown.length) bad.push(['deps', unknown.includes(id) ? 'An item cannot depend on itself' : `${unknown.join(', ')} is not in the plan`]);
+    else try { planOrder([...rows.filter(x => x.id !== id), { ...r, id: id || 'NEW' }]); } catch (e) { bad.push(['deps', e.message]); }
+  }
+  if (k === 'changes' && r.status === 'Approved' && !(r.by && r.on)) bad.push(['by', 'Record who approved it and when']);
+  if (k === 'decisions' && r.status === 'Decision Made' && !r.outcome) bad.push(['outcome', 'Record the decision']);
+  return bad;
+}
+
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const sameProject = (projects, name) => projects.find(p => slug(p.name) === slug(name));
+function nextProjectId(projects, today) {
+  const y = today.slice(0, 4), n = projects.reduce((m, p) => p.id.startsWith(`PRJ-${y}-`) ? Math.max(m, +p.id.slice(9)) : m, 0);
+  return `PRJ-${y}-${String(n + 1).padStart(3, '0')}`;
+}
+/** Problems with a create request, per wizard field. */
+function checkProject(o, projects) {
+  const bad = {}, need = (k, m) => { if (!String(o[k] ?? '').trim()) bad[k] = m; };
+  need('name', 'Enter a project name'); need('objective', 'Say what the project will achieve'); need('area', 'Enter the business area');
+  need('sponsor', 'Enter the sponsor'); need('pm', 'Enter the project manager');
+  if (!isDate(o.start)) bad.start = 'Choose a start date';
+  if (!isDate(o.finish)) bad.finish = 'Choose a target finish'; else if (isDate(o.start) && o.finish <= o.start) bad.finish = 'Finish must be after the start';
+  if (o.budget === '' || !(+o.budget >= 0)) bad.budget = 'Enter a budget, or 0 if there is none';
+  if (!(+o.contingency >= 0 && +o.contingency <= 50)) bad.contingency = 'Enter 0 to 50';
+  const dup = o.name && sameProject(projects, o.name); if (dup) bad.name = `${dup.id} already has this name`;
+  return bad;
+}
+
+function buildPlan(o) {
+  const shape = planShape(o), first = toWork(o.start), have = workBetween(first, toWork(o.finish, -1)) + 1;
+  const total = shape.reduce((a, s) => a + (s.par ? 0 : s.w), 0), scale = have / total;
+  const rows = {}; let cum = 0, next = 0, slotStart = 0, slotCum = 0, slotDeps = [], open = [], n = 0;
+  for (const s of shape) {
+    const id = `T-${String(++n).padStart(3, '0')}`;
+    if (!s.par) { slotStart = next; slotCum = cum; slotDeps = open; open = []; cum += s.w; }
+    let start, end;
+    if (!s.w) { start = end = addWork(first, Math.max(0, slotStart - 1)); }
+    else {
+      const last = Math.max(slotStart, Math.round((slotCum + s.w) * scale) - 1);
+      start = addWork(first, slotStart); end = addWork(first, last); next = Math.max(next, last + 1);
+    }
+    rows[id] = { title: s.title, phase: s.phase, kind: s.kind, owner: s.sponsor ? o.sponsor : o.pm, start, end, deps: slotDeps.join(', '), pct: 0, status: 'Not started', baseStart: '', baseEnd: '', notes: '' };
+    open.push(id);
+  }
+  return rows;
+}
+
+/** The whole kit for one project: the project record and every register. */
+function createProject(o, id, today) {
+  const t = TYPES[o.type], plan = buildPlan(o), pr = Object.values(plan), at = name => pr.find(r => r.title === name)?.end;
+  const g1 = at(GATES[1]), g3 = at(GATES[3]), live = at('Go live'), fin = finishOf(pr);
+  const map = (k, list) => Object.fromEntries(list.map((r, i) => [`${REG[k].pre}-${String(i + 1).padStart(3, '0')}`, settle(k, { ...Object.fromEntries(REG[k].cols.map(c => [c.k, c.def ?? ''])), ...r }, null, today)]));
+  const users = o.users || 'Affected users', service = o.service || 'Service owner (to be named)', full = o.tier !== 'Light';
+  const pot = num(o.budget), cont = Math.round(pot * num(o.contingency) / 100), rest = pot - cont, sum = Object.values(t.split).reduce((a, b) => a + b, 0);
+  let left = rest; const split = Object.entries(t.split).map(([cat, w], i, all) => { const v = i === all.length - 1 ? left : Math.round(rest * w / sum / 100) * 100; left -= v; return [cat, v]; });
+  const regs = {
+    plan,
+    raid: map('raid', [...t.risks, ...COMMON_RISKS.slice(0, full ? 3 : 1)].map(([title, prob, impact, mitigation]) => ({ title, prob, impact, mitigation, owner: o.pm, due: g1, desc: 'Starter risk: confirm the score and owner.' }))
+      .concat([{ type: 'Assumption', title: 'Funding and named people stay available to the end', rag: 'Green', owner: o.sponsor, due: g1 }], o.supplier ? [{ type: 'Dependency', title: `${o.supplier} delivers to the contracted dates`, rag: 'Amber', owner: o.pm, due: g3 }] : [])),
+    actions: map('actions', [
+      ['Agree the PID with the sponsor', o.pm, g1], ['Confirm risk scores and owners', o.pm, g1], ['Replace the starter budget split with quotes', o.pm, g1],
+      ...(full ? [['Confirm names and time in the resource register', o.pm, g1]] : []), ['Book the regular board and team meetings', o.pm, addWork(toWork(o.start), 4)],
+      ...(o.service ? [] : [['Name the service owner who will take over', o.sponsor, g1]])].map(([title, owner, due]) => ({ title, owner, due, raised: 'Project set-up' }))),
+    decisions: map('decisions', [
+      { title: 'Approve the PID, plan and budget', owner: o.sponsor, due: g1, recommend: 'Approve so that delivery can start.' },
+      { title: 'Approve go-live', owner: o.sponsor, due: g3 }]),
+    changes: {},
+    budget: map('budget', [...split.map(([cat, v]) => ({ title: cat === 'Other' ? 'Other costs' : cat, cat, base: v, togo: v, owner: o.pm })), { title: 'Contingency', cat: 'Contingency', base: cont, togo: cont, owner: o.sponsor }]),
+    benefits: map('benefits', [{ title: o.benefit || o.objective, measure: o.measure || '', owner: o.sponsor, due: addDays(fin, 91) }]),
+    suppliers: map('suppliers', o.supplier ? [{ title: o.supplier, deliv: 'Contracted deliverables', owner: o.pm, due: g3 }] : []),
+    stakeholders: map('stakeholders', [
+      { title: o.sponsor, role: 'Sponsor', influence: 'High', interest: 'High', need: 'Early sight of decisions and anything Red', owner: o.pm },
+      { title: users, role: 'Users', influence: 'Medium', interest: 'High', need: 'What changes, when, and where to get help', owner: o.pm },
+      { title: service, role: 'Service owner', influence: 'High', interest: 'High', need: 'A supportable service and time to prepare', owner: o.pm },
+      { title: 'IT Security and Data Protection', role: 'Assurance', influence: 'High', interest: 'Medium', need: 'Design and data flows before build starts', owner: o.pm },
+      ...(o.supplier ? [{ title: o.supplier, role: 'Supplier', influence: 'Medium', interest: 'High', need: 'Clear requirements and prompt acceptance', owner: o.pm }] : [])]),
+    comms: map('comms', [
+      { title: 'Weekly status report', audience: `${o.sponsor} and project team`, channel: 'Email and project site', freq: 'Weekly', owner: o.pm, due: addDays(toWork(o.start), 7) },
+      { title: 'Control Board pack', audience: 'Control Board', channel: 'Meeting', freq: 'Monthly', owner: o.pm, due: addWork(addDays(o.start, 28), 0) },
+      { title: 'What is changing and when', audience: users, channel: 'Intranet news and team briefings', freq: 'Once', owner: o.pm, due: addWork(live, -20) < o.start ? toWork(o.start) : addWork(live, -20) },
+      { title: 'Go-live notice and how to get help', audience: users, channel: 'Email', freq: 'Once', owner: o.pm, due: addWork(live, -2) }]),
+    raci: map('raci', [
+      ['PID and business case', o.pm, o.sponsor, 'Finance, IT Security', users], ['Plan and budget', o.pm, o.sponsor, 'Finance', 'Control Board'], ['Solution design', o.supplier || 'Project team', o.pm, 'IT Security, service owner', o.sponsor],
+      ['Testing and acceptance', users, o.sponsor, o.supplier || 'Project team', 'Control Board'], ['Go-live decision', o.pm, o.sponsor, service, users], ['Service handover', o.pm, service, 'Project team', users]].map(([title, r, a, c, i]) => ({ title, r, a, c, i }))),
+    resources: map('resources', [['Project manager', o.pm, 50], ['Business lead', '', 40], ['Technical or process lead', '', 50], ['Test lead', '', 20], ['Change and training lead', '', 20]].map(([title, owner, alloc]) => ({ title, owner, alloc, start: toWork(o.start), end: fin, status: owner ? 'Confirmed' : 'Requested' }))),
+    reqs: map('reqs', [...t.reqs, 'Data is handled in line with its classification', 'Users can get help from day one'].map((title, i) => ({ title, pri: i < 3 ? 'Must' : 'Should', owner: o.sponsor }))),
+    gates: map('gates', TIER_GATES[o.tier].flatMap(g => GATE_CRITERIA[g].slice(0, full ? 9 : 3).map((title, i) => ({ gate: GATES[g], title, owner: i ? o.pm : o.sponsor })))),
+    handover: map('handover', HANDOVER.slice(0, full ? 6 : 4).map((title, i) => ({ title, owner: i === 1 ? o.sponsor : o.pm, due: fin }))),
+    lessons: {}, reports: {},
+  };
+  const project = { id, name: o.name.trim(), objective: o.objective, why: o.why || '', scopeIn: o.scopeIn || '', scopeOut: o.scopeOut || '', area: o.area, sponsor: o.sponsor, pm: o.pm, users: o.users || '', service: o.service || '', supplier: o.supplier || '',
+    type: o.type, approach: o.approach, tier: o.tier, classification: o.classification, start: toWork(o.start), target: o.finish, budget: pot, benefit: o.benefit || '', measure: o.measure || '',
+    status: 'Set-up', approvedBy: '', approvedOn: '', created: today, template: '1.0', on: Object.fromEntries(REGISTERS.map(r => [r.k, r.min <= TIERS.indexOf(o.tier)])) };
+  if (o.supplier) project.on.suppliers = true;
+  return { project, regs };
+}
+
+/** Sponsor approval: record it and fix the baseline. */
+function approve(project, data, by, on) {
+  const plan = Object.fromEntries(rowsOf(data, 'plan').map(r => [r.id, { baseStart: r.start, baseEnd: r.end }]));
+  return { project: { status: 'Live', approvedBy: by, approvedOn: on, baseFinish: finishOf(rowsOf(data, 'plan')), budget: rowsOf(data, 'budget').reduce((a, r) => a + num(r.base), 0) }, plan };
+}
+
+/** Figures and RAG for one project, each RAG with the reason for it. */
+function health(p, data, today) {
+  const R = k => rowsOf(data, k), plan = R('plan'), bud = R('budget'), ok = R('changes').filter(c => c.status === 'Approved');
+  const finish = finishOf(plan), approvedFinish = p.baseFinish ? addWork(p.baseFinish, ok.reduce((a, c) => a + num(c.days), 0)) : '';
+  const budget = num(p.budget) + ok.reduce((a, c) => a + num(c.cost), 0), spent = bud.reduce((a, r) => a + num(r.actual), 0), forecast = bud.reduce((a, r) => a + num(r.fac), 0);
+  const slip = approvedFinish && finish ? workBetween(approvedFinish, finish) : 0, over = forecast - budget;
+  const late = plan.filter(r => !isDone('plan', r) && r.end < today), raid = R('raid').filter(r => !isDone('raid', r)), red = raid.filter(r => r.rag === 'Red');
+  const openActs = R('actions').filter(r => !isDone('actions', r)), overdue = openActs.filter(r => r.due < today), pending = R('changes').filter(r => !isDone('changes', r));
+  const rag = {
+    Schedule: slip > 10 ? ['Red', `Finish is ${plural(slip, 'working day')} later than approved`] : slip > 0 ? ['Amber', `Finish is ${plural(slip, 'working day')} later than approved`] : late.length ? ['Amber', `${plural(late.length, 'plan item')} past the finish date`] : ['Green', p.baseFinish ? 'On or ahead of the approved finish' : 'No late items; baseline not set yet'],
+    Cost: over > 0 && (!budget || over / budget > .1) ? ['Red', `${money(over)} over the approved budget`] : over > 0 ? ['Amber', `${money(over)} over the approved budget`] : ['Green', !budget ? 'No budget set' : over < 0 ? `${money(-over)} under the approved budget` : 'On budget'],
+    Risk: red.length > 2 ? ['Red', `${red.length} Red items open`] : red.length ? ['Amber', `${plural(red.length, 'Red item')} open`] : ['Green', 'No Red items open'],
+    Actions: overdue.length > 4 ? ['Red', `${overdue.length} actions overdue`] : overdue.length ? ['Amber', `${plural(overdue.length, 'action')} overdue`] : ['Green', 'No overdue actions'],
+    Scope: pending.length ? ['Amber', `${plural(pending.length, 'change request')} awaiting a decision`] : ['Green', 'No open change requests'],
+  };
+  const v = Object.values(rag).map(x => x[0]), overall = v.includes('Red') ? 'Red' : v.includes('Amber') ? 'Amber' : 'Green';
+  // planned length of every task, so long tasks count for more than short ones
+  const tasks = plan.filter(r => !isPoint(r)), w = r => workBetween(r.start, r.end) + 1, tot = tasks.reduce((a, r) => a + w(r), 0);
+  const pct = tot ? Math.round(tasks.reduce((a, r) => a + w(r) * num(r.pct), 0) / tot) : 0;
+  const next = plan.filter(r => isPoint(r) && !isDone('plan', r)).sort((a, b) => a.end < b.end ? -1 : 1)[0];
+  const now = plan.filter(r => !isDone('plan', r)).sort((a, b) => a.start < b.start ? -1 : 1)[0];
+  return { rag, overall, finish, approvedFinish, slip, budget, spent, forecast, over, pct, next, phase: p.status === 'Closed' ? 'Closed' : now ? now.phase : 'Complete', red: red.length, overdue: overdue.length, openRaid: raid.length };
+}
+
+function gateState(data) {
+  const rows = rowsOf(data, 'gates'), plan = rowsOf(data, 'plan');
+  return GATES.filter(g => rows.some(r => r.gate === g)).map(g => {
+    const c = rows.filter(r => r.gate === g), item = plan.find(r => r.title === g);
+    return { gate: g, met: c.filter(r => isDone('gates', r)).length, total: c.length, open: c.filter(r => !isDone('gates', r)), date: item?.end || '', passed: item?.status === 'Complete' };
+  });
+}
+
+/** The automated controls: everything that needs the project manager, worst first. */
+function controls(p, data, today) {
+  if (p.status === 'Closed') return [];
+  const R = k => p.on[k] === false ? [] : rowsOf(data, k), out = [], add = (sev, reg, r, text, why) => out.push({ sev, reg, id: r?.id || '', owner: r?.owner || '', due: r?.due || r?.end || '', title: r?.title || '', text, why });
+  const ago = d => plural(daysBetween(d, today), 'day');
+  if (p.status === 'Set-up') add(2, 'overview', null, 'Get sponsor approval and set the baseline', 'Slippage and cost variance are measured from the approved baseline');
+  for (const r of R('raid')) if (!isDone('raid', r)) {
+    if (r.rag === 'Red') add(3, 'raid', r, `Red ${r.type.toLowerCase()}: ${r.title}`, 'Tell the owner and take it to the next Control Board');
+    else if (r.due && r.due < today) add(2, 'raid', r, `${r.type} past its date: ${r.title}`, `Target date was ${ago(r.due)} ago`);
+    if (!r.owner) add(1, 'raid', r, `${r.type} has no owner: ${r.title}`, 'Name one person');
+  }
+  for (const r of R('actions')) if (!isDone('actions', r) && r.due < today) { const n = daysBetween(r.due, today); add(n >= 7 ? 3 : 2, 'actions', r, `Overdue action: ${r.title}`, n >= 7 ? `${ago(r.due)} late: escalate` : `${ago(r.due)} late: remind the owner`); }
+  for (const r of R('plan')) if (!isDone('plan', r)) {
+    if (r.end < today) add(isPoint(r) ? 3 : 2, 'plan', r, `Late ${r.kind.toLowerCase()}: ${r.title}`, `Due ${ago(r.end)} ago`);
+  }
+  // one entry for a run of slipped milestones: they usually share a cause
+  const slipped = R('plan').filter(r => !isDone('plan', r) && r.end >= today && isPoint(r) && r.baseEnd && r.end > r.baseEnd).sort((a, b) => a.end < b.end ? -1 : 1);
+  if (slipped.length) add(2, 'plan', slipped[0], slipped.length > 1 ? `${slipped[0].title} and ${plural(slipped.length - 1, 'later milestone')} have slipped` : `${slipped[0].title} has slipped`, `Up to ${plural(Math.max(...slipped.map(r => workBetween(r.baseEnd, r.end))), 'working day')} later than the baseline`);
+  for (const r of R('decisions')) if (!isDone('decisions', r) && r.due && r.due <= addDays(today, 14)) add(r.due < today ? 3 : 2, 'decisions', r, `Decision needed: ${r.title}`, r.due < today ? `Was due ${ago(r.due)} ago` : `Due ${fmtDate(r.due)} at the ${r.forum}`);
+  for (const r of R('changes')) if (!isDone('changes', r)) add(2, 'changes', r, `Change awaiting a decision: ${r.title}`, `Goes to the ${changeRoute(r)}`);
+  for (const g of gateState(data)) if (!g.passed && g.open.length && g.date && g.date >= today && g.date <= addDays(today, 21)) add(2, 'gates', { ...g.open[0], title: g.gate, due: g.date }, `${g.gate}: ${g.open.length} of ${g.total} criteria open`, `Gate is on ${fmtDate(g.date)}`);
+  const h = health(p, data, today); if (h.over > 0) add(h.rag.Cost[0] === 'Red' ? 3 : 2, 'budget', null, 'Forecast is over the approved budget', h.rag.Cost[1]);
+  for (const r of R('suppliers')) if (!['Delivered', 'Accepted'].includes(r.status) && r.due && r.due < today) add(2, 'suppliers', r, `Supplier deliverable late: ${r.title}`, `Due ${ago(r.due)} ago`);
+  if (p.status === 'Live') { const last = R('reports').reduce((m, r) => r.date > m ? r.date : m, p.approvedOn); if (last && daysBetween(last, today) >= 7) add(1, 'reports', null, 'Weekly report is due', `Last one was ${ago(last)} ago`); }
+  return out.sort((a, b) => b.sev - a.sev || (a.due < b.due ? -1 : 1));
+}
+
+/** Draft of this week's report from the registers. */
+function draftReport(p, data, today) {
+  const h = health(p, data, today), R = k => rowsOf(data, k), since = addDays(today, -7), soon = addDays(today, 14), lines = a => a.length ? a.join('\n') : 'None';
+  const why = Object.entries(h.rag).filter(([, v]) => v[0] !== 'Green').map(([k, v]) => `${k}: ${v[1].charAt(0).toLowerCase() + v[1].slice(1)}`);
+  return { date: today, rag: h.overall,
+    title: `The project is ${h.overall} and ${h.pct}% complete, in the ${h.phase} phase. Forecast finish is ${fmtDate(h.finish)}${h.approvedFinish ? ` against ${fmtDate(h.approvedFinish)} approved` : ''}. Forecast cost is ${money(h.forecast)} against ${money(h.budget)}.` + (why.length ? ` ${why.join('. ')}.` : ''),
+    done: lines(['plan', 'actions', 'decisions', 'raid'].flatMap(k => R(k).filter(r => r.doneOn && r.doneOn > since && r.doneOn <= today).map(r => `${r.id} ${r.title}`))),
+    next: lines(R('plan').filter(r => !isDone('plan', r) && r.start <= soon).slice(0, 8).map(r => `${r.id} ${r.title}, due ${fmtDate(r.end)}`)),
+    needs: lines(R('decisions').filter(r => !isDone('decisions', r) && r.due && r.due <= addDays(today, 28)).map(r => `${r.id} ${r.title}, by ${fmtDate(r.due)}`)) };
+}
+
+const chase = (p, c) => `Hello${c.owner ? ' ' + c.owner : ''}, on ${p.name} (${p.id}): ${c.text}${c.id ? ` (${c.id})` : ''}. ${c.why}. Please send me an update today, or tell me what is in the way.`;
+
+/* Word, Excel, calendar and zip files, written here so the page needs no library or network. */
+const xml = s => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const utf8 = s => new TextEncoder().encode(s);
+const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 8; k--;) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n >>> 0; });
+const crc32 = b => { let c = ~0; for (const x of b) c = CRC[(c ^ x) & 255] ^ c >>> 8; return ~c >>> 0; };
+/** Uncompressed zip of [name, string or bytes]. */
+function zip(files) {
+  const parts = [], dir = []; let at = 0;
+  const head = (sig, n, f) => { const b = new Uint8Array(n), v = new DataView(b.buffer); v.setUint32(0, sig, true); f(v); return b; };
+  for (const [name, body] of files) {
+    const nm = utf8(name), b = typeof body === 'string' ? utf8(body) : body, crc = crc32(b), off = at;
+    const common = (v, o) => { v.setUint16(o, 20, true); v.setUint16(o + 2, 0x800, true); v.setUint16(o + 8, 0x21, true); v.setUint32(o + 10, crc, true); v.setUint32(o + 14, b.length, true); v.setUint32(o + 18, b.length, true); v.setUint16(o + 22, nm.length, true); };
+    const h = head(0x04034b50, 30, v => common(v, 4)); parts.push(h, nm, b); at += h.length + nm.length + b.length;
+    dir.push(head(0x02014b50, 46, v => { v.setUint16(4, 20, true); common(v, 6); v.setUint32(42, off, true); }), nm);
+  }
+  const size = dir.reduce((a, b) => a + b.length, 0);
+  const all = [...parts, ...dir, head(0x06054b50, 22, v => { v.setUint16(8, files.length, true); v.setUint16(10, files.length, true); v.setUint32(12, size, true); v.setUint32(16, at, true); })];
+  const out = new Uint8Array(all.reduce((a, b) => a + b.length, 0)); let o = 0; for (const b of all) { out.set(b, o); o += b.length; } return out;
+}
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PKG = 'http://schemas.openxmlformats.org/package/2006/';
+const rels = list => XML + `<Relationships xmlns="${PKG}relationships">${list.map(([id, type, to]) => `<Relationship Id="${id}" Type="${REL}/${type}" Target="${to}"/>`).join('')}</Relationships>`;
+
+/* A document is {title, sub, blocks}; a block is ['h',text] ['p',text] ['ul',[..]] ['kv',[[k,v]..]] ['t',[heads],[[cells]..]] ['sign',[roles]] */
+function docx(doc) {
+  const run = (t, b) => String(t ?? '').split('\n').map((l, i) => `${i ? '<w:r><w:br/></w:r>' : ''}<w:r>${b ? '<w:rPr><w:b/></w:rPr>' : ''}<w:t xml:space="preserve">${xml(l)}</w:t></w:r>`).join('');
+  const para = (t, style, b) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}${run(t, b)}</w:p>`;
+  const tint = { Red: 'F8D7DE', Amber: 'FDEBC0', Green: 'D9EFDB' };
+  const W = 9638;
+  const table = (heads, rows, widths) => {
+    const n = (heads || rows[0]).length, w = widths || Array(n).fill(Math.floor(W / n));
+    const cell = (t, i, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w[i]}" w:type="dxa"/>${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}</w:tcPr>${para(t, o.style || 'Cell', o.b)}</w:tc>`;
+    return `<w:tbl><w:tblPr><w:tblStyle w:val="Grid"/><w:tblW w:w="${W}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${w.map(x => `<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>` +
+      (heads ? `<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>${heads.map((h, i) => cell(h, i, { fill: '002E6D', style: 'Head' })).join('')}</w:tr>` : '') +
+      rows.map(r => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map((c, i) => cell(c, i, { fill: heads ? tint[c] : i ? '' : 'E6EEF7', b: !heads && !i })).join('')}</w:tr>`).join('') + '</w:tbl>' + para('');
+  };
+  // wider columns for longer text, never below a readable minimum
+  const fit = (h, rows) => { const word = v => Math.max(...String(v ?? '').split(/\s/).map(w => Math.min(w.length, 18))) * 1.35 + 3, s = h.map((x, i) => Math.min(46, Math.max(word(x), ...rows.flatMap(r => [word(r[i]), String(r[i] ?? '').length / 1.4])))), t = s.reduce((a, b) => a + b, 0); return s.map(x => Math.floor(W * x / t)); };
+  const body = doc.blocks.map(([k, a, b]) => k === 'h' ? para(a, 'Heading1') : k === 'p' ? para(a) : k === 'ul' ? a.map(x => para(x, 'Bullet')).join('') :
+    k === 'kv' ? table(null, a, [2800, W - 2800]) : k === 'sign' ? table(['Role', 'Name', 'Signature', 'Date'], a.map(r => [...r, '', '']), [2600, 2600, 2838, 1600]) :
+    b.length ? table(a, b, fit(a, b)) : para('Nothing recorded.')).join('');
+  const st = (id, name, size, o = '', p = '', based = 1) => `<w:style w:type="paragraph" ${id === 'Normal' ? 'w:default="1" ' : ''}w:styleId="${id}"><w:name w:val="${name}"/>${based ? '<w:basedOn w:val="Normal"/>' : ''}<w:pPr>${p}</w:pPr><w:rPr>${o}<w:sz w:val="${size}"/></w:rPr></w:style>`;
+  const styles = XML + `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial" w:eastAsia="Arial"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault></w:docDefaults>` +
+    st('Normal', 'Normal', 21, '', '<w:spacing w:after="120" w:line="264" w:lineRule="auto"/>', 0) + st('Title', 'Title', 44, '<w:b/><w:color w:val="002E6D"/>', '<w:spacing w:after="60"/>') + st('Subtitle', 'Subtitle', 21, '<w:color w:val="5A6472"/>', '<w:spacing w:after="240"/>') +
+    st('Heading1', 'heading 1', 28, '<w:b/><w:color w:val="002E6D"/>', '<w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl w:val="0"/>') + st('Cell', 'Table text', 18, '', '<w:spacing w:before="40" w:after="40"/>') + st('Head', 'Table heading', 18, '<w:b/><w:color w:val="FFFFFF"/>', '<w:keepNext/><w:spacing w:before="50" w:after="50"/>') +
+    st('Bullet', 'List Bullet', 21, '', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="60"/>') + st('Footer', 'footer', 16, '<w:color w:val="5A6472"/>') +
+    `<w:style w:type="table" w:styleId="Grid"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="C5CCD8"/>`).join('')}</w:tblBorders><w:tblCellMar><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
+  const ns = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="${REL}"`, fld = f => `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${f} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+  const wm = 'application/vnd.openxmlformats-officedocument.wordprocessingml.';
+  return zip([
+    ['[Content_Types].xml', XML + `<Types xmlns="${PKG}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${wm}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${wm}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${wm}numbering+xml"/><Override PartName="/word/footer1.xml" ContentType="${wm}footer+xml"/></Types>`],
+    ['_rels/.rels', rels([['rId1', 'officeDocument', 'word/document.xml']])],
+    ['word/_rels/document.xml.rels', rels([['rId1', 'styles', 'styles.xml'], ['rId2', 'numbering', 'numbering.xml'], ['rId3', 'footer', 'footer1.xml']])],
+    ['word/styles.xml', styles],
+    ['word/numbering.xml', XML + `<w:numbering ${ns}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="260"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`],
+    ['word/footer1.xml', XML + `<w:ftr ${ns}><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>${run(doc.foot + '   |   Page ')}${fld('PAGE')}${run(' of ')}${fld('NUMPAGES')}</w:p></w:ftr>`],
+    ['word/document.xml', XML + `<w:document ${ns}><w:body>${para(doc.title, 'Title')}${para(doc.sub, 'Subtitle')}${body}<w:sectPr><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+  ]);
+}
+
+const colName = i => (i > 25 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + i % 26);
+/** Workbook from sheets {name, heads:[{l,t}], rows:[[..]]}. Each sheet is an Excel table, ready for a SharePoint list import. */
+function xlsx(sheets) {
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', sm = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const serial = s => Math.round((Date.UTC(...ymd(s)) - Date.UTC(1899, 11, 30)) / 864e5);
+  const files = [], ct = [], wr = [];
+  sheets.forEach((s, x) => {
+    const n = x + 1, rows = s.rows.length ? s.rows : [s.heads.map(() => '')], ref = `A1:${colName(s.heads.length - 1)}${rows.length + 1}`;
+    const str = (at, v, st) => `<c r="${at}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+    const cell = (v, h, at) => v === '' || v == null ? `<c r="${at}" s="4"/>` : h.t === 'date' && isDate(v) ? `<c r="${at}" s="2"><v>${serial(v)}</v></c>` : ['num', 'pct', 'money'].includes(h.t) && isFinite(v) ? `<c r="${at}" s="${h.t === 'money' ? 3 : 0}"><v>${+v}</v></c>` : str(at, v, 4);
+    const wide = s.heads.map((h, i) => Math.min(48, Math.max(h.l.length + 5, 12, ...rows.map(r => Math.min(48, String(r[i] ?? '').length + 2)))));
+    files.push([`xl/worksheets/sheet${n}.xml`, XML + `<worksheet xmlns="${main}" xmlns:r="${REL}"><sheetViews><sheetView workbookViewId="0"${x ? '' : ' tabSelected="1"'}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${wide.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData><row r="1">${s.heads.map((h, i) => str(colName(i) + 1, h.l, 1)).join('')}</row>${rows.map((r, j) => `<row r="${j + 2}">${r.map((v, i) => cell(v, s.heads[i], colName(i) + (j + 2))).join('')}</row>`).join('')}</sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>`],
+      [`xl/worksheets/_rels/sheet${n}.xml.rels`, rels([['rId1', 'table', `../tables/table${n}.xml`]])],
+      [`xl/tables/table${n}.xml`, XML + `<table xmlns="${main}" id="${n}" name="${s.name.replace(/\W/g, '')}Table" displayName="${s.name.replace(/\W/g, '')}Table" ref="${ref}"><autoFilter ref="${ref}"/><tableColumns count="${s.heads.length}">${s.heads.map((h, i) => `<tableColumn id="${i + 1}" name="${xml(h.l)}"/>`).join('')}</tableColumns><tableStyleInfo name="TableStyleLight1" showRowStripes="1"/></table>`]);
+    ct.push(`<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="${sm}worksheet+xml"/><Override PartName="/xl/tables/table${n}.xml" ContentType="${sm}table+xml"/>`); wr.push([`rId${n}`, 'worksheet', `worksheets/sheet${n}.xml`]);
+  });
+  const fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/></patternFill></fill>`, xf = (f, o) => `<xf numFmtId="${f}" borderId="0" xfId="0" ${o}`;
+  const styles = XML + `<styleSheet xmlns="${main}"><numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="&quot;£&quot;#,##0;[Red]-&quot;£&quot;#,##0"/></numFmts><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('002E6D')}</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5">${xf(0, 'fontId="0" fillId="0"/>')}${xf(0, 'fontId="1" fillId="2" applyFont="1" applyFill="1"/>')}${xf(164, 'fontId="0" fillId="0" applyNumberFormat="1"/>')}${xf(165, 'fontId="0" fillId="0" applyNumberFormat="1"/>')}${xf(0, 'fontId="0" fillId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return zip([
+    ['[Content_Types].xml', XML + `<Types xmlns="${PKG}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${sm}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${sm}styles+xml"/>${ct.join('')}</Types>`],
+    ['_rels/.rels', rels([['rId1', 'officeDocument', 'xl/workbook.xml']])],
+    ['xl/workbook.xml', XML + `<workbook xmlns="${main}" xmlns:r="${REL}"><sheets>${sheets.map((s, i) => `<sheet name="${xml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', rels([...wr, [`rId${sheets.length + 1}`, 'styles', 'styles.xml']])], ['xl/styles.xml', styles], ...files]);
+}
+
+function projectSheets(p, data) {
+  return [{ name: 'Project', heads: [{ l: 'Field' }, { l: 'Value' }], rows: [['Project ID', p.id], ['Name', p.name], ['Status', p.status], ['Objective', p.objective], ['Business area', p.area], ['Sponsor', p.sponsor], ['Project manager', p.pm], ['Type', p.type], ['Delivery approach', p.approach], ['Governance tier', p.tier], ['Classification', p.classification], ['Start', fmtDate(p.start)], ['Target finish', fmtDate(p.target)], ['Approved by', p.approvedBy], ['Approved on', fmtDate(p.approvedOn)]] },
+    ...REGISTERS.filter(r => p.on[r.k] !== false).map(r => ({ name: r.label, heads: [{ l: 'Reference' }, ...r.cols], rows: rowsOf(data, r.k).map(x => [x.id, ...r.cols.map(c => x[c.k])]) }))];
+}
+
+/** Calendar of open milestones, gates and decisions as all-day entries. */
+function ics(p, data, stamp) {
+  const e = s => String(s).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n'), fold = l => { let out = '', n = 0; for (const ch of l) { const b = utf8(ch).length; if (n + b > 73) { out += '\r\n '; n = 1; } out += ch; n += b; } return out; };
+  const ev = (r, d, s) => ['BEGIN:VEVENT', `UID:${p.id}-${r.id}@project-control-centre`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${addDays(d, 1).replace(/-/g, '')}`, `SUMMARY:${e(s)}`, 'TRANSP:TRANSPARENT', 'END:VEVENT'];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Project Control Centre//EN', ...rowsOf(data, 'plan').filter(r => isPoint(r) && !isDone('plan', r)).flatMap(r => ev(r, r.end, `${p.name}: ${r.title}`)), ...rowsOf(data, 'decisions').filter(r => !isDone('decisions', r) && r.due).flatMap(r => ev(r, r.due, `${p.name}: decision due, ${r.title}`)), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+}
+
+/* The project documents, each built from the live registers as blocks (see docx() in files.js).
+   The page previews the same blocks it writes to Word. */
+const TODO = 'To be completed by the project manager';
+const DOCS = (() => {
+  const pick = (data, k, cols, f = () => true) => { const cs = cols.map(c => c === 'id' ? { k: 'id', l: 'Ref' } : REG[k].cols.find(x => x.k === c)); return ['t', cs.map(c => c.l), rowsOf(data, k).filter(f).map(r => cs.map(c => c.t === 'date' ? fmtDate(r[c.k]) : c.t === 'money' ? money(r[c.k]) : c.t === 'pct' ? num(r[c.k]) + '%' : String(r[c.k] ?? '')))]; };
+  const open = k => r => !isDone(k, r), facts = p => ['kv', [['Project ID', p.id], ['Business area', p.area], ['Sponsor', p.sponsor], ['Project manager', p.pm], ['Type and approach', `${p.type}, ${p.approach.toLowerCase()}`], ['Governance tier', p.tier], ['Classification', p.classification]]];
+  const scope = p => [['h', 'Scope'], ['kv', [['In scope', p.scopeIn || TODO], ['Out of scope', p.scopeOut || TODO]]]];
+  const cost = (p, d, h) => ['kv', [['Approved budget', money(h.budget)], ['Spent to date', money(h.spent)], ['Forecast at completion', money(h.forecast)], ['Variance', h.over > 0 ? `${money(h.over)} over`   : h.over < 0 ? `${money(-h.over)} under` : 'On budget']]];
+  const ragT = h => ['t', ['Area', 'RAG', 'Reason'], [['Overall', h.overall, 'Worst of the areas below'], ...Object.entries(h.rag).map(([k, v]) => [k, ...v])]];
+  const points = r => r.kind !== 'Task';
+  const L = (k, label, group, when, fn) => ({ k, label, group, when, fn });
+  return [
+    L('case', 'Business case', 'Start', 'Before the project is approved', (p, d, h) => [facts(p), ['h', 'Why do this'], ['p', p.why || TODO], ['h', 'What it will achieve'], ['p', p.objective], ['h', 'Benefits'], pick(d, 'benefits', ['title', 'measure', 'base', 'target', 'owner', 'due']), ['h', 'Cost'], pick(d, 'budget', ['title', 'cat', 'base']), ['p', `Total: ${money(rowsOf(d, 'budget').reduce((a, r) => a + num(r.base), 0))}.`], ['h', 'Timescale'], ['p', `${fmtDate(p.start)} to ${fmtDate(h.finish)}.`], ['h', 'Main risks'], pick(d, 'raid', ['title', 'rag', 'mitigation'], r => r.type === 'Risk' && open('raid')(r)), ['h', 'Options considered'], ['t', ['Option', 'Benefits', 'Drawbacks', 'Cost'], [['Do nothing', '', '', ''], ['Do the minimum', '', '', ''], ['Recommended option', '', '', '']]], ['h', 'Approval'], ['sign', [['Sponsor', p.sponsor], ['Finance', '']]]]),
+    L('pid', 'Project initiation document (PID)', 'Start', 'To pass G1 Plan approved', (p, d, h) => [facts(p), ['h', 'Background'], ['p', p.why || TODO], ['h', 'Objective'], ['p', p.objective], ...scope(p), ['h', 'Approach'], ['p', `${p.approach}. ${APPROACHES[p.approach]}`], ['h', 'Milestones and gates'], pick(d, 'plan', ['id', 'title', 'owner', 'end'], points), ['h', 'Budget'], pick(d, 'budget', ['title', 'cat', 'base', 'owner']), ['h', 'Roles'], pick(d, 'resources', ['title', 'owner', 'alloc', 'status']), ['h', 'Responsibilities'], pick(d, 'raci', ['title', 'r', 'a', 'c', 'i']), ['h', 'Requirements'], pick(d, 'reqs', ['id', 'title', 'pri']), ['h', 'Risks, assumptions, issues and dependencies'], pick(d, 'raid', ['id', 'type', 'title', 'rag', 'owner', 'mitigation'], open('raid')), ['h', 'How the project is controlled'], ['ul', ['Weekly status report to the sponsor.', 'Monthly Control Board pack.', 'Changes over £25,000 or 10 days, and all scope changes, go to the Steering Committee.', 'Actions seven or more days overdue are escalated.']], ['h', 'Approval'], ['sign', [['Sponsor', p.sponsor], ['Project manager', p.pm], ['Service owner', p.service]]]]),
+    L('kickoff', 'Kick-off agenda', 'Start', 'First team meeting', (p, d, h) => [['p', p.objective], ['h', 'Agenda'], ['t', ['Item', 'Lead', 'Minutes'], [['Why this project matters', p.sponsor, '10'], ['Scope, and what is out of scope', p.pm, '10'], ['Plan and next gate', p.pm, '15'], ['Roles and time needed', p.pm, '10'], ['Main risks', 'All', '10'], ['Actions and next meeting', p.pm, '5']]], ['h', 'Milestones'], pick(d, 'plan', ['title', 'end'], points), ['h', 'Roles'], pick(d, 'resources', ['title', 'owner', 'alloc']), ['h', 'Actions already open'], pick(d, 'actions', ['title', 'owner', 'due'], open('actions'))]),
+    L('plan', 'Project plan', 'Run', 'When the plan changes', (p, d, h) => [['p', `Forecast finish ${fmtDate(h.finish)}${h.approvedFinish ? `; approved finish ${fmtDate(h.approvedFinish)}` : ''}. ${h.pct}% complete.`], pick(d, 'plan', ['id', 'title', 'owner', 'start', 'end', 'deps', 'status']), ['p', 'Dates use a Monday to Friday week and do not exclude bank holidays.']]),
+    L('comms', 'Stakeholder and communications plan', 'Run', 'After kick-off', (p, d) => [['h', 'Stakeholders'], pick(d, 'stakeholders', ['title', 'role', 'influence', 'interest', 'stance', 'need']), ['h', 'Communications'], pick(d, 'comms', ['title', 'audience', 'channel', 'freq', 'owner', 'due'])]),
+    L('raid', 'RAID log', 'Run', 'For risk reviews', (p, d) => ['Risk', 'Assumption', 'Issue', 'Dependency'].flatMap(t => [['h', { Risk: 'Risks', Assumption: 'Assumptions', Issue: 'Issues', Dependency: 'Dependencies' }[t]], pick(d, 'raid', ['id', 'title', 'rag', 'owner', 'due', 'mitigation', 'status'], r => r.type === t)])),
+    L('minutes', 'Meeting agenda and minutes', 'Run', 'Each project meeting', (p, d, h, today) => [['kv', [['Meeting', `${p.name} project meeting`], ['Date', fmtDate(today)], ['Chair', p.pm], ['Present', ''], ['Apologies', '']]], ['h', 'Open actions to review'], pick(d, 'actions', ['id', 'title', 'owner', 'due', 'status'], open('actions')), ['h', 'Risks and issues to review'], pick(d, 'raid', ['id', 'title', 'rag', 'owner'], r => open('raid')(r) && r.rag !== 'Green'), ['h', 'Decisions needed'], pick(d, 'decisions', ['id', 'title', 'owner', 'due'], open('decisions')), ['h', 'Notes'], ['t', ['Item', 'Discussion', 'Decision'], [['', '', ''], ['', '', ''], ['', '', '']]], ['h', 'New actions'], ['t', ['Action', 'Owner', 'Due'], [['', '', ''], ['', '', ''], ['', '', '']]]]),
+    L('change', 'Change request form', 'Run', 'When scope, cost or dates change', (p, d) => { const c = rowsOf(d, 'changes').filter(open('changes')); return c.length ? c.flatMap(r => [['h', `${r.id} ${r.title}`], ['kv', [['Type', r.type], ['Change requested', r.desc], ['Justification', r.why], ['Impact on baseline', r.effect], ['Budget impact', money(r.cost)], ['Schedule impact', plural(num(r.days), 'day')], ['Requested by', r.owner], ['Goes to', changeRoute(r)]]], ['sign', [[changeRoute(r), '']]]]) : [['p', 'There are no open change requests. Use this blank form.'], ['kv', [['Change', ''], ['Type', 'Scope / Budget / Timeline / Multiple'], ['Justification', ''], ['Budget impact', ''], ['Schedule impact (days)', ''], ['Requested by', '']]], ['sign', [['PMO', ''], ['Steering Committee', '']]]]; }),
+    L('status', 'Weekly status report', 'Report', 'Every week', (p, d, h, today) => { const r = rowsOf(d, 'reports').sort((a, b) => a.date < b.date ? 1 : -1)[0] || draftReport(p, d, today); return [['kv', [['Report date', fmtDate(r.date)], ['Overall', r.rag], ['Project manager', p.pm]]], ['h', 'Summary'], ['p', r.title], ['h', 'Done this week'], ['p', r.done], ['h', 'Next two weeks'], ['p', r.next], ['h', 'Help or decisions needed'], ['p', r.needs], ['h', 'Position today'], ragT(h), cost(p, d, h)]; }),
+    L('board', 'Control Board pack', 'Report', 'Before each board', (p, d, h, today) => [['h', 'Position'], ['p', draftReport(p, d, today).title], ragT(h), ['h', 'Decisions required'], pick(d, 'decisions', ['id', 'title', 'forum', 'owner', 'due', 'recommend'], open('decisions')), ['h', 'Milestones and gates'], ['t', ['Item', 'Baseline', 'Forecast', 'Status'], rowsOf(d, 'plan').filter(points).map(r => [r.title, fmtDate(r.baseEnd) || 'Not set', fmtDate(r.end), r.status])], ['h', 'Red and Amber items'], pick(d, 'raid', ['id', 'type', 'title', 'rag', 'owner', 'mitigation'], r => open('raid')(r) && r.rag !== 'Green'), ['h', 'Overdue actions'], pick(d, 'actions', ['id', 'title', 'owner', 'due', 'status'], r => open('actions')(r) && r.due < today), ['h', 'Changes awaiting a decision'], pick(d, 'changes', ['id', 'title', 'type', 'cost', 'days', 'status'], open('changes')), ['h', 'Cost'], cost(p, d, h), ['h', 'Next gate'], ...(g => g ? [['p', `${g.gate}, ${fmtDate(g.date) || 'date not set'}: ${g.met} of ${g.total} criteria met.`], ['ul', g.open.length ? g.open.map(x => `Open: ${x.title}`) : ['All criteria met.']]] : [['p', 'All gates passed.']])(gateState(d).find(x => !x.passed))]),
+    L('gates', 'Gate review checklist', 'Report', 'Before each gate', (p, d) => gateState(d).flatMap(g => [['h', g.gate], ['p', `${fmtDate(g.date) || 'Date not set'}. ${g.met} of ${g.total} criteria met.`], pick(d, 'gates', ['title', 'owner', 'evidence', 'status'], r => r.gate === g.gate), ['sign', [['Sponsor', p.sponsor]]]])),
+    L('accept', 'Test and acceptance certificate', 'Finish', 'To pass G3 Ready to go live', (p, d) => [['h', 'Results'], pick(d, 'reqs', ['id', 'title', 'pri', 'test', 'evidence', 'status']), ['h', 'Exceptions accepted'], ['t', ['Requirement', 'Reason', 'Fix by'], [['', '', ''], ['', '', '']]], ['h', 'Acceptance'], ['p', 'By signing, we accept the result against the requirements above, with the exceptions listed.'], ['sign', [['Sponsor', p.sponsor], ['User representative', ''], ['Service owner', p.service]]]]),
+    L('handover', 'BAU handover', 'Finish', 'During early life support', (p, d) => [['kv', [['Service', p.name], ['Service owner', p.service || TODO], ['Supplier', p.supplier || 'None']]], ['h', 'Handover list'], pick(d, 'handover', ['title', 'owner', 'due', 'evidence', 'status']), ['h', 'Open items passing to BAU'], pick(d, 'raid', ['id', 'type', 'title', 'rag', 'owner'], open('raid')), pick(d, 'actions', ['id', 'title', 'owner', 'due'], open('actions')), ['h', 'Acceptance'], ['sign', [['Service owner', p.service], ['Project manager', p.pm]]]]),
+    L('close', 'Closure report', 'Finish', 'To pass G4 Project closed', (p, d, h) => [['h', 'Result against objective'], ['p', p.objective], ['p', `Finish: ${fmtDate(h.finish)}${h.approvedFinish ? ` against ${fmtDate(h.approvedFinish)} approved` : ''}.`], cost(p, d, h), ['h', 'Requirements'], pick(d, 'reqs', ['title', 'pri', 'status']), ['h', 'Benefits and who will confirm them'], pick(d, 'benefits', ['title', 'measure', 'target', 'actual', 'owner', 'due', 'status']), ['h', 'Lessons'], pick(d, 'lessons', ['title', 'kind', 'advice']), ['h', 'Approved changes'], pick(d, 'changes', ['id', 'title', 'cost', 'days'], r => r.status === 'Approved'), ['h', 'Open items'], pick(d, 'raid', ['id', 'title', 'owner', 'status'], open('raid')), ['h', 'Closure approval'], ['sign', [['Sponsor', p.sponsor], ['Service owner', p.service]]]]),
+  ];
+})();
+function makeDoc(k, p, data, today) {
+  const d = DOCS.find(x => x.k === k), blocks = d.fn(p, data, health(p, data, today), today);
+  return { title: d.label, sub: `${p.name} (${p.id}), ${fmtDate(today)}${p.status === 'Set-up' ? '. Draft: not yet approved by the sponsor' : ''}`, foot: `${p.id}  ${p.classification}`, blocks };
+}
+const fileSafe = s => s.replace(/[^\w ()-]+/g, '').trim();
+/** Every document, the workbook, the calendar and a backup, in numbered folders. */
+function fullKit(p, data, today, stamp) {
+  const dirs = { Start: '1 Start', Run: '2 Run', Report: '3 Report', Finish: '4 Finish' };
+  return zip([...DOCS.map(d => [`${p.id}/${dirs[d.group]}/${p.id} ${fileSafe(d.label)}.docx`, docx(makeDoc(d.k, p, data, today))]),
+    [`${p.id}/${p.id} registers.xlsx`, xlsx(projectSheets(p, data))], [`${p.id}/${p.id} key dates.ics`, ics(p, data, stamp)], [`${p.id}/${p.id} backup.json`, backup(p, data)]]);
+}
+const backup = (p, data) => JSON.stringify({ format: 'project-control-centre', version: 1, project: p, regs: data }, null, 1);
+/** Read a backup, keeping only known fields as plain values. Throws with a plain message. */
+function restore(text) {
+  let j; try { j = JSON.parse(text); } catch { throw new Error('This is not a project backup file'); }
+  if (j?.format !== 'project-control-centre' || !j.project || !/^PRJ-\d{4}-\d{3,}$/.test(j.project.id) || !j.project.name || !TYPES[j.project.type] || !APPROACHES[j.project.approach] || !TIERS.includes(j.project.tier)) throw new Error('This is not a project backup file');
+  const flat = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)));
+  const regs = Object.fromEntries(REGISTERS.map(r => [r.k, Object.fromEntries(Object.entries(j.regs?.[r.k] || {}).filter(([id]) => /^[A-Z]+-\d+$/.test(id)).map(([id, x]) => [id, x && flat(x)]))]));
+  return { project: { ...flat(j.project), on: flat(j.project.on) }, regs };
+}
+
+/* The screens. Everything typed by a person passes through esc() before it reaches HTML. */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg');
+const today = () => iso(new Date()), stamp = () => new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+const ragPill = v => RAGS.includes(v) ? `<span class="rag ${v}">${v}</span>` : esc(v);
+
+/* ---------- storage: Claude's shared database when there is one, this browser otherwise ----------
+   A store has write(path, change) and remove(path), and calls onDocs({path: doc}) when data arrives.
+   Paths are projects/<id> and regs/<id>.<register>. An SPFx host can pass its own as window.PCC_STORE(onDocs, onError). */
+const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && o[k] && typeof o[k] === 'object' ? merge(o[k], b[k]) : b[k]; return o; };
+const docsById = {}; let store = null, keptD = null, readable = false;
+function browserStore(onDocs) {
+  const KEY = 'project-control-centre'; let all = {}, ok = true;
+  const read = () => { try { all = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { ok = false; } };
+  const put = () => { try { localStorage.setItem(KEY, JSON.stringify(all)); return Promise.resolve(); } catch { return Promise.reject({ code: 'browser' }); } };
+  try { localStorage.setItem(KEY + '-t', '1'); localStorage.removeItem(KEY + '-t'); } catch { ok = false; }
+  read(); onDocs(all); addEventListener('storage', e => { if (e.key === KEY) { read(); onDocs(all); } });
+  return { note: ok ? 'Saved in this browser only' : 'Not saving: this page cannot store data here', bad: !ok, write: (p, v) => { read(); all[p] = merge(all[p] || {}, v); return put(); }, remove: p => { read(); delete all[p]; return put(); } };
+}
+function claudeStore(db, onDocs, onError) {
+  const got = { projects: null, regs: null }, queue = {}; let timer = setTimeout(() => onError('Your projects cannot be reached yet. Still trying.'), 10000);
+  for (const c of ['projects', 'regs']) db.collection(c).onSnapshot(s => {
+    if (s.metadata.fromCache && s.empty) return;
+    got[c] = Object.fromEntries(s.docs.map(d => [`${c}/${d.id}`, d.data()]));
+    if (got.projects && got.regs) { if (!s.metadata.fromCache) clearTimeout(timer); onDocs({ ...got.projects, ...got.regs }); }
+  }, () => { clearTimeout(timer); onError('The connection to your saved projects was lost. Reload the page to carry on.'); });
+  const line = (p, f) => { const run = (queue[p] || Promise.resolve()).catch(() => {}).then(f); queue[p] = run; return run; };
+  const once = f => f().catch(e => e?.code === 'unavailable' || e?.code === 'resource_exhausted' ? new Promise(r => setTimeout(r, 900 + Math.random() * 900)).then(f) : Promise.reject(e));
+  return { note: 'Saved', write: (p, v, fresh) => line(p, () => once(() => fresh ? db.doc(p).set(v) : db.doc(p).update(v))), remove: p => line(p, () => once(() => db.doc(p).delete())) };
+}
+const setNote = t => { $('#state').textContent = t; };
+function onDocs(all) { for (const k in docsById) if (!(k in all)) delete docsById[k]; Object.assign(docsById, all); readable = true; if (store) setNote(store.note); if (view.name !== 'new' || !main.querySelector('#wform')) render(); if (keptD && docsById['projects/' + view.id]) { const k = keptD; keptD = null; editRow(k.k, k.id, k.v); } }
+function onError(m) { setNote(m); if (!readable) main.innerHTML = `<p class="note warn">${esc(m)}</p>`; }
+/** Save a change: shown at once, then stored. */
+async function save(path, change, fresh) {
+  const before = docsById[path]; docsById[path] = fresh ? change : merge(before || {}, change);
+  setNote('Saving…');
+  try { await store.write(path, change, fresh); setNote(store.note); return true; } catch (e) {
+    if (before) docsById[path] = before; else delete docsById[path];
+    setNote('Last change not saved'); toast(e?.code === 'quota_exceeded' ? 'Not saved: storage is full. Download a backup, then delete an old project.' : e?.code === 'invalid_argument' ? 'Not saved: you can view this page but not change it.' : 'Not saved. Check your connection and try again.'); render(); return false;
+  }
+}
+const projects = () => Object.entries(docsById).filter(([k]) => k.startsWith('projects/')).map(([, p]) => p).sort((a, b) => a.id < b.id ? 1 : -1);
+const regDoc = (id, k) => `regs/${id}.${k}`;
+const dataOf = id => Object.fromEntries(REGISTERS.map(r => [r.k, docsById[regDoc(id, r.k)]?.rows || {}]));
+
+/* ---------- messages, downloads, routing ---------- */
+let toastT;
+function toast(text, label, fn) { const t = $('#toast'); clearTimeout(toastT); t.replaceChildren(Object.assign(document.createElement('span'), { textContent: text })); if (label) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: () => { t.replaceChildren(); fn(); } }); t.append(b); } toastT = setTimeout(() => t.replaceChildren(), label ? 9000 : 5000); }
+let saver = null;
+async function download(filename, data) {
+  if (saver) { try { await saver.save({ filename, data }); toast(`${filename} is ready`); } catch (e) { toast(e?.code === 'declined' ? 'Download cancelled' : e?.code === 'rate_limited' ? 'Another download is waiting. Try again in a moment.' : 'This file could not be saved here. Open the page in a browser and try again.'); } return; }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([data])), download: filename }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast(`${filename} downloaded`);
+}
+const copy = async t => { try { await navigator.clipboard.writeText(t); toast('Reminder copied. Paste it into Teams or email.'); } catch { openText('Copy this reminder', t); } };
+let view = { name: 'home' }, filter = { q: '', open: true, sort: '', dir: 1 }, W = null;
+const parse = () => { const h = location.hash.slice(1); if (h === 'new') return { name: 'new' }; const m = h.match(/^(PRJ-\d{4}-\d{3,})(?:-([a-z]+))?$/); return m ? { name: 'project', id: m[1], tab: m[2] || 'overview' } : { name: 'home' }; };
+const go = h => { if (location.hash.slice(1) === h) route(); else location.hash = h; };
+function route() { const old = view; view = parse(); if (old.tab !== view.tab || old.id !== view.id) filter = { q: '', open: view.tab !== 'gates', sort: '', dir: 1 }; if (view.name === 'new' && !W) W = freshWizard(); if (readable) { render(); if (old.name !== view.name || old.tab !== view.tab || old.id !== view.id) { scrollTo(0, 0); main.focus({ preventScroll: true }); } } }
+
+/* ---------- portfolio ---------- */
+function homeHtml() {
+  const list = projects(), t = today();
+  if (!list.length) return `<div class="empty"><h1>Create your first project</h1><p>Answer a few questions. You get a dated plan, RAID log, budget, stakeholder and communications plans, gates, a handover list and ${DOCS.length} Word documents, already filled in.</p><div class="bar"><button class="go" data-do="new">Create project</button><button data-do="example">Open an example</button><button data-do="restore">Restore a backup</button></div></div>`;
+  const all = list.map(p => { const d = dataOf(p.id); return { p, d, h: health(p, d, t), c: controls(p, d, t) }; }), live = all.filter(x => x.p.status !== 'Closed');
+  const count = r => live.filter(x => x.h.overall === r).length, top = live.flatMap(x => x.c.filter(c => c.sev === 3).map(c => ({ ...c, p: x.p }))).slice(0, 8);
+  const sum = k => live.reduce((a, x) => a + x.h[k], 0);
+  return `<div class="top"><div><h1>${count('Red') ? `${plural(count('Red'), 'project')} need${count('Red') === 1 ? 's' : ''} action` : count('Amber') ? `${plural(count('Amber'), 'project')} to watch` : live.length ? 'All projects on track' : 'No live projects'}</h1></div><div class="bar"><button data-do="restore">Restore a backup</button></div></div>
+  <div class="figs"><div><strong>${live.length}</strong>open projects</div><div><strong>${money(sum('forecast'))}</strong>forecast of ${money(sum('budget'))} approved</div><div><strong>${sum('red')}</strong>Red RAID items</div><div><strong>${sum('overdue')}</strong>overdue actions</div></div>
+  <table class="stack"><thead><tr><th>Project</th><th>Status</th><th>Phase</th><th>Project manager</th><th>Next milestone</th><th>Finish</th><th class="n">Forecast</th></tr></thead><tbody>${all.map(({ p, h }) => `<tr data-row class="${p.status === 'Closed' ? 'done' : ''}"><td data-l="Project"><button class="text" data-go="${p.id}">${esc(p.name)}</button><br><small>${p.id}${p.example ? ', example data' : ''}</small></td><td data-l="Status">${p.status === 'Closed' ? 'Closed' : ragPill(h.overall)}${p.status === 'Set-up' ? '<br><small>Not approved yet</small>' : ''}</td><td data-l="Phase">${esc(h.phase)}, ${h.pct}%</td><td data-l="Project manager">${esc(p.pm)}</td><td data-l="Next milestone">${h.next ? `${esc(h.next.title)}<br><small>${fmtDate(h.next.end)}</small>` : ''}</td><td data-l="Finish" class="d">${fmtDate(h.finish)}${h.slip > 0 ? `<br><span class="late">${plural(h.slip, 'day')} late</span>` : ''}</td><td data-l="Forecast" class="n">${money(h.forecast)}</td></tr>`).join('')}</tbody></table>
+  ${top.length ? `<section><h2>Needs action across the portfolio</h2><ul class="todo">${top.map(c => `<li class="sev3"><div><button class="text" data-go="${c.p.id}-${c.reg}">${esc(c.text)}</button><br><small>${esc(c.p.name)}. ${esc(c.why)}</small></div></li>`).join('')}</ul></section>` : ''}`;
+}
+
+/* ---------- create project wizard ---------- */
+const STEPS = ['The project', 'People', 'How it runs', 'Dates and money', 'Check and create'];
+const STEP_FIELDS = [['name', 'objective', 'why', 'scopeIn', 'scopeOut', 'area'], ['sponsor', 'pm', 'users', 'service', 'supplier'], ['type', 'approach', 'tier', 'classification'], ['start', 'finish', 'budget', 'contingency', 'benefit', 'measure']];
+const WL = { name: 'Project name', objective: 'What will be different when it is done?', why: 'Why now?', scopeIn: 'In scope', scopeOut: 'Out of scope', area: 'Business area', sponsor: 'Sponsor', pm: 'Project manager', users: 'Who will use it or be affected?', service: 'Service owner after go-live', supplier: 'Main supplier', start: 'Start date', finish: 'Target finish', budget: 'Budget (£, excluding VAT)', contingency: 'Contingency held back (%)', benefit: 'Main benefit', measure: 'How will you measure it?' };
+const WH = { objective: 'One or two sentences. It opens the PID and business case.', service: 'Leave blank if not known. An action is raised to name one.', supplier: 'Leave blank if there is none', scopeOut: 'Name the things people might assume are included', contingency: 'Taken from the budget, not added to it' };
+const freshWizard = () => ({ step: 0, bad: {}, v: { name: '', objective: '', why: '', scopeIn: '', scopeOut: '', area: '', sponsor: '', pm: '', users: '', service: '', supplier: '', type: 'Business change', approach: 'Stage-gated', tier: 'Standard', classification: 'Internal', start: toWork(today()), finish: toWork(addDays(today(), 182), -1), budget: '', contingency: 10, benefit: '', measure: '' } });
+const wf = (k, type = 'text', full) => { const v = W.v[k], b = W.bad[k], a = `id="w-${k}" data-w="${k}" ${b ? `aria-invalid="true" aria-describedby="we-${k}"` : ''}`; return `<label class="${full ? 'full' : ''}">${WL[k]}${['why', 'scopeIn', 'scopeOut', 'users', 'service', 'supplier', 'benefit', 'measure'].includes(k) ? ' <span class="hint" style="display:inline">(optional)</span>' : ''}${WH[k] ? `<span class="hint">${WH[k]}</span>` : ''}${type === 'note' ? `<textarea ${a}>${esc(v)}</textarea>` : `<input type="${type}" ${type === 'number' ? 'min="0" inputmode="decimal"' : ''} ${a} value="${esc(v)}">`}${b ? `<span class="err" id="we-${k}">${esc(b)}</span>` : ''}</label>`; };
+const wo = (k, label, opts) => `<fieldset class="full"><legend>${label}</legend><div class="opts">${opts.map(([v, h], i) => `<label><input type="radio" name="w-${k}" id="w-${k}-${i}" data-w="${k}" value="${esc(v)}" ${W.v[k] === v ? 'checked' : ''}><span>${esc(v)}</span>${h ? `<span class="hint">${h}</span>` : ''}</label>`).join('')}</div></fieldset>`;
+function wizardHtml() {
+  const v = W.v, s = W.step;
+  const body = [
+    () => wf('name', 'text', 1) + wf('objective', 'note', 1) + wf('why', 'note', 1) + wf('scopeIn', 'note') + wf('scopeOut', 'note') + wf('area', 'text', 1),
+    () => wf('sponsor') + wf('pm') + wf('users', 'text', 1) + wf('service') + wf('supplier'),
+    () => `<label class="full">Type of project<span class="hint">Sets the delivery tasks, starter risks and budget split</span><select id="w-type" data-w="type">${Object.keys(TYPES).map(t => `<option ${t === v.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` +
+      wo('tier', 'Governance tier', [['Light', 'Low cost and risk. Three gates and the essential registers.'], ['Standard', 'Most projects. Four gates and every register.'], ['Complex', 'High cost, risk or many parties. Five gates, starting before the business case is funded.']]) + wo('approach', 'Delivery approach', Object.entries(APPROACHES)) +
+      `<label class="full">Information classification<select id="w-classification" data-w="classification">${CLASSES.map(t => `<option ${t === v.classification ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`,
+    () => wf('start', 'date') + wf('finish', 'date') + wf('budget', 'number') + wf('contingency', 'number') + wf('benefit', 'text', 1) + wf('measure', 'text', 1),
+    () => { const b = createProject(v, 'PRJ-0000-000', today()), rows = rowsOf(b.regs, 'plan'), fin = finishOf(rows); return `<div class="full">${fin > v.finish ? `<p class="note warn">The dates are too short for this plan. The earliest finish it can give is ${fmtDate(fin)}, after your target of ${fmtDate(v.finish)}. You can create it anyway, or go back and change the dates or tier.</p>` : ''}<h2>${esc(v.name)}</h2><p style="margin:6px 0 16px">${esc(v.objective)}</p>${gantt(b.project, rows.filter(isPoint), { plain: 1 })}<table class="stack" style="margin-top:20px"><thead><tr><th>Setting</th><th>Your answer</th></tr></thead><tbody>${[['Sponsor', v.sponsor], ['Project manager', v.pm], ['Service owner', v.service || 'To be named'], ['Supplier', v.supplier || 'None'], ['Type', v.type], ['Governance', `${v.tier}, ${v.approach.toLowerCase()}`], ['Budget', `${money(v.budget)}, including ${num(v.contingency)}% contingency`], ['Classification', v.classification]].map(([a, c]) => `<tr><td data-l="Setting">${a}</td><td data-l="Your answer">${esc(c)}</td></tr>`).join('')}</tbody></table></div>`; }][s]();
+  return `<div class="top"><h1>Create a project</h1><button data-do="wcancel">Discard</button></div><ol class="steps">${STEPS.map((x, i) => `<li class="${i === s ? 'on' : i < s ? 'ok' : ''}" ${i === s ? 'aria-current="step"' : ''}>${x}</li>`).join('')}</ol>
+  <div class="wiz"><form id="wform" novalidate><div class="f">${body}</div><div class="bar">${s ? '<button type="button" data-do="wback">Back</button>' : ''}<button class="go" type="submit">${s < 4 ? 'Continue' : 'Create project'}</button></div></form><aside id="kit">${kitHtml()}</aside></div>`;
+}
+function kitHtml() {
+  let b; try { b = createProject({ ...W.v, name: W.v.name || 'x', objective: W.v.objective || 'x' }, 'PRJ-0000-000', today()); } catch { return '<h2>What you will get</h2><p>Enter valid dates to see the plan.</p>'; }
+  const n = k => rowsOf(b.regs, k).length, plan = rowsOf(b.regs, 'plan');
+  return `<h2>What you will get</h2><ul>${[['Tasks with dates and dependencies', plan.filter(r => !isPoint(r)).length], ['Milestones and gates', plan.filter(isPoint).length], ['Risks and other RAID items', n('raid')], ['Budget lines', n('budget')], ['Gate criteria', n('gates')], ...(b.project.on.stakeholders ? [['Stakeholders and communications', n('stakeholders') + n('comms')], ['RACI and resource lines', n('raci') + n('resources')], ['Requirements', n('reqs')]] : []), ['First actions and decisions', n('actions') + n('decisions')], ['Handover checks', n('handover')], ['Word documents', DOCS.length]].map(([l, c]) => `<li>${l}<b>${c}</b></li>`).join('')}</ul>`;
+}
+async function createFrom(v, extra) {
+  const id = nextProjectId(projects(), today()), b = createProject(v, id, today()); if (extra) extra(b);
+  return (await writeAll(b)) && id;
+}
+/** Registers first, project record last, so a project only appears when its kit is complete. */
+async function writeAll({ project, regs }) {
+  for (let i = 0; i < REGISTERS.length; i += 4) { const r = await Promise.all(REGISTERS.slice(i, i + 4).map(({ k }) => save(regDoc(project.id, k), { rows: regs[k] || {} }, true))); if (r.includes(false)) return false; }
+  return save('projects/' + project.id, project, true);
+}
+async function example() {
+  const t = today(), start = toWork(addDays(t, -84)), v = { ...freshWizard().v, name: 'Vehicle booking system', objective: 'Replace phone and email haulier bookings with one online system, so that arrivals are spread across the day.', why: 'Morning queues at the gate, and bookings re-keyed by hand.', scopeIn: 'Booking website, gate check-in, haulier accounts, reporting', scopeOut: 'Rail bookings and automatic number plate recognition', area: 'Operations', sponsor: 'Priya Shah', pm: 'Tom Reid', users: 'Hauliers and gate clerks', service: 'Ana Costa', supplier: 'Quayline Systems', type: 'Supplier-led implementation', start, finish: toWork(addDays(t, 126), -1), budget: 180000, benefit: 'Shorter queues at the gate', measure: 'Average minutes from arrival to gate' };
+  return createFrom(v, b => {
+    const p = b.project, R = b.regs; p.example = true; const a = approve(p, R, v.sponsor, addDays(start, 21)); Object.assign(p, a.project); for (const id in a.plan) Object.assign(R.plan[id], a.plan[id]);
+    const set = (k, id, x) => R[k][id] && (R[k][id] = settle(k, { ...R[k][id], ...x }, R[k][id], x.doneOn || t));
+    const rows = rowsOf(R, 'plan'), build = rows.find(r => r.title === 'Supplier build and configuration');
+    for (const r of rows) if (r.end < t) { R.plan[r.id].status = 'Complete'; R.plan[r.id].pct = 100; R.plan[r.id].doneOn = r.end; } else if (r.start <= t) set('plan', r.id, { pct: Math.min(90, Math.round(100 * workBetween(r.start, t) / (workBetween(r.start, r.end) + 1))), status: 'In progress' });
+    if (build) { R.plan[build.id].end = addWork(build.end, 6); const mv = reschedule(rowsOf(R, 'plan')); for (const id in mv) Object.assign(R.plan[id], mv[id]); }
+    for (const id in R.actions) if (R.actions[id].due < t) set('actions', id, { status: 'Completed', doneOn: R.actions[id].due });
+    for (const id in R.decisions) if (R.decisions[id].due < t) set('decisions', id, { status: 'Decision Made', outcome: 'Approved by the sponsor', doneOn: R.decisions[id].due });
+    for (const id in R.gates) if (R.gates[id].gate === GATES[1]) set('gates', id, { status: 'Met', evidence: 'PID v1.0' });
+    for (const id in R.raid) if (R.raid[id].due < t) R.raid[id].due = addDays(t, 20);
+    const nu = (k, x) => { const id = nextRef(R[k], REG[k].pre); R[k][id] = settle(k, { ...Object.fromEntries(REG[k].cols.map(c => [c.k, c.def ?? ''])), ...x }, null, x.doneOn || t); };
+    nu('raid', { type: 'Issue', title: 'Test environment delivered late by the supplier', rag: 'Red', owner: 'Tom Reid', due: addDays(t, 5), mitigation: 'Daily call with the supplier; test plan reordered to start with gate check-in' });
+    nu('actions', { title: 'Send haulier account list to the supplier', owner: 'Ana Costa', due: addDays(t, -9), raised: 'Project meeting' }); nu('actions', { title: 'Agree test dates with gate clerks', owner: 'Tom Reid', due: addDays(t, 6), raised: 'Project meeting' }); nu('actions', { title: 'Confirm data protection review', owner: 'Tom Reid', due: addDays(t, -4), status: 'Completed', doneOn: addDays(t, -3) });
+    nu('decisions', { title: 'Allow hauliers to change a booking on the day', forum: 'Steering Committee', owner: 'Priya Shah', due: addDays(t, 8), options: 'Allow until two hours before; do not allow', recommend: 'Allow until two hours before' });
+    nu('changes', { title: 'Add text message reminders', type: 'Budget', desc: 'Send a reminder two hours before each booking', why: 'Fewer missed slots', cost: 8500, days: 3, owner: 'Ana Costa', status: 'Under review - PMO' });
+    const bl = Object.keys(R.budget); [[52000, 48000], [9000, 15500]].forEach(([actual, togo], i) => set('budget', bl[i], { actual, togo }));
+    nu('lessons', { title: 'Ask for the test environment date in the contract', kind: 'Do differently', cause: 'The contract gave a build date but no environment date', advice: 'List every environment and its date as a contract deliverable', owner: 'Tom Reid' });
+  });
+}
+
+/* ---------- project ---------- */
+function gantt(p, rows, o = {}) {
+  if (!rows.length) return '<p class="none">Nothing in the plan yet.</p>';
+  const t = today(), all = rows.flatMap(r => [r.start, r.end, r.baseStart, r.baseEnd]).filter(isDate); let a = all.reduce((x, y) => x < y ? x : y), b = all.reduce((x, y) => x > y ? x : y); if (o.plain && p.start < a) a = p.start; a = addDays(a, -2); b = addDays(b, 9);
+  const span = daysBetween(a, b), x = d => (100 * daysBetween(a, d) / span).toFixed(2), f = o.floats || {}, ms = []; let m = a.slice(0, 7) + '-01';
+  while (m < b) { if (m >= a) ms.push(m); m = addDays(m, 32).slice(0, 7) + '-01'; } const every = Math.max(1, Math.ceil(ms.length / (innerWidth < 600 ? 3 : 7)));
+  const now = t > a && t < b && !o.plain ? `<i class="now" style="left:${x(t)}%"></i>` : '';
+  return `<div class="gantt"><div class="r m"><span></span><div class="t">${ms.filter((_, i) => i % every === 0).map(d => `<span style="left:${x(d)}%">${MONTHS[+d.slice(5, 7) - 1]}${d.slice(5, 7) === '01' ? ' ' + d.slice(0, 4) : ''}</span>`).join('')}</div></div>${rows.map(r => { const c = isDone('plan', r) ? 'done' : f[r.id] === 0 ? 'crit' : '', tip = `${esc(r.title)}: ${isPoint(r) ? fmtDate(r.end) : `${fmtDate(r.start)} to ${fmtDate(r.end)}`}`; return `<div class="r">${o.plain ? `<span>${esc(r.title)}<br><small>${fmtDate(r.end)}</small></span>` : `<button type="button" data-edit="plan" data-id="${r.id}" title="${tip}">${esc(r.title)}</button>`}<div class="t" title="${tip}">${now}${r.baseEnd && r.baseEnd !== r.end ? `<i class="base${isPoint(r) ? ' pt' : ''}" style="left:${x(r.baseStart)}%;${isPoint(r) ? '' : `width:${100 * (daysBetween(r.baseStart, r.baseEnd) + 1) / span}%`}"></i>` : ''}<i class="${isPoint(r) ? 'pt ' : ''}${c}" style="left:${x(r.end < r.start ? r.end : isPoint(r) ? r.end : r.start)}%${isPoint(r) ? '' : `;width:${100 * (daysBetween(r.start, r.end) + 1) / span}%`}"></i></div></div>`; }).join('')}</div>`;
+}
+const LINKS = { Schedule: 'plan', Cost: 'budget', Risk: 'raid', Actions: 'actions', Scope: 'changes' };
+function overviewHtml(p, d) {
+  const t = today(), h = health(p, d, t), c = controls(p, d, t), plan = rowsOf(d, 'plan');
+  return `${p.status === 'Set-up' ? `<div class="note"><h2>Get it approved</h2><p style="margin:6px 0 12px">Check the plan and budget, download the PID for ${esc(p.sponsor)}, then record the approval. That fixes the baseline that slippage and cost are measured against.</p><div class="bar"><button class="go" data-do="approve">Record sponsor approval</button><button data-doc="pid">Download the PID</button></div></div>` : ''}
+  <div class="health">${Object.entries(h.rag).map(([k, [r, why]]) => `<button type="button" class="${r}" data-go="${p.id}-${LINKS[k]}"><span>${k}</span><strong>${r}</strong><span>${esc(why)}</span></button>`).join('')}</div>
+  <div class="figs"><div><strong>${h.pct}%</strong>complete, ${esc(h.phase)} phase</div><div><strong>${fmtDate(h.finish)}</strong>forecast finish${h.approvedFinish ? `, ${fmtDate(h.approvedFinish)} approved` : ''}</div><div><strong>${money(h.forecast)}</strong>forecast cost of ${money(h.budget)}</div><div><strong>${money(h.spent)}</strong>spent</div></div>
+  <section><h2>${c.length ? `${plural(c.length, 'thing')} need${c.length === 1 ? 's' : ''} your attention` : 'Nothing needs your attention'}</h2><ul class="todo">${c.slice(0, 12).map((x, i) => `<li class="sev${x.sev}"><div><button class="text" ${x.reg === 'overview' ? 'data-do="approve"' : x.id && x.reg !== 'gates' ? `data-edit="${x.reg}" data-id="${esc(x.id)}"` : `data-go="${p.id}-${x.reg}"`}>${esc(x.text)}</button><br><small>${esc(x.why)}${x.owner ? `. Owner: ${esc(x.owner)}` : ''}</small></div>${x.id && x.owner ? `<button type="button" data-chase="${i}">Copy reminder</button>` : ''}</li>`).join('')}</ul>${c.length > 12 ? `<p class="soft" style="margin-top:8px">And ${c.length - 12} more in the registers.</p>` : ''}</section>
+  <section><h2>Milestones and gates</h2>${gantt(p, plan.filter(isPoint), { floats: floats(plan) })}</section>
+  <section><h2>About this project</h2><p style="max-width:75ch">${esc(p.objective)}</p><p class="soft" style="margin:8px 0 14px">Sponsor ${esc(p.sponsor)}. Project manager ${esc(p.pm)}. ${esc(p.type)}, ${esc(p.approach).toLowerCase()}, ${esc(p.tier).toLowerCase()} governance. ${esc(p.classification)}.${p.approvedBy ? ` Approved by ${esc(p.approvedBy)} on ${fmtDate(p.approvedOn)}.` : ''}</p><div class="bar"><button data-do="settings">Edit details and registers</button><button data-do="backup">Download backup</button>${p.status === 'Live' ? '<button data-do="close">Close project</button>' : p.status === 'Closed' ? '<button data-do="reopen">Reopen project</button>' : ''}<button class="danger" data-do="delproject">Delete project</button></div></section>`;
+}
+const cellHtml = (c, v, k, r) => c.k === 'rag' ? ragPill(v) : c.t === 'date' ? (r.status && !isDone(k, r) && v && v < today() && ['due', 'end'].includes(c.k) ? `<span class="late">${fmtDate(v)}</span>` : fmtDate(v)) : c.t === 'money' ? (v === '' || v == null ? '' : money(v)) : c.t === 'pct' ? num(v) + '%' : esc(v).replace(/\n/g, '<br>');
+const isNum = c => ['num', 'money', 'pct'].includes(c.t);
+function registerHtml(p, d, k) {
+  const R = REG[k], cols = R.cols.filter(c => c.list), all = rowsOf(d, k), q = filter.q.toLowerCase(), can = !!DONE[k];
+  let rows = all.filter(r => (!can || !filter.open || !isDone(k, r)) && (!q || [r.id, ...R.cols.map(c => r[c.k])].join(' ').toLowerCase().includes(q)));
+  if (filter.sort) { const c = R.cols.find(x => x.k === filter.sort), rk = { Red: 0, Amber: 1, Green: 2, High: 0, Medium: 1, Low: 2 }; rows.sort((a, b) => { const x = a[filter.sort] ?? '', y = b[filter.sort] ?? ''; return filter.dir * (c && isNum(c) ? num(x) - num(y) : x in rk && y in rk ? rk[x] - rk[y] : String(x).localeCompare(String(y))); }); }
+  const f = k === 'plan' ? floats(all) : {}, h = health(p, d, today());
+  const extra = k === 'plan' ? gantt(p, rows, { floats: f }) + `<div class="key"><span><i style="background:light-dark(#002e6d,#d3e5fa)"></i>Critical: any slip moves the finish</span><span><i style="background:var(--sky)"></i>Has spare time</span><span><i style="background:light-dark(#a9b7c9,#4a617f)"></i>Complete</span>${p.baseFinish ? '<span><i style="background:light-dark(#7f8b9d,#8ba0bb);height:3px;vertical-align:middle"></i>Baseline, where it differs</span>' : ''}</div>`
+    : k === 'budget' ? `<div class="figs"><div><strong>${money(h.budget)}</strong>approved budget</div><div><strong>${money(h.spent)}</strong>spent</div><div><strong>${money(h.forecast)}</strong>forecast at completion</div><div><strong class="${h.over > 0 ? 'late' : ''}">${money(Math.abs(h.over))}</strong>${h.over > 0 ? 'over' : 'under'}</div></div>`
+    : k === 'gates' ? `<div class="gatez">${gateState(d).map(g => `<div><strong>${g.gate}</strong><span class="soft">${fmtDate(g.date)}</span><div class="meter"><i style="width:${100 * g.met / g.total}%"></i></div><span>${g.passed ? 'Passed' : g.met === g.total ? 'Ready for approval' : `${g.met} of ${g.total} met`}</span></div>`).join('')}</div>` : '';
+  return `<div class="top"><div><h2>${R.label}</h2><p class="soft">${R.help}</p></div></div><div class="bar" style="margin-bottom:18px"><button class="go" data-edit="${k}">Add ${R.one}</button><input type="search" id="q" placeholder="Search" aria-label="Search ${R.label}" value="${esc(filter.q)}">${can ? `<select id="fo" aria-label="Show"><option value="1" ${filter.open ? 'selected' : ''}>Open only</option><option value="" ${filter.open ? '' : 'selected'}>Everything</option></select>` : ''}<span class="soft push">${rows.length} of ${all.length}</span></div>${extra}
+  ${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Ref</th>${cols.map(c => `<th class="${isNum(c) ? 'n' : ''}" ${filter.sort === c.k ? `aria-sort="${filter.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button class="text" style="color:#fff;padding:0;min-height:24px;font-size:14px;text-align:inherit;text-decoration:none" data-sort="${c.k}">${c.l}${filter.sort === c.k ? (filter.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr data-row class="${isDone(k, r) ? 'done' : ''}"><td data-l="Ref" class="d">${esc(r.id)}</td>${cols.map(c => `<td data-l="${esc(c.l)}" class="${isNum(c) ? 'n' : c.t === 'date' ? 'd' : ''}">${c.k === 'title' ? `<button class="text" data-edit="${k}" data-id="${esc(r.id)}">${esc(r.title)}</button>` : c.k === 'status' && can && k !== 'changes' && k !== 'decisions' ? `<select data-status="${esc(r.id)}" id="st-${esc(r.id)}" aria-label="Status of ${esc(r.id)}" style="min-width:126px;min-height:36px;padding:4px 6px;font-size:15px">${c.o.map(o => `<option ${o === r.status ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : cellHtml(c, r[c.k], k, r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="none">${all.length ? 'Nothing matches. Clear the search or show everything.' : `No entries yet. Add the first ${R.one}.`}</p>`}`;
+}
+let docKey = 'pid';
+const blockHtml = ([k, a, b]) => k === 'h' ? `<h3>${esc(a)}</h3>` : k === 'p' ? `<p>${esc(a)}</p>` : k === 'ul' ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : k === 'kv' ? `<table class="kv"><tbody>${a.map(([x, y]) => `<tr><td>${esc(x)}</td><td>${esc(y)}</td></tr>`).join('')}</tbody></table>` : k === 'sign' ? blockHtml(['t', ['Role', 'Name', 'Signature', 'Date'], a.map(r => [...r, '', ''])]) : b.length ? `<div class="scroll"><table><thead><tr>${a.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.map(r => `<tr>${r.map(c => `<td>${RAGS.includes(c) ? ragPill(c) : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="soft">Nothing recorded.</p>';
+function docsHtml(p, d) {
+  const doc = makeDoc(docKey, p, d, today()), gs = [...new Set(DOCS.map(x => x.group))];
+  return `<div class="top"><div><h2>Documents</h2><p class="soft">Each one is written from the registers as they stand now. Download it, finish it in Word and keep the approved copy in the project library.</p></div><div class="bar"><button class="go" data-do="kit">Download everything (.zip)</button><button data-do="xlsx">Registers (.xlsx)</button><button data-do="ics">Key dates (.ics)</button></div></div>
+  <div class="docs"><label id="docpick">Document<select id="docsel">${DOCS.map(x => `<option value="${x.k}" ${x.k === docKey ? 'selected' : ''}>${x.label}</option>`).join('')}</select></label><div class="list">${gs.map(g => `<h3>${g}</h3>${DOCS.filter(x => x.group === g).map(x => `<button type="button" data-pick="${x.k}" ${x.k === docKey ? 'aria-current="true"' : ''}>${x.label}<small>${x.when}</small></button>`).join('')}`).join('')}</div>
+  <div><div class="bar" style="margin-bottom:12px"><button class="go" data-doc="${docKey}">Download Word file</button></div><article class="paper"><h2>${esc(doc.title)}</h2><p class="soft">${esc(doc.sub)}</p>${doc.blocks.map(blockHtml).join('')}</article></div></div>`;
+}
+function projectHtml() {
+  const p = docsById['projects/' + view.id]; if (!p) return `<div class="top"><h1>Project not found</h1></div><p>${esc(view.id)} is not in your saved projects. It may have been deleted.</p><p style="margin-top:16px"><button data-go="">See all projects</button></p>`;
+  const d = dataOf(p.id), h = health(p, d, today()), regs = REGISTERS.filter(r => p.on[r.k] !== false), tabs = [['Overview', [['overview', 'Overview']]], ...['Deliver', 'Control', 'Money', 'People', 'Assure', 'Report'].map(g => [g, [...regs.filter(r => r.group === g).map(r => [r.k, r.label]), ...(g === 'Report' ? [['documents', 'Documents']] : [])]])].filter(x => x[1].length);
+  const tab = tabs.some(g => g[1].some(x => x[0] === view.tab)) ? view.tab : 'overview', n = k => ['raid', 'actions', 'decisions', 'changes'].includes(k) ? rowsOf(d, k).filter(r => !isDone(k, r)).length || '' : '';
+  view.tab = tab;
+  return `<div class="top"><div><p class="soft">${p.id}${p.example ? ', example data' : ''}</p><h1>${esc(p.name)}</h1></div><div>${p.status === 'Closed' ? '<span class="rag">Closed</span>' : `Overall ${ragPill(h.overall)}${p.status === 'Set-up' ? ' <span class="rag">Not approved yet</span>' : ''}`}</div></div>
+  <div class="shell"><nav aria-label="Project">${tabs.map(([g, ts]) => `${g === 'Overview' ? '' : `<h3>${g}</h3>`}${ts.map(([k, l]) => `<button type="button" data-go="${p.id}-${k}" ${k === tab ? 'aria-current="page"' : ''}>${l}<b>${n(k)}</b></button>`).join('')}`).join('')}</nav>
+  <label id="jump">Section<select id="jumpsel">${tabs.map(([g, ts]) => `<optgroup label="${g}">${ts.map(([k, l]) => `<option value="${k}" ${k === tab ? 'selected' : ''}>${l}</option>`).join('')}</optgroup>`).join('')}</select></label>
+  <div>${tab === 'overview' ? overviewHtml(p, d) : tab === 'documents' ? docsHtml(p, d) : registerHtml(p, d, tab)}</div></div>`;
+}
+function render() {
+  if (!readable) return; const a = document.activeElement, id = main.contains(a) ? a.id : '', sel = id && a.type === 'search' ? a.selectionStart : null;
+  main.innerHTML = view.name === 'new' ? wizardHtml() : view.name === 'project' ? projectHtml() : homeHtml(); $('#new').hidden = view.name === 'new' || !projects().length;
+  if (id) { const e = document.getElementById(id); if (e) { e.focus({ preventScroll: true }); if (sel != null) e.setSelectionRange(sel, sel); } }
+}
+
+/* ---------- dialogs ---------- */
+let D = null; // {k, id, form values}
+const field = (c, v) => { const a = `id="f-${c.k}" name="${c.k}"`, full = c.t === 'note' || c.k === 'title'; return `<label class="${full ? 'full' : ''}">${esc(c.l)}${c.hint ? `<span class="hint">${esc(c.hint)}</span>` : ''}${c.t === 'note' ? `<textarea ${a}>${esc(v)}</textarea>` : c.t === 'choice' ? `<select ${a}>${(c.o.includes(v) || !v ? c.o : [v, ...c.o]).map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input ${a} type="${c.t === 'date' ? 'date' : isNum(c) ? 'number' : 'text'}" ${isNum(c) ? 'step="any"' : ''} value="${esc(v)}">`}<span class="err" id="e-${c.k}"></span></label>`; };
+const formVals = f => Object.fromEntries([...new FormData(f)]);
+function openDialog(html, submit) { dlg.innerHTML = `<form novalidate>${html}</form>`; dlg.firstChild.onsubmit = e => { e.preventDefault(); submit(formVals(dlg.firstChild), dlg.firstChild); }; if (!dlg.open) dlg.showModal(); }
+dlg.addEventListener('close', () => { D = null; }); dlg.addEventListener('click', e => { if (e.target.closest('[data-x]')) dlg.close(); });
+const openText = (t, body) => openDialog(`<h2 id="dlgT">${esc(t)}</h2><textarea id="f-copy" readonly>${esc(body)}</textarea><div class="bar"><button class="go">Close</button></div>`, () => dlg.close());
+const showErrors = bad => { dlg.querySelectorAll('.err').forEach(e => { e.textContent = ''; }); dlg.querySelectorAll('[aria-invalid]').forEach(e => e.removeAttribute('aria-invalid')); bad.forEach(([k, m]) => { const e = dlg.querySelector('#e-' + k), i = dlg.querySelector('#f-' + k); if (e) e.textContent = m; if (i) { i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', 'e-' + k); } }); dlg.querySelector('#f-' + bad[0]?.[0])?.focus(); };
+function editRow(k, id, vals) {
+  const p = docsById['projects/' + view.id], d = dataOf(p.id), R = REG[k], old = id ? d[k][id] : null; if (id && !old) return;
+  const v = vals || old || { ...Object.fromEntries(R.cols.map(c => [c.k, c.def ?? ''])), ...(k === 'reports' ? draftReport(p, d, today()) : {}), ...(k === 'plan' ? { start: toWork(today()), end: toWork(today()), owner: p.pm } : {}) };
+  D = { k, id };
+  openDialog(`<h2 id="dlgT">${id ? `${esc(id)} ${esc(R.one)}` : `Add ${R.one}`}</h2><div class="f">${R.cols.filter(c => !c.auto).map(c => field(c, v[c.k] ?? '')).join('')}</div><div class="bar"><button class="go">Save</button><button type="button" data-x>Cancel</button>${id ? '<button type="button" class="danger push" data-del>Delete</button>' : ''}</div>`, async f => {
+    const row = {}; for (const c of R.cols) if (!c.auto) row[c.k] = isNum(c) ? (f[c.k] === '' ? '' : +f[c.k]) : String(f[c.k] ?? '').trim();
+    if (k === 'plan') { row.deps = depList(row).join(', '); if (row.kind !== 'Task') row.start = row.end; }
+    const bad = checkRow(k, row, d, id); if (bad.length) return showErrors(bad);
+    dlg.close(); await saveRow(p, k, id, row);
+  });
+  dlg.querySelector('[data-del]')?.addEventListener('click', () => { dlg.close(); delRow(p, k, id); });
+}
+async function saveRow(p, k, id, change) {
+  const d = dataOf(p.id), old = id ? d[k][id] : null, ref = id || nextRef(d[k], REG[k].pre), finBefore = k === 'plan' ? finishOf(rowsOf(d, 'plan')) : '';
+  const base = old || Object.fromEntries(REG[k].cols.map(c => [c.k, c.def ?? ''])), row = settle(k, { ...base, ...change }, old, today());
+  const ok = await save(regDoc(p.id, k), { rows: { [ref]: row } }); render(); if (!ok) return;
+  if (k === 'plan') {
+    const now = rowsOf(dataOf(p.id), 'plan'), mv = reschedule(now), n = Object.keys(mv).length;
+    if (n) { const after = finishOf(now.map(r => ({ ...r, ...mv[r.id] }))); return openDialog(`<h2 id="dlgT">Move ${plural(n, 'later item')}?</h2><p>${esc(row.title)} now overlaps items that depend on it. ${after !== finBefore ? `Moving them changes the finish from ${fmtDate(finBefore)} to <strong>${fmtDate(after)}</strong>.` : `The finish date stays ${fmtDate(after)}.`}</p><div class="scroll" style="margin-block:14px"><table><thead><tr><th>Item</th><th>Finish now</th><th>New finish</th></tr></thead><tbody>${now.filter(r => mv[r.id]).map(r => `<tr><td>${esc(r.id)} ${esc(r.title)}</td><td>${fmtDate(r.end)}</td><td>${fmtDate(mv[r.id].end)}</td></tr>`).join('')}</tbody></table></div><div class="bar"><button class="go">Move them</button><button type="button" data-x>Leave the dates</button></div>`, async () => { dlg.close(); if (await save(regDoc(p.id, 'plan'), { rows: mv })) toast(`${plural(n, 'item')} moved`); render(); }); }
+  }
+  if (k === 'raid' && row.rag === 'Red' && old?.rag !== 'Red' && !isDone(k, row)) return toast('Now Red. It will show in the Control Board pack.', 'Copy a message to the owner', () => copy(chase(p, { ...row, id: ref, text: `Red ${row.type.toLowerCase()}: ${row.title}`, why: 'It goes to the next Control Board' })));
+  toast(`${ref} saved`);
+}
+async function delRow(p, k, id) {
+  const row = docsById[regDoc(p.id, k)].rows[id], users = k === 'plan' ? rowsOf(dataOf(p.id), 'plan').filter(r => depList(r).includes(id)) : [], change = { [id]: null }, back = { [id]: row };
+  for (const u of users) { change[u.id] = { deps: depList(u).filter(x => x !== id).join(', ') }; back[u.id] = { deps: u.deps }; }
+  if (await save(regDoc(p.id, k), { rows: change })) toast(`${id} deleted${users.length ? ` and unlinked from ${plural(users.length, 'item')}` : ''}`, 'Undo', async () => { await save(regDoc(p.id, k), { rows: back }); render(); }); render();
+}
+const actions = {
+  new: () => go('new'), wback: () => { W.step--; W.bad = {}; render(); }, wcancel: () => { W = null; go(''); toast('Draft discarded'); },
+  async example(b) { b.disabled = true; b.textContent = 'Creating…'; const id = await example(); if (id) go(id); }, restore: () => $('#file').click(),
+  approve(_, p) { const d = dataOf(p.id); openDialog(`<h2 id="dlgT">Record sponsor approval</h2><p style="margin-bottom:16px">This fixes the baseline at a finish of ${fmtDate(finishOf(rowsOf(d, 'plan')))} and a budget of ${money(rowsOf(d, 'budget').reduce((a, r) => a + num(r.base), 0))}. It records the approval; it is not a signature, so keep the signed PID as evidence.</p><div class="f">${field({ k: 'by', l: 'Approved by', t: 'text' }, p.sponsor)}${field({ k: 'on', l: 'Date approved', t: 'date' }, today())}</div><div class="bar"><button class="go">Record approval</button><button type="button" data-x>Cancel</button></div>`, async f => {
+    const bad = []; if (!f.by.trim()) bad.push(['by', 'Enter who approved it']); if (!isDate(f.on)) bad.push(['on', 'Enter the date']); else if (f.on > today()) bad.push(['on', 'The date cannot be in the future']); if (bad.length) return showErrors(bad);
+    dlg.close(); const a = approve(p, d, f.by.trim(), f.on); if (await save(regDoc(p.id, 'plan'), { rows: a.plan }) && await save('projects/' + p.id, a.project)) toast('Approved. The baseline is set.'); render(); }); },
+  settings(_, p) { const S = [['name', 'Project name'], ['area', 'Business area'], ['sponsor', 'Sponsor'], ['pm', 'Project manager'], ['service', 'Service owner'], ['supplier', 'Main supplier'], ['objective', 'Objective', 'note'], ['why', 'Background: why now?', 'note'], ['scopeIn', 'In scope', 'note'], ['scopeOut', 'Out of scope', 'note']]; openDialog(`<h2 id="dlgT">Edit details and registers</h2><div class="f">${S.map(([k, l, t]) => field({ k, l, t: t || 'text' }, p[k])).join('')}${field({ k: 'classification', l: 'Information classification', t: 'choice', o: CLASSES }, p.classification)}<fieldset class="full"><legend>Registers to use</legend><span class="hint">Turning one off hides it. Nothing in it is deleted.</span><div class="opts" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-top:8px">${REGISTERS.filter(r => r.min).map(r => `<label><input type="checkbox" id="f-on-${r.k}" name="on-${r.k}" ${p.on[r.k] !== false ? 'checked' : ''}><span>${r.label}</span></label>`).join('')}</div></fieldset></div><div class="bar"><button class="go">Save</button><button type="button" data-x>Cancel</button></div>`, async f => {
+    const bad = ['name', 'area', 'sponsor', 'pm', 'objective'].filter(k => !f[k].trim()).map(k => [k, 'This cannot be blank']), dup = sameProject(projects().filter(x => x.id !== p.id), f.name); if (dup) bad.push(['name', `${dup.id} already has this name`]); if (bad.length) return showErrors(bad);
+    dlg.close(); if (await save('projects/' + p.id, { ...Object.fromEntries(S.map(([k]) => [k, f[k].trim()])), classification: f.classification, on: Object.fromEntries(REGISTERS.filter(r => r.min).map(r => [r.k, !!f['on-' + r.k]])) })) toast('Details saved. Names already in the registers have not changed.'); render(); }); },
+  close(_, p) { const d = dataOf(p.id), g = gateState(d).at(-1), open = ['raid', 'actions', 'handover'].map(k => [k, rowsOf(d, k).filter(r => !isDone(k, r)).length]).filter(x => x[1]); const left = [...(g?.open.length ? [`${g.gate}: ${plural(g.open.length, 'criterion').replace('criterions', 'criteria')} not met`] : []), ...open.map(([k, n]) => `${REG[k].label}: ${n} open`)];
+    openDialog(`<h2 id="dlgT">Close ${esc(p.name)}?</h2>${left.length ? `<p>Still open:</p><ul>${left.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Move them to the service owner or finish them first.</p>` : '<p>Every gate, action and handover item is complete.</p>'}<div class="bar"><button class="go">${left.length ? 'Close with items open' : 'Close project'}</button><button type="button" data-x>Cancel</button></div>`, async () => { dlg.close(); if (await save('projects/' + p.id, { status: 'Closed', closedOn: today() })) toast('Project closed'); render(); }); },
+  async reopen(_, p) { if (await save('projects/' + p.id, { status: p.approvedOn ? 'Live' : 'Set-up' })) toast('Project reopened'); render(); },
+  delproject(_, p) { openDialog(`<h2 id="dlgT">Delete ${esc(p.name)}?</h2><p>This removes the project and all its registers for everyone who uses this page. Download a backup first if you may need it.</p><div class="bar"><button class="go danger" style="color:#fff;background:#b3263e;border-color:#b3263e">Delete project</button><button type="button" data-x>Cancel</button></div>`, async () => { dlg.close(); setNote('Deleting…'); try { await store.remove('projects/' + p.id); delete docsById['projects/' + p.id]; for (const { k } of REGISTERS) { await store.remove(regDoc(p.id, k)); delete docsById[regDoc(p.id, k)]; } setNote(store.note); go(''); render(); toast(`${p.name} deleted`); } catch { setNote('Not deleted'); toast('The project could not be deleted. Try again.'); render(); } }); },
+  backup: (_, p) => download(`${p.id} backup.json`, backup(p, dataOf(p.id))), kit: (_, p) => download(`${p.id} project kit.zip`, fullKit(p, dataOf(p.id), today(), stamp())),
+  xlsx: (_, p) => download(`${p.id} registers.xlsx`, xlsx(projectSheets(p, dataOf(p.id)))), ics: (_, p) => download(`${p.id} key dates.ics`, ics(p, dataOf(p.id), stamp())),
+};
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || dlg.contains(b)) return; const s = b.dataset, p = docsById['projects/' + view.id];
+  if (b.id === 'home') return go(''); if (b.id === 'new') return go('new');
+  if ('go' in s) go(s.go); else if (s.do) actions[s.do](b, p); else if (s.edit) editRow(s.edit, s.id);
+  else if (s.pick) { docKey = s.pick; render(); } else if (s.doc) { const x = makeDoc(s.doc, p, dataOf(p.id), today()); download(`${p.id} ${fileSafe(x.title)}.docx`, docx(x)); }
+  else if (s.sort) { filter.dir = filter.sort === s.sort ? -filter.dir : 1; filter.sort = s.sort; render(); } else if (s.chase) copy(chase(p, controls(p, dataOf(p.id), today())[+s.chase]));
+});
+main.addEventListener('input', e => {
+  const t = e.target; if (t.id === 'q') { filter.q = t.value; render(); }
+  if (t.dataset.w) { W.v[t.dataset.w] = t.value; draftSave(); $('#kit').innerHTML = kitHtml(); }
+});
+main.addEventListener('change', e => {
+  const t = e.target, p = docsById['projects/' + view.id];
+  if (t.id === 'fo') { filter.open = !!t.value; render(); } if (t.id === 'jumpsel') go(`${p.id}-${t.value}`); if (t.id === 'docsel') { docKey = t.value; render(); }
+  if (t.dataset.status) { const k = view.tab, r = dataOf(p.id)[k][t.dataset.status], c = { status: t.value }; if (k === 'plan' && r.status === 'Complete' && t.value !== 'Complete') c.pct = t.value === 'Not started' ? 0 : 90; else if (k === 'plan' && t.value === 'Not started') c.pct = 0; saveRow(p, k, t.dataset.status, c); }
+});
+main.addEventListener('submit', async e => {
+  e.preventDefault(); if (e.target.id !== 'wform') return;
+  const bad = checkProject(W.v, projects()), here = W.step < 4 ? STEP_FIELDS[W.step].filter(k => bad[k]) : [];
+  if (here.length) { W.bad = Object.fromEntries(here.map(k => [k, bad[k]])); render(); return document.getElementById('w-' + here[0])?.focus(); }
+  W.bad = {}; if (W.step < 4) { W.step++; draftSave(); render(); scrollTo(0, 0); return main.focus({ preventScroll: true }); }
+  const back = STEP_FIELDS.findIndex(fs => fs.some(k => bad[k])); if (back >= 0) { W.step = back; W.bad = bad; return render(); }
+  const b = e.submitter || e.target.querySelector('.go'); if (b.disabled) return; b.disabled = true; b.textContent = 'Creating…';
+  const id = await createFrom(W.v); if (!id) return; W = null; draftSave(); go(id); toast(`${id} created with its plan, registers and documents`);
+});
+$('#file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const b = restore(await f.text()), ex = docsById['projects/' + b.project.id]; if (ex) { b.project.id = nextProjectId(projects(), today()); if (sameProject(projects(), b.project.name)) b.project.name += ` (restored ${fmtDate(today())})`; } if (await writeAll(b)) { go(b.project.id); toast(`Restored as ${b.project.id}`); } } catch (x) { toast(x.message || 'That file could not be read'); }
+};
+addEventListener('hashchange', route);
+const DRAFT = 'project-control-centre-draft', draftSave = () => { try { W ? localStorage.setItem(DRAFT, JSON.stringify(W)) : localStorage.removeItem(DRAFT); } catch {} };
+try { const w = JSON.parse(localStorage.getItem(DRAFT)); if (w?.v) W = { ...freshWizard(), step: Math.min(4, w.step | 0), v: { ...freshWizard().v, ...w.v } }; } catch {}
+
+/* ---------- start ---------- */
+async function start(kept) {
+  if (kept?.W) W = kept.W; if (kept?.filter) filter = kept.filter; keptD = kept?.D || null; view = parse(); if (view.name === 'new' && !W) W = freshWizard();
+  if (window.PCC_STORE) { store = window.PCC_STORE(onDocs, onError); if (readable) setNote(store.note || 'Saved'); }
+  else {
+    const db = window.claude?.use ? await window.claude.use('db').catch(() => null) : null;
+    if (db) store = claudeStore(db, onDocs, onError); else { store = browserStore(onDocs); setNote(store.note); if (store.bad) { $('#state').classList.add('rag', 'Amber'); } }
+    window.claude?.use?.('downloads').then(x => { saver = x; }).catch(() => {});
+  }
+}
+window.claude?.hot?.snapshot(() => ({ W, filter, D: D && { ...D, v: formVals(dlg.firstChild) } }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

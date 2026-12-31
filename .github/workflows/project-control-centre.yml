@@ -1,0 +1,32 @@
+name: Project Control Centre
+
+on:
+  pull_request:
+    paths:
+      - "solutions/ProjectControlCentre/**"
+      - "solutions/EnterprisePMO/sharepoint/list-schema.json"
+      - "solutions/EnterprisePMO/solution-config.json"
+      - ".github/workflows/project-control-centre.yml"
+  push:
+    branches: [main]
+    paths:
+      - "solutions/ProjectControlCentre/**"
+      - "solutions/EnterprisePMO/sharepoint/list-schema.json"
+      - "solutions/EnterprisePMO/solution-config.json"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test the project logic and generated files
+        run: node --test solutions/ProjectControlCentre/tests/core.test.js
+      - name: Check the built page matches src
+        run: python solutions/ProjectControlCentre/tools/build_page.py --check
