@@ -36,6 +36,10 @@ jobs:
         run: python solutions/ProjectControlCentre/tools/build_page.py --check
       - name: Check the list schema matches the registers
         run: node solutions/ProjectControlCentre/tools/build_schema.js --check
+      - name: SharePoint skill is up to date and gives the same project as the app
+        run: |
+          node solutions/ProjectControlCentre/tools/build_sharepoint_skill.js --check
+          node --test solutions/ProjectControlCentre/tests/sharepoint-skill.test.js
       - name: Set-up flow PC0 matches the list schemas
         run: python solutions/ProjectControlCentre/tools/build_setup_flow.py --check
       - name: Check the skill's files are up to date and package it

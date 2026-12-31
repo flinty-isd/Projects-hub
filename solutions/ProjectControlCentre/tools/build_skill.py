@@ -63,6 +63,11 @@ def main():
                 if f.is_file() and "__pycache__" not in f.parts:
                     z.write(f, f"{NAME}/{f.relative_to(SKILL).as_posix()}")
         print(f"Wrote {out / (NAME + '.zip')}")
+        sp = ROOT / "sharepoint-skill" / "hpuk-project-manager"  # its references come from build_sharepoint_skill.js
+        with zipfile.ZipFile(out / f"{sp.name}.zip", "w", zipfile.ZIP_DEFLATED) as z:
+            for f in sorted(sp.rglob("*.md")):
+                z.write(f, f"{sp.name}/{f.relative_to(sp).as_posix()}")
+        print(f"Wrote {out / (sp.name + '.zip')}")
 
 
 if __name__ == "__main__":

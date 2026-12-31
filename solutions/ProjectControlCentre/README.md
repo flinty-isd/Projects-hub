@@ -66,8 +66,11 @@ build file. From that one file come:
 | Plan, budget, benefits, gates and 9 more | Shared project lists, filtered by Project ID |
 | The project itself | A row in PMO Workstreams, with the project ID as its code |
 
-There are two ways to build it, with the same result:
+A flow or a script builds it from the build file, with the same result. The SharePoint skill builds it
+from a conversation instead:
 
+- **[SharePoint skill](sharepoint-skill/README.md), run by Copilot in SharePoint.** Creates the lists, starts a
+  project and writes reports, from a conversation on the site.
 - **Flow [PC0](powerautomate/flows/PC0-Create-Project-Lists.json), once per site.** Creates the lists and
   the document sign-off rules, without PowerShell. It emails a plan before it changes anything.
 - **Flow [PC1](powerautomate/flows/PC1-Project-Build.json).** Upload the file to *Project Build
@@ -105,6 +108,7 @@ python solutions/ProjectControlCentre/tools/build_page.py
 node solutions/ProjectControlCentre/tools/build_schema.js
 python solutions/ProjectsSite/tools/build_skill.py
 python solutions/ProjectControlCentre/tools/build_skill.py
+node solutions/ProjectControlCentre/tools/build_sharepoint_skill.js
 node --test solutions/ProjectControlCentre/tests/*.test.js
 ```
 

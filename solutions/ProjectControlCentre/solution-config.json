@@ -12,7 +12,8 @@
     "provisioning",
     "sharepoint",
     "pages",
-    "skills"
+    "skills",
+    "sharepoint-skill"
   ],
   "publisher": {
     "uniqueName": "HPUKIT",

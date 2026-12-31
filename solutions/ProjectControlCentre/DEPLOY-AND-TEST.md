@@ -35,6 +35,9 @@ anything. In a list that is already there it only adds missing columns.
   and document sign-off do not need them. See
   [`EnterprisePMO/DEPLOY-AND-TEST.md`](../EnterprisePMO/DEPLOY-AND-TEST.md).
 
+**With Copilot in SharePoint instead:** the [SharePoint skill](sharepoint-skill/README.md) creates the same
+lists from a conversation. Check its result with *Show the plan* above.
+
 **With PowerShell instead** (PowerShell 7, PnP.PowerShell 2.x and a client ID): run
 `skills/hpuk-project-builder/scripts/Provision-ProjectLists.ps1 -Sets pmo,project`, first with
 `-PlanOnly`, then `EnterprisePMO/provisioning/Add-SignOffRules.ps1`. The lists are the same. The script
