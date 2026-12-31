@@ -7,6 +7,7 @@ on:
       - "solutions/EnterprisePMO/sharepoint/list-schema.json"
       - "solutions/SharePointControlCentre/sharepoint/list-schema.json"
       - "solutions/PortalSnapshots/sharepoint/list-schema.json"
+      - "solutions/ProjectControlCentre/sharepoint/list-schema.json"
   push:
     branches: [main]
     paths:
@@ -14,6 +15,7 @@ on:
       - "solutions/EnterprisePMO/sharepoint/list-schema.json"
       - "solutions/SharePointControlCentre/sharepoint/list-schema.json"
       - "solutions/PortalSnapshots/sharepoint/list-schema.json"
+      - "solutions/ProjectControlCentre/sharepoint/list-schema.json"
   workflow_dispatch:
 
 jobs:

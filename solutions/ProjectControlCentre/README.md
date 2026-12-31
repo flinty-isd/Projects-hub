@@ -42,13 +42,43 @@ Committee: the same tolerances as flow 04 in `EnterprisePMO`.
 
 ## What it does not do
 
-- **It does not create a SharePoint site or lists, or a Planner plan.** SharePoint's HTML pages run in
-  a sandbox that cannot call SharePoint, so that needs the SPFx web part and provisioning flow in section 13.
+- **It does not write to SharePoint itself.** SharePoint's HTML pages run in a sandbox that cannot call
+  SharePoint. The page makes a build file instead, and a flow or script creates the project (below).
+- **It does not create a Planner plan or a separate site.**
 - **It sends nothing.** Reminders are copied and pasted. Automatic emails and Teams posts are the job of the PMO flows.
 - **Approval is a record, not a signature,** and the page does not check who is typing. Keep the signed PID.
 - The critical path uses finish-to-start links and a Monday to Friday week. It has no bank holidays,
   resource levelling or lag. Use Planner with a Plan 3 licence where those matter.
 - Two people adding to the same register in the same second could be given the same reference, and one entry would be lost.
+
+## Setting a project up in SharePoint
+
+Each project lives inside the one projects site. **Set up in SharePoint** in the page downloads a
+build file. From that one file come:
+
+| Part | Where |
+|---|---|
+| Project page, published | Site Pages: `<project ID>.aspx`, with its milestones, open risks and open actions |
+| 14 documents and a calendar | Portfolio Document Repository, folder `<project ID>` |
+| Risks, actions, decisions, changes | The PMO's own lists, so flows 01 to 05 work for the project |
+| Plan, budget, benefits, gates and 9 more | Shared project lists, filtered by Project ID |
+| The project itself | A row in PMO Workstreams, with the project ID as its code |
+
+There are two ways to build it, with the same result:
+
+- **Flow [PC1](powerautomate/flows/PC1-Project-Build.json).** Upload the file to *Project Build
+  Requests*. The PMO approves, and the flow builds it and emails the link.
+- **Script [`New-ProjectInSharePoint.ps1`](provisioning/New-ProjectInSharePoint.ps1),** run by the
+  PMO. `-PlanOnly` shows what it would do.
+
+Both only add. Running them again fills in what is missing and never adds anything twice.
+
+**Skill.** [`hpuk-project-builder`](skills/hpuk-project-builder/SKILL.md) does the whole job from a
+brief: it writes the plan, documents and build file, then takes the upload or script route. Build
+its zip with `python tools/build_skill.py --zip dist` and add it to Claude under *Settings >
+Capabilities > Skills*.
+
+**Start here:** [DEPLOY-AND-TEST.md](DEPLOY-AND-TEST.md). Nothing has been run on a real site yet.
 
 ## Where the data is kept
 
@@ -68,7 +98,10 @@ Edit `src/`, then build and test:
 
 ```
 python solutions/ProjectControlCentre/tools/build_page.py
-node --test solutions/ProjectControlCentre/tests/core.test.js
+node solutions/ProjectControlCentre/tools/build_schema.js
+python solutions/ProjectsSite/tools/build_skill.py
+python solutions/ProjectControlCentre/tools/build_skill.py
+node --test solutions/ProjectControlCentre/tests/*.test.js
 ```
 
 | File | Holds |
@@ -78,6 +111,9 @@ node --test solutions/ProjectControlCentre/tests/core.test.js
 | `src/core.js` | Scheduling, health, controls, project creation |
 | `src/documents.js` | The content of each document |
 | `src/files.js` | Word, Excel, calendar and zip writers |
+| `src/sharepoint.js` | The build file: list rows, page, views |
 | `src/app.js`, `style.css`, `shell.html` | The screens |
 
-CI (`.github/workflows/project-control-centre.yml`) runs the tests and fails if the built page is out of date.
+`flow.test.js` runs flow PC1 and `script.test.js` runs the PowerShell script (needs `pwsh`) against a simulated
+site, including failed steps, repeat runs and bad files. CI (`.github/workflows/project-control-centre.yml`) runs
+them all and fails if the page, list schema or skill files are out of date.

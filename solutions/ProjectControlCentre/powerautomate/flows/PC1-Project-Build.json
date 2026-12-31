@@ -1,0 +1,1995 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "PC1 - Set up an approved project",
+  "description": "Starts when a build file is uploaded to Project Build Requests, or its Build status is set back to Submitted. Checks the file, asks the PMO to approve it, then creates the project on the projects site: a PMO Workstreams row, rows in the shared lists, a document folder with the project documents, and a page in Site Pages. Safe to run again: it only adds what is missing.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    },
+    "shared_office365": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    "shared_approvals": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "ProjectsSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{projects-site}"
+    },
+    "ProjectBuildsEnabled": {
+      "type": "Bool",
+      "defaultValue": false
+    },
+    "ProjectBuildApproverEmails": {
+      "type": "String",
+      "defaultValue": "{pmo-governance-lead}@{domain}"
+    },
+    "ProjectSupportMailboxEmail": {
+      "type": "String",
+      "defaultValue": "{pmo-shared-mailbox}@{domain}"
+    }
+  },
+  "triggers": {
+    "When_a_build_file_is_submitted": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetOnUpdatedFileItems",
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+        },
+        "parameters": {
+          "dataset": "@parameters('ProjectsSiteUrl')",
+          "table": "Project Build Requests"
+        }
+      },
+      "recurrence": {
+        "frequency": "Minute",
+        "interval": 5
+      },
+      "splitOn": "@triggerOutputs()?['body/value']",
+      "conditions": [
+        {
+          "expression": "@and(not(equals(triggerBody()?['{IsFolder}'], true)), or(empty(triggerBody()?['BuildStatus']?['Value']), equals(triggerBody()?['BuildStatus']?['Value'], 'Submitted')))"
+        }
+      ]
+    }
+  },
+  "actions": {
+    "Initialize_Failed": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Failed",
+            "type": "array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {}
+    },
+    "Initialize_People": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "People",
+            "type": "array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_Failed": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Initialize_ViewIds": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "ViewIds",
+            "type": "array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_People": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Get_request": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ProjectsSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})?$select=Id,BuildStatus",
+              "parameters/headers": {
+                "Accept": "application/json;odata=verbose",
+                "Content-Type": "application/json;odata=verbose"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Can_start": {
+          "type": "Compose",
+          "inputs": "@and(equals(parameters('ProjectBuildsEnabled'), true), or(empty(body('Get_request')?['d']?['BuildStatus']), equals(body('Get_request')?['d']?['BuildStatus'], 'Submitted')))",
+          "runAfter": {
+            "Get_request": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Claim_request": {
+          "type": "OpenApiConnection",
+          "description": "Only one run can take a request: the write fails if anyone changed it since it was read, if it is not Submitted, or if set-up is switched off.",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ProjectsSiteUrl')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata",
+                "X-HTTP-Method": "MERGE",
+                "IF-MATCH": "@{if(outputs('Can_start'), body('Get_request')?['d']?['__metadata']?['etag'], '\"not-submitted\"')}"
+              },
+              "parameters/body": {
+                "BuildStatus": "Waiting for approval",
+                "BuildNote": "The file is being checked."
+              }
+            },
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {
+            "Can_start": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Condition_claimed": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@actions('Claim_request')?['status']",
+              "Succeeded"
+            ]
+          },
+          "actions": {
+            "Read_file": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetFileContentByPath",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('ProjectsSiteUrl')",
+                  "path": "@{concat('/', triggerBody()?['{Path}'], triggerBody()?['{FilenameWithExtension}'])}",
+                  "inferContentType": false
+                }
+              },
+              "runAfter": {}
+            },
+            "Build": {
+              "type": "Compose",
+              "description": "Read once. Everything below uses this copy.",
+              "inputs": "@json(base64ToString(body('Read_file')?['$content']))",
+              "runAfter": {
+                "Read_file": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Project_id": {
+              "type": "Compose",
+              "inputs": "@{coalesce(outputs('Build')?['project']?['id'], '')}",
+              "runAfter": {
+                "Build": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Lists_allowed": {
+              "type": "Compose",
+              "description": "The only lists a build file can write to, besides PMO Workstreams.",
+              "inputs": [
+                "Project Plan",
+                "Project Budget",
+                "Project Benefits",
+                "Project Suppliers",
+                "Project Stakeholders",
+                "Project Communications",
+                "Project RACI",
+                "Project Resources",
+                "Project Requirements",
+                "Project Gates",
+                "Project Handover",
+                "Project Lessons",
+                "Project Weekly Reports",
+                "Master RAID Log",
+                "Action and Decision Tracker",
+                "Change Requests"
+              ],
+              "runAfter": {
+                "Project_id": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Lists_not_allowed": {
+              "type": "Query",
+              "inputs": {
+                "from": "@coalesce(outputs('Build')?['lists'], json('[]'))",
+                "where": "@not(contains(outputs('Lists_allowed'), item()?['list']))"
+              },
+              "runAfter": {
+                "Lists_allowed": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Views_not_allowed": {
+              "type": "Query",
+              "inputs": {
+                "from": "@coalesce(outputs('Build')?['views'], json('[]'))",
+                "where": "@not(contains(outputs('Lists_allowed'), item()?['list']))"
+              },
+              "runAfter": {
+                "Lists_not_allowed": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Site_lists": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('ProjectsSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists?$select=Title&$top=5000",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                }
+              },
+              "runAfter": {
+                "Views_not_allowed": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Site_list_titles": {
+              "type": "Select",
+              "inputs": {
+                "from": "@coalesce(body('Site_lists')?['value'], json('[]'))",
+                "select": "@item()?['Title']"
+              },
+              "runAfter": {
+                "Site_lists": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Lists_missing": {
+              "type": "Query",
+              "inputs": {
+                "from": "@union(outputs('Lists_allowed'), createArray('PMO Workstreams', 'Portfolio Document Repository'))",
+                "where": "@not(contains(body('Site_list_titles'), item()))"
+              },
+              "runAfter": {
+                "Site_list_titles": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Find_workstream": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('ProjectsSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('PMO Workstreams')/items?$select=Id,Title,WorkstreamCode&$filter=@{encodeUriComponent(concat('WorkstreamCode eq ''', replace(outputs('Project_id'), '''', ''''''), ''' or Title eq ''', replace(coalesce(outputs('Build')?['project']?['name'], ''), '''', ''''''), ''''))}",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                }
+              },
+              "runAfter": {
+                "Lists_missing": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Other_projects": {
+              "type": "Query",
+              "description": "The same ID and name means an earlier run of this project, which carries on. Anything else is another project.",
+              "inputs": {
+                "from": "@coalesce(body('Find_workstream')?['value'], json('[]'))",
+                "where": "@not(and(equals(item()?['WorkstreamCode'], outputs('Project_id')), equals(item()?['Title'], outputs('Build')?['project']?['name'])))"
+              },
+              "runAfter": {
+                "Find_workstream": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Problem": {
+              "type": "Compose",
+              "inputs": "@{if(not(equals(outputs('Build')?['format'], 'hpuk-project-build')), 'This is not a project build file. Download one from the Project Control Centre with Set up in SharePoint.', if(not(equals(outputs('Build')?['version'], 1)), 'This build file comes from a different version. Download it again.', if(not(and(equals(length(outputs('Project_id')), 12), startsWith(outputs('Project_id'), 'PRJ-'), isInt(substring(concat(outputs('Project_id'), '                '), 4, 4)), equals(substring(concat(outputs('Project_id'), '                '), 8, 1), '-'), isInt(substring(concat(outputs('Project_id'), '                '), 9, 3)))), 'The project ID must look like PRJ-2027-001.', if(greater(length(body('Lists_not_allowed')), 0), 'The file asks to write to a list this flow does not use.', if(or(greater(length(body('Views_not_allowed')), 0), not(equals(length(coalesce(outputs('Build')?['views'], json('[]'))), 3))), 'The file has views this flow does not use.', if(greater(length(body('Lists_missing')), 0), concat('These lists are missing from the site: ', join(body('Lists_missing'), ', '), '. Ask the PMO to run the list script.'), if(equals(body('Find_workstream')?['value'], null), 'PMO Workstreams could not be read. Try again later.', if(greater(length(body('Other_projects')), 0), concat('The project ID or name is already used by ', first(body('Other_projects'))?['WorkstreamCode'], ' ', first(body('Other_projects'))?['Title'], '. Change it and download a new build file.'), ''))))))))}",
+              "runAfter": {
+                "Other_projects": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_valid": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@outputs('Problem')",
+                  ""
+                ]
+              },
+              "actions": {
+                "List_counts": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@outputs('Build')?['lists']",
+                    "select": "@{concat('- ', item()?['list'], ': ', string(length(item()?['items'])))}"
+                  },
+                  "runAfter": {}
+                },
+                "Approval": {
+                  "type": "OpenApiConnection",
+                  "description": "Waits up to 14 days. What is built is the file as it was read before this step, so a later change to the file cannot slip through.",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_approvals",
+                      "operationId": "StartAndWaitForAnApproval",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+                    },
+                    "parameters": {
+                      "approvalType": "Basic",
+                      "WebhookApprovalCreationInput/title": "@{concat('Set up project ', outputs('Project_id'), ' ', outputs('Build')?['project']?['name'])}",
+                      "WebhookApprovalCreationInput/assignedTo": "@parameters('ProjectBuildApproverEmails')",
+                      "WebhookApprovalCreationInput/details": "@{concat(coalesce(triggerBody()?['Editor']?['DisplayName'], 'Someone'), ' asks to set up this project on the projects site.', decodeUriComponent('%0A%0A'), 'Project: ', outputs('Project_id'), ' ', outputs('Build')?['project']?['name'], decodeUriComponent('%0A%0A'), 'Classification: ', coalesce(outputs('Build')?['project']?['classification'], 'not given'), '. Everyone who can open the site can read the page, rows and documents.', decodeUriComponent('%0A%0A'), 'Rows to add:', decodeUriComponent('%0A%0A'), join(body('List_counts'), decodeUriComponent('%0A%0A')), decodeUriComponent('%0A%0A'), 'Documents: ', string(length(outputs('Build')?['files'])), decodeUriComponent('%0A%0A'), 'Summary given in the file:', decodeUriComponent('%0A%0A'), coalesce(outputs('Build')?['summary'], '-'))}",
+                      "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('ProjectsSiteUrl'), '/ProjectBuildRequests')}",
+                      "WebhookApprovalCreationInput/itemLinkDescription": "Open Project Build Requests",
+                      "WebhookApprovalCreationInput/enableNotifications": true,
+                      "WebhookApprovalCreationInput/enableReassignment": true
+                    }
+                  },
+                  "runAfter": {
+                    "List_counts": [
+                      "Succeeded"
+                    ]
+                  },
+                  "limit": {
+                    "timeout": "P14D"
+                  }
+                },
+                "Answer": {
+                  "type": "Compose",
+                  "inputs": "@{coalesce(outputs('Approval')?['body/outcome'], 'No answer')}",
+                  "runAfter": {
+                    "Approval": [
+                      "Succeeded",
+                      "TimedOut"
+                    ]
+                  }
+                },
+                "Condition_declined": {
+                  "type": "If",
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@outputs('Answer')",
+                        "Approve"
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "Reason": {
+                      "type": "Compose",
+                      "inputs": "@{if(equals(outputs('Answer'), 'No answer'), 'Nobody answered within 14 days.', concat('Declined by ', coalesce(first(coalesce(outputs('Approval')?['body/responses'], json('[]')))?['responder']?['displayName'], 'the PMO'), '. ', coalesce(first(coalesce(outputs('Approval')?['body/responses'], json('[]')))?['comments'], '')))}",
+                      "runAfter": {}
+                    },
+                    "Mark_declined": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata",
+                            "X-HTTP-Method": "MERGE",
+                            "IF-MATCH": "*"
+                          },
+                          "parameters/body": {
+                            "BuildStatus": "Declined",
+                            "BuildNote": "@{outputs('Reason')} To ask again, set Build status to Submitted."
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Reason": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Email_declined": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@{triggerBody()?['Editor']?['Email']}",
+                          "emailMessage/Subject": "@{outputs('Project_id')} was not set up",
+                          "emailMessage/Body": "<p>@{replace(replace(coalesce(outputs('Reason'), ''), '&', '&amp;'), '<', '&lt;')}</p><p>Nothing was created. To ask again, set Build status to Submitted on the file in Project Build Requests, or upload a new build file.</p>",
+                          "emailMessage/Importance": "Normal"
+                        }
+                      },
+                      "runAfter": {
+                        "Mark_declined": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Answer": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Mark_not_valid": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_sharepointonline",
+                        "operationId": "HttpRequest",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                      },
+                      "parameters": {
+                        "dataset": "@parameters('ProjectsSiteUrl')",
+                        "parameters/method": "POST",
+                        "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})",
+                        "parameters/headers": {
+                          "Accept": "application/json;odata=nometadata",
+                          "Content-Type": "application/json;odata=nometadata",
+                          "X-HTTP-Method": "MERGE",
+                          "IF-MATCH": "*"
+                        },
+                        "parameters/body": {
+                          "BuildStatus": "Not valid",
+                          "BuildNote": "@{outputs('Problem')}"
+                        }
+                      }
+                    },
+                    "runAfter": {}
+                  },
+                  "Email_not_valid": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_office365",
+                        "operationId": "SendEmailV2",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                      },
+                      "parameters": {
+                        "emailMessage/To": "@{triggerBody()?['Editor']?['Email']}",
+                        "emailMessage/Subject": "Project build file not accepted: @{triggerBody()?['{FilenameWithExtension}']}",
+                        "emailMessage/Body": "<p>@{replace(replace(coalesce(outputs('Problem'), ''), '&', '&amp;'), '<', '&lt;')}</p><p>Nothing was created.</p>",
+                        "emailMessage/Importance": "Normal"
+                      }
+                    },
+                    "runAfter": {
+                      "Mark_not_valid": [
+                        "Succeeded",
+                        "Failed",
+                        "Skipped",
+                        "TimedOut"
+                      ]
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Problem": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_approved": {
+              "type": "If",
+              "description": "Only set when the file was valid and somebody approved it.",
+              "expression": {
+                "equals": [
+                  "@outputs('Answer')",
+                  "Approve"
+                ]
+              },
+              "actions": {
+                "Mark_building": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ProjectsSiteUrl')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata",
+                        "X-HTTP-Method": "MERGE",
+                        "IF-MATCH": "*"
+                      },
+                      "parameters/body": {
+                        "BuildStatus": "Building",
+                        "BuildNote": "Approved. The project is being set up."
+                      }
+                    }
+                  },
+                  "runAfter": {}
+                },
+                "Find_pm": {
+                  "type": "If",
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@empty(outputs('Build')?['project']?['pmEmail'])",
+                        true
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "Ensure_pm": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/ensureuser",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          },
+                          "parameters/body": {
+                            "logonName": "@{concat('i:0#.f|membership|', outputs('Build')?['project']?['pmEmail'])}"
+                          }
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Note_pm_not_found": {
+                      "type": "AppendToArrayVariable",
+                      "inputs": {
+                        "name": "People",
+                        "value": "@outputs('Build')?['project']?['pmEmail']"
+                      },
+                      "runAfter": {
+                        "Ensure_pm": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Mark_building": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  }
+                },
+                "Pm_id": {
+                  "type": "Compose",
+                  "description": "The person's user ID on this site, or null when there is no email or no match.",
+                  "inputs": "@{coalesce(body('Ensure_pm')?['Id'], 'null')}",
+                  "runAfter": {
+                    "Find_pm": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  }
+                },
+                "Find_sponsor": {
+                  "type": "If",
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@empty(outputs('Build')?['project']?['sponsorEmail'])",
+                        true
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "Ensure_sponsor": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/ensureuser",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          },
+                          "parameters/body": {
+                            "logonName": "@{concat('i:0#.f|membership|', outputs('Build')?['project']?['sponsorEmail'])}"
+                          }
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Note_sponsor_not_found": {
+                      "type": "AppendToArrayVariable",
+                      "inputs": {
+                        "name": "People",
+                        "value": "@outputs('Build')?['project']?['sponsorEmail']"
+                      },
+                      "runAfter": {
+                        "Ensure_sponsor": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Pm_id": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Sponsor_id": {
+                  "type": "Compose",
+                  "description": "The person's user ID on this site, or null when there is no email or no match.",
+                  "inputs": "@{coalesce(body('Ensure_sponsor')?['Id'], 'null')}",
+                  "runAfter": {
+                    "Find_sponsor": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  }
+                },
+                "Find_service": {
+                  "type": "If",
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@empty(outputs('Build')?['project']?['serviceEmail'])",
+                        true
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "Ensure_service": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/ensureuser",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          },
+                          "parameters/body": {
+                            "logonName": "@{concat('i:0#.f|membership|', outputs('Build')?['project']?['serviceEmail'])}"
+                          }
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Note_service_not_found": {
+                      "type": "AppendToArrayVariable",
+                      "inputs": {
+                        "name": "People",
+                        "value": "@outputs('Build')?['project']?['serviceEmail']"
+                      },
+                      "runAfter": {
+                        "Ensure_service": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Sponsor_id": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Service_id": {
+                  "type": "Compose",
+                  "description": "The person's user ID on this site, or null when there is no email or no match.",
+                  "inputs": "@{coalesce(body('Ensure_service')?['Id'], 'null')}",
+                  "runAfter": {
+                    "Find_service": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  }
+                },
+                "Condition_new_workstream": {
+                  "type": "If",
+                  "description": "A repeat run reuses the row the first run created.",
+                  "expression": {
+                    "equals": [
+                      "@length(body('Find_workstream')?['value'])",
+                      0
+                    ]
+                  },
+                  "actions": {
+                    "Create_workstream": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/lists/GetByTitle('PMO Workstreams')/items",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          },
+                          "parameters/body": "@replace(replace(replace(outputs('Build')?['workstream']?['body'], '\"@@PM@@\"', outputs('Pm_id')), '\"@@SPONSOR@@\"', outputs('Sponsor_id')), '\"@@SERVICE@@\"', outputs('Service_id'))"
+                        },
+                        "retryPolicy": {
+                          "type": "none"
+                        }
+                      },
+                      "runAfter": {}
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Service_id": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Workstream_id": {
+                  "type": "Compose",
+                  "inputs": "@{coalesce(body('Create_workstream')?['Id'], first(coalesce(body('Find_workstream')?['value'], json('[]')))?['Id'], '')}",
+                  "runAfter": {
+                    "Condition_new_workstream": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Condition_has_workstream": {
+                  "type": "If",
+                  "description": "Every other row points at this one, so without it nothing else is added.",
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@outputs('Workstream_id')",
+                        ""
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "Each_list": {
+                      "type": "Foreach",
+                      "foreach": "@outputs('Build')?['lists']",
+                      "actions": {
+                        "Existing_rows": {
+                          "type": "OpenApiConnection",
+                          "description": "Rows a previous run already added are left alone, so running again never adds one twice.",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('ProjectsSiteUrl')",
+                              "parameters/method": "GET",
+                              "parameters/uri": "_api/web/lists/GetByTitle('@{items('Each_list')?['list']}')/items?$select=ProjectRef&$top=5000&$filter=startswith(ProjectRef,'@{outputs('Project_id')} ')",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=nometadata",
+                                "Content-Type": "application/json;odata=nometadata"
+                              }
+                            }
+                          },
+                          "runAfter": {}
+                        },
+                        "Existing_refs": {
+                          "type": "Select",
+                          "inputs": {
+                            "from": "@body('Existing_rows')?['value']",
+                            "select": "@item()?['ProjectRef']"
+                          },
+                          "runAfter": {
+                            "Existing_rows": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Rows_to_add": {
+                          "type": "Query",
+                          "inputs": {
+                            "from": "@items('Each_list')?['items']",
+                            "where": "@not(contains(body('Existing_refs'), item()?['ref']))"
+                          },
+                          "runAfter": {
+                            "Existing_refs": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Each_row": {
+                          "type": "Foreach",
+                          "foreach": "@body('Rows_to_add')",
+                          "actions": {
+                            "Add_row": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connectionName": "shared_sharepointonline",
+                                  "operationId": "HttpRequest",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                },
+                                "parameters": {
+                                  "dataset": "@parameters('ProjectsSiteUrl')",
+                                  "parameters/method": "POST",
+                                  "parameters/uri": "_api/web/lists/GetByTitle('@{items('Each_list')?['list']}')/items",
+                                  "parameters/headers": {
+                                    "Accept": "application/json;odata=nometadata",
+                                    "Content-Type": "application/json;odata=nometadata"
+                                  },
+                                  "parameters/body": "@replace(replace(replace(replace(items('Each_row')?['body'], '\"@@WS@@\"', outputs('Workstream_id')), '\"@@PM@@\"', outputs('Pm_id')), '\"@@SPONSOR@@\"', outputs('Sponsor_id')), '\"@@SERVICE@@\"', outputs('Service_id'))"
+                                },
+                                "retryPolicy": {
+                                  "type": "none"
+                                }
+                              },
+                              "runAfter": {}
+                            },
+                            "Note_row_failed": {
+                              "type": "AppendToArrayVariable",
+                              "inputs": {
+                                "name": "Failed",
+                                "value": "@{items('Each_list')?['list']}: @{items('Each_row')?['ref']}"
+                              },
+                              "runAfter": {
+                                "Add_row": [
+                                  "Failed",
+                                  "TimedOut"
+                                ]
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Rows_to_add": [
+                              "Succeeded"
+                            ]
+                          },
+                          "runtimeConfiguration": {
+                            "concurrency": {
+                              "repetitions": 1
+                            }
+                          }
+                        },
+                        "Note_list_failed": {
+                          "type": "AppendToArrayVariable",
+                          "inputs": {
+                            "name": "Failed",
+                            "value": "@{items('Each_list')?['list']}: could not be read, so nothing was added"
+                          },
+                          "runAfter": {
+                            "Existing_rows": [
+                              "Failed",
+                              "TimedOut"
+                            ]
+                          }
+                        }
+                      },
+                      "runAfter": {},
+                      "runtimeConfiguration": {
+                        "concurrency": {
+                          "repetitions": 4
+                        }
+                      }
+                    },
+                    "Create_folder": {
+                      "type": "OpenApiConnection",
+                      "description": "One folder per project in the Portfolio Document Repository.",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/folders",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=verbose",
+                            "Content-Type": "application/json;odata=verbose"
+                          },
+                          "parameters/body": {
+                            "__metadata": {
+                              "type": "SP.Folder"
+                            },
+                            "ServerRelativeUrl": "PortfolioDocuments/@{outputs('Project_id')}"
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Each_list": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      }
+                    },
+                    "Existing_files": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "GET",
+                          "parameters/uri": "_api/web/GetFolderByServerRelativePath(decodedurl='@{concat(uriPath(parameters('ProjectsSiteUrl')), '/PortfolioDocuments/', outputs('Project_id'))}')/Files?$select=Name&$top=1000",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Create_folder": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      }
+                    },
+                    "Existing_names": {
+                      "type": "Select",
+                      "inputs": {
+                        "from": "@coalesce(body('Existing_files')?['value'], json('[]'))",
+                        "select": "@item()?['Name']"
+                      },
+                      "runAfter": {
+                        "Existing_files": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      }
+                    },
+                    "Files_to_add": {
+                      "type": "Query",
+                      "description": "Never replaces a document that is already there: someone may have edited it.",
+                      "inputs": {
+                        "from": "@outputs('Build')?['files']",
+                        "where": "@not(contains(body('Existing_names'), item()?['name']))"
+                      },
+                      "runAfter": {
+                        "Existing_names": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Each_file": {
+                      "type": "Foreach",
+                      "foreach": "@body('Files_to_add')",
+                      "actions": {
+                        "Create_file": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "CreateFile",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('ProjectsSiteUrl')",
+                              "folderPath": "@{concat('/PortfolioDocuments/', outputs('Project_id'))}",
+                              "name": "@items('Each_file')?['name']",
+                              "body": "@base64ToBinary(items('Each_file')?['b64'])"
+                            }
+                          },
+                          "runAfter": {}
+                        },
+                        "Tag_file": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('ProjectsSiteUrl')",
+                              "parameters/method": "POST",
+                              "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{concat(uriPath(parameters('ProjectsSiteUrl')), '/PortfolioDocuments/', outputs('Project_id'), '/', encodeUriComponent(replace(items('Each_file')?['name'], '''', '''''')))}')/ListItemAllFields",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=nometadata",
+                                "Content-Type": "application/json;odata=nometadata",
+                                "X-HTTP-Method": "MERGE",
+                                "IF-MATCH": "*"
+                              },
+                              "parameters/body": {
+                                "DocumentType": "@items('Each_file')?['type']",
+                                "WorkstreamId": "@int(outputs('Workstream_id'))",
+                                "ApprovalStatus": "Draft"
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Create_file": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Note_file_failed": {
+                          "type": "AppendToArrayVariable",
+                          "inputs": {
+                            "name": "Failed",
+                            "value": "Document: @{items('Each_file')?['name']}"
+                          },
+                          "runAfter": {
+                            "Tag_file": [
+                              "Failed",
+                              "Skipped",
+                              "TimedOut"
+                            ]
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Files_to_add": [
+                          "Succeeded"
+                        ]
+                      },
+                      "runtimeConfiguration": {
+                        "concurrency": {
+                          "repetitions": 1
+                        }
+                      }
+                    },
+                    "Find_page": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "GET",
+                          "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{concat(uriPath(parameters('ProjectsSiteUrl')), '/SitePages/', outputs('Project_id'), '.aspx')}')/ListItemAllFields?$select=Id,CanvasContent1",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Each_file": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      }
+                    },
+                    "Condition_page_needed": {
+                      "type": "If",
+                      "description": "A page that already has content is left alone.",
+                      "expression": {
+                        "equals": [
+                          "@empty(body('Find_page')?['CanvasContent1'])",
+                          true
+                        ]
+                      },
+                      "actions": {
+                        "Each_view": {
+                          "type": "Foreach",
+                          "description": "Views for this project alone, shown by the lists on its page. One at a time, so ViewIds keeps the file's order.",
+                          "foreach": "@outputs('Build')?['views']",
+                          "actions": {
+                            "Get_list": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connectionName": "shared_sharepointonline",
+                                  "operationId": "HttpRequest",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                },
+                                "parameters": {
+                                  "dataset": "@parameters('ProjectsSiteUrl')",
+                                  "parameters/method": "GET",
+                                  "parameters/uri": "_api/web/lists/GetByTitle('@{items('Each_view')?['list']}')?$select=Id",
+                                  "parameters/headers": {
+                                    "Accept": "application/json;odata=nometadata",
+                                    "Content-Type": "application/json;odata=nometadata"
+                                  }
+                                }
+                              },
+                              "runAfter": {}
+                            },
+                            "Find_view": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connectionName": "shared_sharepointonline",
+                                  "operationId": "HttpRequest",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                },
+                                "parameters": {
+                                  "dataset": "@parameters('ProjectsSiteUrl')",
+                                  "parameters/method": "GET",
+                                  "parameters/uri": "_api/web/lists/GetByTitle('@{items('Each_view')?['list']}')/views?$select=Id,Title&$filter=@{encodeUriComponent(concat('Title eq ''', replace(items('Each_view')?['title'], '''', ''''''), ''''))}",
+                                  "parameters/headers": {
+                                    "Accept": "application/json;odata=nometadata",
+                                    "Content-Type": "application/json;odata=nometadata"
+                                  }
+                                }
+                              },
+                              "runAfter": {
+                                "Get_list": [
+                                  "Succeeded",
+                                  "Failed",
+                                  "Skipped",
+                                  "TimedOut"
+                                ]
+                              }
+                            },
+                            "Condition_new_view": {
+                              "type": "If",
+                              "expression": {
+                                "equals": [
+                                  "@empty(body('Find_view')?['value'])",
+                                  true
+                                ]
+                              },
+                              "actions": {
+                                "Add_view": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "host": {
+                                      "connectionName": "shared_sharepointonline",
+                                      "operationId": "HttpRequest",
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                    },
+                                    "parameters": {
+                                      "dataset": "@parameters('ProjectsSiteUrl')",
+                                      "parameters/method": "POST",
+                                      "parameters/uri": "_api/web/lists/GetByTitle('@{items('Each_view')?['list']}')/views/add",
+                                      "parameters/headers": {
+                                        "Accept": "application/json;odata=verbose",
+                                        "Content-Type": "application/json;odata=verbose"
+                                      },
+                                      "parameters/body": "@replace(items('Each_view')?['body'], '@@WSID@@', outputs('Workstream_id'))"
+                                    },
+                                    "retryPolicy": {
+                                      "type": "none"
+                                    }
+                                  },
+                                  "runAfter": {}
+                                },
+                                "Note_view_failed": {
+                                  "type": "AppendToArrayVariable",
+                                  "inputs": {
+                                    "name": "Failed",
+                                    "value": "View: @{items('Each_view')?['title']}"
+                                  },
+                                  "runAfter": {
+                                    "Add_view": [
+                                      "Failed",
+                                      "TimedOut"
+                                    ]
+                                  }
+                                }
+                              },
+                              "else": {
+                                "actions": {}
+                              },
+                              "runAfter": {
+                                "Find_view": [
+                                  "Succeeded",
+                                  "Failed",
+                                  "Skipped",
+                                  "TimedOut"
+                                ]
+                              }
+                            },
+                            "Remember_view": {
+                              "type": "AppendToArrayVariable",
+                              "inputs": {
+                                "name": "ViewIds",
+                                "value": {
+                                  "key": "@items('Each_view')?['key']",
+                                  "list": "@coalesce(body('Get_list')?['Id'], '')",
+                                  "view": "@coalesce(first(coalesce(body('Find_view')?['value'], json('[]')))?['Id'], body('Add_view')?['d']?['Id'], '')"
+                                }
+                              },
+                              "runAfter": {
+                                "Condition_new_view": [
+                                  "Succeeded",
+                                  "Failed",
+                                  "Skipped",
+                                  "TimedOut"
+                                ]
+                              }
+                            }
+                          },
+                          "runAfter": {},
+                          "runtimeConfiguration": {
+                            "concurrency": {
+                              "repetitions": 1
+                            }
+                          }
+                        },
+                        "Canvas": {
+                          "type": "Compose",
+                          "inputs": "@replace(replace(replace(replace(replace(replace(replace(outputs('Build')?['page']?['canvas'], '@@SITE@@', parameters('ProjectsSiteUrl')), concat('@@LIST:', variables('ViewIds')[0]?['key'], '@@'), variables('ViewIds')[0]?['list']), concat('@@VIEW:', variables('ViewIds')[0]?['key'], '@@'), variables('ViewIds')[0]?['view']), concat('@@LIST:', variables('ViewIds')[1]?['key'], '@@'), variables('ViewIds')[1]?['list']), concat('@@VIEW:', variables('ViewIds')[1]?['key'], '@@'), variables('ViewIds')[1]?['view']), concat('@@LIST:', variables('ViewIds')[2]?['key'], '@@'), variables('ViewIds')[2]?['list']), concat('@@VIEW:', variables('ViewIds')[2]?['key'], '@@'), variables('ViewIds')[2]?['view'])",
+                          "runAfter": {
+                            "Each_view": [
+                              "Succeeded",
+                              "Failed",
+                              "Skipped",
+                              "TimedOut"
+                            ]
+                          }
+                        },
+                        "Condition_new_page": {
+                          "type": "If",
+                          "expression": {
+                            "equals": [
+                              "@empty(body('Find_page')?['Id'])",
+                              true
+                            ]
+                          },
+                          "actions": {
+                            "Create_page": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connectionName": "shared_sharepointonline",
+                                  "operationId": "HttpRequest",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                },
+                                "parameters": {
+                                  "dataset": "@parameters('ProjectsSiteUrl')",
+                                  "parameters/method": "POST",
+                                  "parameters/uri": "_api/sitepages/pages",
+                                  "parameters/headers": {
+                                    "Accept": "application/json;odata=nometadata",
+                                    "Content-Type": "application/json;odata=nometadata"
+                                  },
+                                  "parameters/body": {
+                                    "PageLayoutType": "Article",
+                                    "Name": "@{outputs('Project_id')}.aspx",
+                                    "PromotedState": 0,
+                                    "Title": "@outputs('Build')?['page']?['title']"
+                                  }
+                                },
+                                "retryPolicy": {
+                                  "type": "none"
+                                }
+                              },
+                              "runAfter": {}
+                            }
+                          },
+                          "else": {
+                            "actions": {}
+                          },
+                          "runAfter": {
+                            "Canvas": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Page_id": {
+                          "type": "Compose",
+                          "inputs": "@{coalesce(body('Create_page')?['Id'], body('Find_page')?['Id'], '')}",
+                          "runAfter": {
+                            "Condition_new_page": [
+                              "Succeeded",
+                              "Failed",
+                              "Skipped",
+                              "TimedOut"
+                            ]
+                          }
+                        },
+                        "Check_out_page": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('ProjectsSiteUrl')",
+                              "parameters/method": "POST",
+                              "parameters/uri": "_api/sitepages/pages(@{outputs('Page_id')})/checkoutpage",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=nometadata",
+                                "Content-Type": "application/json;odata=nometadata"
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Page_id": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Save_page": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('ProjectsSiteUrl')",
+                              "parameters/method": "POST",
+                              "parameters/uri": "_api/sitepages/pages(@{outputs('Page_id')})/savepage",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=nometadata",
+                                "Content-Type": "application/json;odata=nometadata",
+                                "X-HTTP-Method": "MERGE",
+                                "IF-MATCH": "*"
+                              },
+                              "parameters/body": {
+                                "Title": "@outputs('Build')?['page']?['title']",
+                                "Description": "@outputs('Build')?['page']?['description']",
+                                "CanvasContent1": "@outputs('Canvas')",
+                                "LayoutWebpartsContent": "@coalesce(body('Check_out_page')?['LayoutWebpartsContent'], '')"
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Check_out_page": [
+                              "Succeeded",
+                              "Failed",
+                              "Skipped",
+                              "TimedOut"
+                            ]
+                          }
+                        },
+                        "Publish_page": {
+                          "type": "OpenApiConnection",
+                          "description": "Check-in type 1 publishes a major version, so everyone with access to the site can read the page.",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('ProjectsSiteUrl')",
+                              "parameters/method": "POST",
+                              "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{concat(uriPath(parameters('ProjectsSiteUrl')), '/SitePages/', outputs('Project_id'), '.aspx')}')/CheckIn(comment='Project set up',checkintype=1)",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=nometadata",
+                                "Content-Type": "application/json;odata=nometadata"
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Save_page": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "runAfter": {
+                        "Find_page": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      }
+                    },
+                    "Read_back_page": {
+                      "type": "OpenApiConnection",
+                      "description": "Success is judged on what is in the library now, not on the steps above having run.",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "GET",
+                          "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{concat(uriPath(parameters('ProjectsSiteUrl')), '/SitePages/', outputs('Project_id'), '.aspx')}')/ListItemAllFields?$select=Id,FileRef,CanvasContent1,File/Level&$expand=File",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Condition_page_needed": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      }
+                    },
+                    "Condition_page_ready": {
+                      "type": "If",
+                      "expression": {
+                        "or": [
+                          {
+                            "equals": [
+                              "@empty(body('Read_back_page')?['CanvasContent1'])",
+                              true
+                            ]
+                          },
+                          {
+                            "not": {
+                              "equals": [
+                                "@body('Read_back_page')?['File']?['Level']",
+                                1
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "actions": {
+                        "Note_page_failed": {
+                          "type": "AppendToArrayVariable",
+                          "inputs": {
+                            "name": "Failed",
+                            "value": "Project page: not published"
+                          },
+                          "runAfter": {}
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "runAfter": {
+                        "Read_back_page": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      }
+                    },
+                    "Page_url": {
+                      "type": "Compose",
+                      "inputs": "@{concat(parameters('ProjectsSiteUrl'), '/SitePages/', outputs('Project_id'), '.aspx')}",
+                      "runAfter": {
+                        "Condition_page_ready": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "People_note": {
+                      "type": "Compose",
+                      "inputs": "@{if(empty(variables('People')), '', concat(' No account was found for ', join(variables('People'), ', '), ', so their items have no owner.'))}",
+                      "runAfter": {
+                        "Page_url": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Condition_complete": {
+                      "type": "If",
+                      "expression": {
+                        "equals": [
+                          "@length(variables('Failed'))",
+                          0
+                        ]
+                      },
+                      "actions": {
+                        "Mark_ready": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('ProjectsSiteUrl')",
+                              "parameters/method": "POST",
+                              "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=nometadata",
+                                "Content-Type": "application/json;odata=nometadata",
+                                "X-HTTP-Method": "MERGE",
+                                "IF-MATCH": "*"
+                              },
+                              "parameters/body": {
+                                "BuildStatus": "Ready",
+                                "BuildNote": "The project is set up.@{outputs('People_note')}",
+                                "ProjectPage": {
+                                  "Url": "@{outputs('Page_url')}",
+                                  "Description": "@{outputs('Project_id')}"
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {}
+                        },
+                        "Email_ready": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_office365",
+                              "operationId": "SendEmailV2",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                            },
+                            "parameters": {
+                              "emailMessage/To": "@{triggerBody()?['Editor']?['Email']}",
+                              "emailMessage/Subject": "@{outputs('Project_id')} is set up in SharePoint",
+                              "emailMessage/Body": "<p><b>@{replace(replace(coalesce(outputs('Build')?['project']?['name'], ''), '&', '&amp;'), '<', '&lt;')}</b> is ready.</p><p><a href=\"@{outputs('Page_url')}\">Open the project page</a></p><p>The page links to the project's plan, registers and documents. They are now the live record, so make updates there.@{outputs('People_note')}</p>",
+                              "emailMessage/Importance": "Normal"
+                            }
+                          },
+                          "runAfter": {
+                            "Mark_ready": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Mark_incomplete": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "HttpRequest",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                              },
+                              "parameters": {
+                                "dataset": "@parameters('ProjectsSiteUrl')",
+                                "parameters/method": "POST",
+                                "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})",
+                                "parameters/headers": {
+                                  "Accept": "application/json;odata=nometadata",
+                                  "Content-Type": "application/json;odata=nometadata",
+                                  "X-HTTP-Method": "MERGE",
+                                  "IF-MATCH": "*"
+                                },
+                                "parameters/body": {
+                                  "BuildStatus": "Failed",
+                                  "BuildNote": "@{length(variables('Failed'))} items could not be created: @{take(join(variables('Failed'), '; '), 3000)}. To try again, set Build status to Submitted. Nothing is added twice.@{outputs('People_note')}"
+                                }
+                              }
+                            },
+                            "runAfter": {}
+                          },
+                          "Alert_incomplete": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_office365",
+                                "operationId": "SendEmailV2",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                              },
+                              "parameters": {
+                                "emailMessage/To": "@parameters('ProjectSupportMailboxEmail')",
+                                "emailMessage/Subject": "Project set-up incomplete: @{outputs('Project_id')}",
+                                "emailMessage/Body": "<p>These items could not be created:</p><p>@{join(variables('Failed'), '<br>')}</p><p>Fix the cause, then set Build status to Submitted on the file in Project Build Requests. Nothing is added twice.</p>",
+                                "emailMessage/Importance": "High"
+                              }
+                            },
+                            "runAfter": {
+                              "Mark_incomplete": [
+                                "Succeeded",
+                                "Failed",
+                                "Skipped",
+                                "TimedOut"
+                              ]
+                            }
+                          },
+                          "Email_incomplete": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_office365",
+                                "operationId": "SendEmailV2",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                              },
+                              "parameters": {
+                                "emailMessage/To": "@{triggerBody()?['Editor']?['Email']}",
+                                "emailMessage/Subject": "@{outputs('Project_id')} is only partly set up",
+                                "emailMessage/Body": "<p>Some items could not be created. The support team has been told and will finish it. You do not need to do anything.</p>",
+                                "emailMessage/Importance": "Normal"
+                              }
+                            },
+                            "runAfter": {
+                              "Alert_incomplete": [
+                                "Succeeded",
+                                "Failed",
+                                "Skipped",
+                                "TimedOut"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "People_note": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Mark_no_workstream": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_sharepointonline",
+                            "operationId": "HttpRequest",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                          },
+                          "parameters": {
+                            "dataset": "@parameters('ProjectsSiteUrl')",
+                            "parameters/method": "POST",
+                            "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})",
+                            "parameters/headers": {
+                              "Accept": "application/json;odata=nometadata",
+                              "Content-Type": "application/json;odata=nometadata",
+                              "X-HTTP-Method": "MERGE",
+                              "IF-MATCH": "*"
+                            },
+                            "parameters/body": {
+                              "BuildStatus": "Failed",
+                              "BuildNote": "The PMO Workstreams row could not be created, so nothing else was added. The support team has been told. To try again, set Build status to Submitted."
+                            }
+                          }
+                        },
+                        "runAfter": {}
+                      },
+                      "Alert_no_workstream": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@parameters('ProjectSupportMailboxEmail')",
+                            "emailMessage/Subject": "Project not set up: @{outputs('Project_id')}",
+                            "emailMessage/Body": "<p>The PMO Workstreams row could not be created, so nothing else was added.</p><p>Check that the flow's SharePoint connection can add items to that list, then set Build status to Submitted on the file in Project Build Requests.</p>",
+                            "emailMessage/Importance": "High"
+                          }
+                        },
+                        "runAfter": {
+                          "Mark_no_workstream": [
+                            "Succeeded",
+                            "Failed",
+                            "Skipped",
+                            "TimedOut"
+                          ]
+                        }
+                      },
+                      "Email_no_workstream": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@{triggerBody()?['Editor']?['Email']}",
+                            "emailMessage/Subject": "@{outputs('Project_id')} is not set up yet",
+                            "emailMessage/Body": "<p>Something went wrong before anything was created. The support team has been told. You do not need to do anything.</p>",
+                            "emailMessage/Importance": "Normal"
+                          }
+                        },
+                        "runAfter": {
+                          "Alert_no_workstream": [
+                            "Succeeded",
+                            "Failed",
+                            "Skipped",
+                            "TimedOut"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Workstream_id": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Condition_valid": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Claim_request": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        },
+        "Condition_switched_off": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@parameters('ProjectBuildsEnabled')",
+              false
+            ]
+          },
+          "actions": {
+            "Mark_switched_off": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('ProjectsSiteUrl')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata",
+                    "X-HTTP-Method": "MERGE",
+                    "IF-MATCH": "*"
+                  },
+                  "parameters/body": {
+                    "BuildStatus": "Failed",
+                    "BuildNote": "Project set-up is switched off. Nothing was created. Once the PMO has switched it on, set Build status to Submitted."
+                  }
+                }
+              },
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Condition_claimed": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Initialize_ViewIds": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Catch_run_failed": {
+      "type": "Scope",
+      "description": "Run-level failure alert: any error in Scope_Main that no step handled.",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat('<li><b>', item()?['name'], '</b>: ', item()?['status'], ' ', coalesce(item()?['error']?['code'], item()?['outputs']?['statusCode'], ''), ' ', coalesce(item()?['error']?['message'], ''), '</li>')"
+          },
+          "runAfter": {}
+        },
+        "Mark_run_failed": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ProjectsSiteUrl')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/lists/GetByTitle('Project Build Requests')/items(@{triggerBody()?['ID']})",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata",
+                "X-HTTP-Method": "MERGE",
+                "IF-MATCH": "*"
+              },
+              "parameters/body": {
+                "BuildStatus": "Failed",
+                "BuildNote": "Something went wrong and the project may be only partly set up. The support team has been told. To try again, set Build status to Submitted. Nothing is added twice."
+              }
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded",
+              "Failed",
+              "Skipped",
+              "TimedOut"
+            ]
+          }
+        },
+        "Alert_run_failed": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SendEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "emailMessage/To": "@parameters('ProjectSupportMailboxEmail')",
+              "emailMessage/Subject": "@{concat('Flow failed: ', workflow()?['tags']?['flowDisplayName'])}",
+              "emailMessage/Body": "<p>The flow stopped with an error it did not handle.</p><p>File: @{triggerBody()?['{FilenameWithExtension}']}<br>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>Open the run, find the failed step and fix the cause. Then set Build status to Submitted on the file in Project Build Requests. Nothing is added twice.</p>",
+              "emailMessage/Importance": "High"
+            }
+          },
+          "runAfter": {
+            "Mark_run_failed": [
+              "Succeeded",
+              "Failed",
+              "Skipped",
+              "TimedOut"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}

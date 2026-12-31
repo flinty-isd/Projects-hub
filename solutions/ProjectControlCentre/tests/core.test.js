@@ -1,8 +1,8 @@
 // node --test solutions/ProjectControlCentre/tests/core.test.js
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
-const src = ['registers', 'templates', 'core', 'files', 'documents'].map(f => fs.readFileSync(path.join(root, 'src', f + '.js'), 'utf8')).join('\n');
-const C = new Function(src + `;return {REGISTERS,REG,TYPES,TIERS,APPROACHES,GATES,DOCS,addWork,workBetween,isWork,isDate,nextRef,reschedule,floats,planOrder,settle,checkRow,checkProject,createProject,approve,health,controls,draftReport,gateState,rowsOf,finishOf,nextProjectId,changeRoute,docx,xlsx,projectSheets,ics,fullKit,backup,restore,makeDoc}`)();
+const src = ['registers', 'templates', 'core', 'files', 'documents', 'sharepoint'].map(f => fs.readFileSync(path.join(root, 'src', f + '.js'), 'utf8')).join('\n');
+const C = new Function(src + `;return {REGISTERS,REG,TYPES,TIERS,APPROACHES,GATES,DOCS,addWork,workBetween,isWork,isDate,nextRef,reschedule,floats,planOrder,settle,checkRow,checkProject,createProject,approve,health,controls,draftReport,gateState,rowsOf,finishOf,nextProjectId,changeRoute,docx,xlsx,projectSheets,ics,fullKit,backup,restore,makeDoc,pmSchema,buildFile,ukMidnight,PMO_LISTS}`)();
 const T = '2027-01-04'; // a Monday
 const base = { name: 'Gate system', objective: 'Replace the gate system', area: 'Operations', sponsor: 'S', pm: 'P', type: 'Infrastructure', approach: 'Stage-gated', tier: 'Standard', classification: 'Internal', start: T, finish: '2027-07-30', budget: 100000, contingency: 10, supplier: 'Acme & Sons <UK>' };
 const make = (o = {}) => C.createProject({ ...base, ...o }, 'PRJ-2027-001', T);
@@ -80,3 +80,41 @@ test('full kit opens in Python zip and holds every document', () => {
   const list = require('child_process').execFileSync('python3', ['-c', 'import zipfile,sys,io\nfrom xml.dom import minidom\nz=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None\nfor n in z.namelist():\n print(n)\n if n.endswith(("docx","xlsx")):\n  y=zipfile.ZipFile(io.BytesIO(z.read(n)));assert y.testzip() is None\n  [minidom.parseString(y.read(m)) for m in y.namelist()]', out]).toString().trim().split('\n');
   assert.equal(list.length, C.DOCS.length + 3);
 });
+
+/* ---------- SharePoint build file ---------- */
+const schemaOf = f => JSON.parse(fs.readFileSync(path.join(root, '..', f), 'utf8')).lists;
+const LISTS = () => Object.fromEntries([...schemaOf('EnterprisePMO/sharepoint/list-schema.json'), ...C.pmSchema()].map(l => [l.listTitle, l]));
+test('list-schema.json matches the registers', () => assert.deepEqual(schemaOf('ProjectControlCentre/sharepoint/list-schema.json'), C.pmSchema(), 'run node tools/build_schema.js'));
+test('every row in a build file fits the columns of the list it goes to', () => {
+  const lists = LISTS();
+  for (const type in C.TYPES) for (const tier of C.TIERS) {
+    const m = make({ type, tier, pmEmail: 'p@example.com' }); C.approve(m.project, m.regs, 'S', T);
+    (m.regs.raid ||= {})['R-900'] = { title: '"@@PM@@"', type: 'Risk', prob: 5, impact: 5, rag: 'Red', owner: 'P', due: '2027-06-01', status: 'Open' };
+    (m.regs.changes ||= {})['CR-001'] = { title: 'More', type: 'Scope', why: 'x', cost: 10, days: 2, status: 'Submitted' };
+    (m.regs.changes ||= {})['CR-002'] = { title: 'Less', type: 'Scope', why: 'x', cost: 10, days: 2, status: 'Approved', by: 'S', on: T };
+    (m.regs.reports ||= {})['WR-001'] = { date: T };
+    const b = JSON.parse(C.buildFile(m.project, m.regs, T, '20270104T000000Z')), refs = b.lists.flatMap(l => l.items.map(i => l.list + i.ref));
+    assert.equal(new Set(refs).size, refs.length); assert.equal(b.files.length, 15);
+    for (const { list, items } of [...b.lists, { list: 'PMO Workstreams', items: [{ body: b.workstream.body }] }]) for (const i of items) {
+      const row = JSON.parse(i.body), cols = Object.fromEntries(lists[list].fields.map(f => [f.internalName + (['Person', 'Lookup'].includes(f.type) ? 'Id' : ''), f])); cols.Title ||= { type: 'Text' };
+      for (const [k, v] of Object.entries(row)) {
+        const f = cols[k], at = `${list}.${k} = ${v}`; assert.ok(f, at); if (v === null) continue;
+        if (f.type === 'Choice') assert.ok(f.choices.includes(v), at);
+        if (f.type === 'Text') assert.ok(typeof v === 'string' && v.length <= 255, at);
+        if (f.type === 'Number') assert.equal(typeof v, 'number', at);
+        if (f.type === 'DateTime') assert.match(v, /T(00|23):00:00Z$/, at);
+        if (['Person', 'Lookup'].includes(f.type)) assert.match(v, /^@@(WS|PM|SPONSOR|SERVICE)@@$/, at);
+      }
+      for (const [k, f] of Object.entries(cols)) if (f.required && !f.default) assert.ok(row[k], `${list}.${k} is required`);
+    }
+    assert.ok(b.lists.find(l => l.list === 'Change Requests').items.length === 1, 'a decided change must not restart approval');
+    for (const v of b.views) for (const c of JSON.parse(v.body).parameters.ViewFields.results) assert.ok(c === 'LinkTitle' || lists[v.list].fields.some(f => f.internalName === c), c);
+  }
+});
+test('the project page is escaped and its tokens all resolve', () => {
+  const m = make({ name: `O'Hara <b>"dock"</b>` }), b = JSON.parse(C.buildFile(m.project, m.regs, T, 'x')), parts = JSON.parse(b.page.canvas), html = parts.map(x => x.innerHTML || '').join('');
+  assert.ok(!html.includes('<b>')); assert.deepEqual([...new Set(b.page.canvas.match(/@@[A-Z]+(:\w+)?@@/g))].sort(), ['@@LIST:actions@@', '@@LIST:plan@@', '@@LIST:raid@@', '@@SITE@@', '@@VIEW:actions@@', '@@VIEW:plan@@', '@@VIEW:raid@@']);
+  const ids = parts.filter(x => x.id).map(x => x.id); assert.equal(new Set(ids).size, ids.length); for (const i of ids) assert.match(i, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+test('dates are stored as UK midnight', () => { for (const [d, z] of [['2027-01-04', '2027-01-04T00:00:00Z'], ['2027-03-28', '2027-03-28T00:00:00Z'], ['2027-03-29', '2027-03-28T23:00:00Z'], ['2027-10-31', '2027-10-30T23:00:00Z'], ['2027-11-01', '2027-11-01T00:00:00Z']]) assert.equal(C.ukMidnight(d), z); });
+test('an email that is not one address is refused', () => assert.ok(C.checkProject({ ...base, pmEmail: 'a@b.com;c@d.com' }, []).pmEmail));

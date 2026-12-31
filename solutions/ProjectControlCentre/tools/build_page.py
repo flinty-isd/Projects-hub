@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "pages" / "Project-Control-Centre.html"
-SCRIPTS = ["registers", "templates", "core", "files", "documents", "app"]
+SCRIPTS = ["registers", "templates", "core", "files", "documents", "sharepoint", "app"]
 
 
 def read(name):

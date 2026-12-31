@@ -6,6 +6,8 @@ on:
       - "solutions/ProjectControlCentre/**"
       - "solutions/EnterprisePMO/sharepoint/list-schema.json"
       - "solutions/EnterprisePMO/solution-config.json"
+      - "solutions/ProjectsSite/skills/**"
+      - "solutions/SharePointGovernance/tools/**"
       - ".github/workflows/project-control-centre.yml"
   push:
     branches: [main]
@@ -13,6 +15,8 @@ on:
       - "solutions/ProjectControlCentre/**"
       - "solutions/EnterprisePMO/sharepoint/list-schema.json"
       - "solutions/EnterprisePMO/solution-config.json"
+      - "solutions/ProjectsSite/skills/**"
+      - "solutions/SharePointGovernance/tools/**"
   workflow_dispatch:
 
 jobs:
@@ -30,3 +34,21 @@ jobs:
         run: node --test solutions/ProjectControlCentre/tests/core.test.js
       - name: Check the built page matches src
         run: python solutions/ProjectControlCentre/tools/build_page.py --check
+      - name: Check the list schema matches the registers
+        run: node solutions/ProjectControlCentre/tools/build_schema.js --check
+      - name: Check the skill's files are up to date and package it
+        run: python solutions/ProjectControlCentre/tools/build_skill.py --check --zip dist
+      - name: Validate flow PC1
+        run: python solutions/SharePointGovernance/tools/validate_flows.py --root solutions/ProjectControlCentre
+      - name: Check no two solutions share environment variables or flow IDs
+        run: python solutions/SharePointGovernance/tools/check_solutions.py
+      - name: Run the flow and the script against a simulated site
+        run: |
+          node --test solutions/ProjectControlCentre/tests/flow.test.js
+          node --test solutions/ProjectControlCentre/tests/script.test.js
+      - name: Build the solution package and the deployment kit
+        run: python solutions/SharePointGovernance/tools/build_kit.py --root solutions/ProjectControlCentre --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProjectSetUp-and-skill
+          path: dist/*.zip

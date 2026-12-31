@@ -9,16 +9,17 @@ Three sets of lists can go on the projects site. `scripts/Provision-ProjectLists
 | `pmo` | 10 | Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries and the PMO flows' audit lists. | Enterprise PMO flows 01-05 and the Portfolio-Governance-Hub page. |
 | `controlcentre` | 6 | SP_ lists behind the Project Control Centre pages: migration register, page delivery, actions, RAID, decisions, project updates. | The four Control Centre pages (List and Quick Chart web parts) and the Control Centre Power App. |
 | `board` | 5 | Programme Status, Board Decisions, Programme RAID, Migration Waves and Programme Gates for the Project Management Control Board portal. | PortalSnapshots flow P2, which republishes the Control Board page from them. |
+| `project` | 14 | Project Build Requests and 13 shared registers (plan, budget, benefits, gates and so on) that every project on the site uses, one set of rows per project. Risks, actions, decisions and changes go in the `pmo` lists, so create that set too. | ProjectControlCentre flow PC1 and New-ProjectInSharePoint.ps1, which set up a project from a build file. |
 
 ## Overlapping lists
 
 These do the same job in different sets. Choose one per role where you can; if you create more than one, say which is the master.
 
-| Role | `pmo` | `controlcentre` | `board` |
-|---|---|---|---|
-| RAID log | Master RAID Log | SP_RAID | Programme RAID |
-| Decisions | Action and Decision Tracker | SP_Decisions | Board Decisions |
-| Actions | Action and Decision Tracker | SP_Actions | - |
+| Role | `pmo` | `controlcentre` | `board` | `project` |
+|---|---|---|---|---|
+| RAID log | Master RAID Log | SP_RAID | Programme RAID | - |
+| Decisions | Action and Decision Tracker | SP_Decisions | Board Decisions | - |
+| Actions | Action and Decision Tracker | SP_Actions | - | - |
 
 ## `pmo`: Enterprise PMO hub
 
@@ -72,6 +73,7 @@ Risks, assumptions, issues and dependencies for every workstream. Items flagged 
 | Last date push (`LastPushNote`) | multi-line text |  | Written by a flow; hidden from forms. Written by the churn tracker flow: old date, new date, days moved, who and when. |
 | Tracked date (flow) (`TrackedDueDate`) | text |  | Written by a flow; hidden from forms. Flow-only. The TargetResolutionDate value the churn tracker last saw, as raw text ('none' when empty). The trigger condition compares it with TargetResolutionDate, which stops the flow re-triggering on its own update. Leave blank when loading. |
 | Tracked status (flow) (`TrackedStatus`) | text |  | Written by a flow; hidden from forms. Flow-only. The Status the churn tracker last saw. Leave blank when loading. |
+| Project reference (`ProjectRef`) | text |  | Written by a flow; hidden from forms. Written when a project is set up from the Project Control Centre: project ID and item reference, e.g. PRJ-2027-001 R-002. Matches the references in the project's documents and stops a repeat run adding the item twice. Empty for other items. |
 
 ### Action and Decision Tracker
 
@@ -93,6 +95,7 @@ Actions and decisions from governance forums. Decisions Required by the Executiv
 | Last date push (`LastPushNote`) | multi-line text |  | Written by a flow; hidden from forms. Written by the churn tracker flow: old date, new date, days moved, who and when. |
 | Tracked date (flow) (`TrackedDueDate`) | text |  | Written by a flow; hidden from forms. Flow-only. The DueDate value the churn tracker last saw, as raw text ('none' when empty). The trigger condition compares it with DueDate, which stops the flow re-triggering on its own update. Leave blank when loading. |
 | Tracked status (flow) (`TrackedStatus`) | text |  | Written by a flow; hidden from forms. Flow-only. The Status the churn tracker last saw. Leave blank when loading. |
+| Project reference (`ProjectRef`) | text |  | Written by a flow; hidden from forms. Written when a project is set up from the Project Control Centre: project ID and item reference, e.g. PRJ-2027-001 R-002. Matches the references in the project's documents and stops a repeat run adding the item twice. Empty for other items. |
 
 ### Change Requests
 
@@ -115,6 +118,7 @@ Baseline change control: scope, budget or timeline variance requests. Target of 
 | Decided by (`DecidedBy`) | text |  | Written by a flow; hidden from forms. |
 | Decision date (`DecisionDate`) | date/time |  | Written by a flow; hidden from forms. |
 | Decision note (`DecisionNote`) | multi-line text |  | Written by a flow; hidden from forms. Written by flow 04: approvers' comments at each stage. |
+| Project reference (`ProjectRef`) | text |  | Written by a flow; hidden from forms. Written when a project is set up from the Project Control Centre: project ID and item reference, e.g. PRJ-2027-001 R-002. Matches the references in the project's documents and stops a repeat run adding the item twice. Empty for other items. |
 
 ### PMO Governance Calendar
 
@@ -407,3 +411,232 @@ Residual run plan and road-to-completion gates. Title is the gate title. Flow P2
 | Exit criteria (`Criteria`) | multi-line text |  |  |
 | Gate type (`GateType`) | choice | yes | Hard Gate, Decision Gate, Go-Live, Closure, BAU Review |
 | Sort order (`SortOrder`) | number |  |  |
+
+## `project`: Project set-up lists
+
+Project Build Requests and 13 shared registers (plan, budget, benefits, gates and so on) that every project on the site uses, one set of rows per project. Risks, actions, decisions and changes go in the `pmo` lists, so create that set too.
+
+**Used by:** ProjectControlCentre flow PC1 and New-ProjectInSharePoint.ps1, which set up a project from a build file.
+
+**After creating the lists:**
+
+- Create the `pmo` set on the same site if it isn't there: a project needs both.
+- Import the ProjectSetUp solution and set ProjectsSiteUrl to this site (ProjectControlCentre/DEPLOY-AND-TEST.md).
+
+### Project Build Requests
+
+Upload a build file from the Project Control Centre here to ask for a project to be set up on this site.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Build status (`BuildStatus`) | choice |  | Submitted, Waiting for approval, Building, Ready, Declined, Not valid, Failed |
+| Project ID (`ProjectID`) | text |  | Written by a flow; hidden from forms. |
+| Build note (`BuildNote`) | multi-line text |  | Written by a flow; hidden from forms. What happened, and what to do next. |
+| Project page (`ProjectPage`) | link |  | Written by a flow; hidden from forms. |
+
+### Project Plan
+
+Tasks, milestones and gates. Dates are working days, Monday to Friday; bank holidays are not excluded.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Item (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Phase (`PmPhase`) | text |  |  |
+| Type (`PmKind`) | choice |  | Task, Milestone, Gate |
+| Owner (`PmOwner`) | text |  |  |
+| Start (`PmStart`) | date/time |  |  |
+| Finish (`PmEnd`) | date/time |  |  |
+| Depends on (`PmDeps`) | text |  | References separated by commas, such as T-003, T-004 |
+| % complete (`PmPct`) | number |  |  |
+| Status (`PmStatus`) | choice |  | Not started, In progress, Complete |
+| Baseline start (`PmBaseStart`) | date/time |  |  |
+| Baseline finish (`PmBaseEnd`) | date/time |  |  |
+| Notes (`PmNotes`) | multi-line text |  |  |
+
+### Project Budget
+
+Forecast at completion is spend to date plus cost to finish. The first split is a starting point: replace it with quotes.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Cost line (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Category (`PmCat`) | choice |  | People, Supplier, Software, Hardware, Training, Contingency, Other |
+| Budget (`PmBase`) | number |  |  |
+| Spent to date (`PmActual`) | number |  |  |
+| Cost to finish (`PmTogo`) | number |  |  |
+| Forecast (`PmFac`) | number |  |  |
+| Owner (`PmOwner`) | text |  |  |
+| Notes (`PmNotes`) | multi-line text |  |  |
+
+### Project Benefits
+
+What the organisation gets, how it is measured and who confirms it after the project closes.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Benefit (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Measure (`PmMeasure`) | text |  |  |
+| Today (`PmBase`) | text |  |  |
+| Target (`PmTarget`) | text |  |  |
+| Achieved (`PmActual`) | text |  |  |
+| Benefit owner (`PmOwner`) | text |  |  |
+| Review date (`PmDue`) | date/time |  |  |
+| Status (`PmStatus`) | choice |  | Planned, On track, At risk, Realised, Not realised |
+
+### Project Suppliers
+
+Contracts, deliverables and dates owed by third parties.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Supplier (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Deliverable (`PmDeliv`) | text |  |  |
+| Contract / PO (`PmContract`) | text |  |  |
+| Value (`PmValue`) | number |  |  |
+| Contact (`PmContact`) | text |  |  |
+| Contract owner (`PmOwner`) | text |  |  |
+| Due date (`PmDue`) | date/time |  |  |
+| Status (`PmStatus`) | choice |  | Not contracted, Contracted, Delivered, Accepted |
+| Notes (`PmNotes`) | multi-line text |  |  |
+
+### Project Stakeholders
+
+Who is affected, how much influence they have and how you will keep them on board.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Name or group (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Role (`PmRole`) | text |  |  |
+| Influence (`PmInfluence`) | choice |  | High, Medium, Low |
+| Interest (`PmInterest`) | choice |  | High, Medium, Low |
+| Current position (`PmStance`) | choice |  | Champion, Supportive, Neutral, Resistant, Not yet known |
+| What they need from us (`PmNeed`) | multi-line text |  |  |
+| Relationship owner (`PmOwner`) | text |  |  |
+
+### Project Communications
+
+Who hears what, how and how often.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Message (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Audience (`PmAudience`) | text |  |  |
+| Channel (`PmChannel`) | text |  |  |
+| Frequency (`PmFreq`) | choice |  | Once, Weekly, Fortnightly, Monthly, At each gate |
+| Owner (`PmOwner`) | text |  |  |
+| Next due (`PmDue`) | date/time |  |  |
+| Status (`PmStatus`) | choice |  | Planned, Active, Done |
+
+### Project RACI
+
+One accountable person for each deliverable.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Deliverable (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Responsible (`PmR`) | text |  |  |
+| Accountable (`PmA`) | text |  |  |
+| Consulted (`PmC`) | text |  |  |
+| Informed (`PmI`) | text |  |  |
+
+### Project Resources
+
+Who is on the team, when and for how much of their time.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Role (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Name (`PmOwner`) | text |  |  |
+| Allocation % (`PmAlloc`) | number |  |  |
+| From (`PmStart`) | date/time |  |  |
+| To (`PmEnd`) | date/time |  |  |
+| Status (`PmStatus`) | choice |  | Requested, Confirmed, Released |
+
+### Project Requirements
+
+What must be true for the result to be accepted, and the evidence that it is.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Requirement (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Priority (`PmPri`) | choice |  | Must, Should, Could, Won't this time |
+| Acceptance test (`PmTest`) | multi-line text |  |  |
+| Accepted by (`PmOwner`) | text |  |  |
+| Status (`PmStatus`) | choice |  | Agreed, Built, Passed, Failed, Accepted |
+| Evidence (`PmEvidence`) | text |  |  |
+
+### Project Gates
+
+A gate is ready when every criterion is met or not applicable.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Criterion (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Gate (`PmGate`) | choice |  | G0 Start approved, G1 Plan approved, G2 Ready to test, G3 Ready to go live, G4 Project closed |
+| Owner (`PmOwner`) | text |  |  |
+| Evidence (`PmEvidence`) | text |  | Document name or link |
+| Status (`PmStatus`) | choice |  | Open, Met, Not applicable |
+
+### Project Handover
+
+What the service owner must have before the project team leaves.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Handover item (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Owner (`PmOwner`) | text |  |  |
+| Due date (`PmDue`) | date/time |  |  |
+| Evidence (`PmEvidence`) | text |  |  |
+| Status (`PmStatus`) | choice |  | Open, Ready, Accepted, Not applicable |
+
+### Project Lessons
+
+Record lessons as they happen, not at the end.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Lesson (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Type (`PmKind`) | choice |  | Went well, Do differently |
+| What happened (`PmCause`) | multi-line text |  |  |
+| Advice for the next project (`PmAdvice`) | multi-line text |  |  |
+| Raised by (`PmOwner`) | text |  |  |
+
+### Project Weekly Reports
+
+A new report is drafted from the registers. Check it, correct it, save it.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Report (`Title`) | built-in Title, renamed | yes |  |
+| Project ID (`ProjectID`) | text | yes | The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001. |
+| Project reference (`ProjectRef`) | text |  | Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice. |
+| Report date (`PmDate`) | date/time |  |  |
+| Overall RAG (`PmRag`) | choice |  | Red, Amber, Green |
+| Summary (`PmTitle`) | multi-line text |  |  |
+| Done this week (`PmDone`) | multi-line text |  |  |
+| Next two weeks (`PmNext`) | multi-line text |  |  |
+| Help or decisions needed (`PmNeeds`) | multi-line text |  |  |

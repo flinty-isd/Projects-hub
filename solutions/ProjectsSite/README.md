@@ -4,7 +4,7 @@ A Claude skill, **hpuk-projects-site-lists**, that creates the HPUK project list
 SharePoint projects site (for example `/sites/hpuk-pof-projects`).
 
 The lists come from the repository's own schemas, so the flows, pages and Power App built on
-them work against the columns they expect. There are three sets, and each run can create any
+them work against the columns they expect. There are four sets, and each run can create any
 combination:
 
 | Set | Lists | Source |
@@ -12,8 +12,9 @@ combination:
 | `pmo` | 10: Enterprise PMO hub | `EnterprisePMO/sharepoint/list-schema.json` |
 | `controlcentre` | 6: Project Control Centre (`SP_MigrationRegister` is checked only) | `SharePointControlCentre/sharepoint/list-schema.json` |
 | `board` | 5: Control Board lists for portal flow P2 | `PortalSnapshots/sharepoint/list-schema.json` (lists on the Control Board site only) |
+| `project` | 14: shared project registers and the build request library | `ProjectControlCentre/sharepoint/list-schema.json` |
 
-The sets overlap. Each has a RAID log and a decisions list, so the skill asks which list is the
+The first three sets overlap. Each has a RAID log and a decisions list, so the skill asks which list is the
 master before it creates more than one set on a site.
 
 ## Layout
@@ -24,7 +25,7 @@ ProjectsSite/
 │   ├── SKILL.md                        how Claude runs it: confirm, plan, dry run, yes, run, report
 │   ├── scripts/plan_lists.py           offline plan and schema check (no SharePoint connection)
 │   ├── scripts/Provision-ProjectLists.ps1  creates lists and missing columns; -PlanOnly changes nothing
-│   ├── schemas/                        generated: pmo.json, controlcentre.json, board.json, catalogue.json
+│   ├── schemas/                        generated: pmo.json, controlcentre.json, board.json, project.json, catalogue.json
 │   └── references/list-sets.md         generated: every list and column, and what uses it
 └── tools/build_skill.py                regenerates schemas/ and references/; --check for CI; --zip to package
 ```
@@ -53,6 +54,8 @@ python scripts/plan_lists.py --sets pmo,board
 ./scripts/Provision-ProjectLists.ps1 -SiteUrl https://hutchisonports.sharepoint.com/sites/hpuk-pof-projects -Sets pmo,board -ClientId <pnp-app-id> -Interactive
 ```
 
+To set up a project once the lists exist, use [hpuk-project-builder](../ProjectControlCentre/README.md).
+
 ## Behaviour
 
 - **Safe to re-run.** The script creates missing lists and adds missing columns only. It never
@@ -78,5 +81,4 @@ python solutions/ProjectsSite/skills/hpuk-projects-site-lists/scripts/plan_lists
 
 CI (`.github/workflows/projects-site-skill.yml`) fails if the skill's copies are out of date or
 a schema uses something the script can't create. **Not yet run against a tenant.** The offline
-plan has been run against all three sets. The PowerShell script hasn't been run or parsed here,
-because no PowerShell was available. Use `-PlanOnly` on a test site first.
+plan has been run against all four sets. Use `-PlanOnly` on a test site first.

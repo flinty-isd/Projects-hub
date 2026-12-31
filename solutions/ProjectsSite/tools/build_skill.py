@@ -59,6 +59,17 @@ SETS = {
             "Add one Programme Status row before P2's first run.",
         ],
     },
+    "project": {
+        "title": "Project set-up lists",
+        "solution": "ProjectControlCentre",
+        "filter": None,
+        "purpose": "Project Build Requests and 13 shared registers (plan, budget, benefits, gates and so on) that every project on the site uses, one set of rows per project. Risks, actions, decisions and changes go in the `pmo` lists, so create that set too.",
+        "usedBy": "ProjectControlCentre flow PC1 and New-ProjectInSharePoint.ps1, which set up a project from a build file.",
+        "next": [
+            "Create the `pmo` set on the same site if it isn't there: a project needs both.",
+            "Import the ProjectSetUp solution and set ProjectsSiteUrl to this site (ProjectControlCentre/DEPLOY-AND-TEST.md).",
+        ],
+    },
 }
 
 # Lists that do the same job in different sets. Creating more than one per group on one site

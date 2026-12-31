@@ -269,6 +269,15 @@
           "flowManaged": true,
           "hidden": true,
           "notes": "Flow-only. The Status the churn tracker last saw. Leave blank when loading."
+        },
+        {
+          "internalName": "ProjectRef",
+          "displayName": "Project reference",
+          "type": "Text",
+          "required": false,
+          "indexed": true,
+          "flowManaged": true,
+          "notes": "Written when a project is set up from the Project Control Centre: project ID and item reference, e.g. PRJ-2027-001 R-002. Matches the references in the project's documents and stops a repeat run adding the item twice. Empty for other items."
         }
       ]
     },
@@ -408,6 +417,15 @@
           "flowManaged": true,
           "hidden": true,
           "notes": "Flow-only. The Status the churn tracker last saw. Leave blank when loading."
+        },
+        {
+          "internalName": "ProjectRef",
+          "displayName": "Project reference",
+          "type": "Text",
+          "required": false,
+          "indexed": true,
+          "flowManaged": true,
+          "notes": "Written when a project is set up from the Project Control Centre: project ID and item reference, e.g. PRJ-2027-001 R-002. Matches the references in the project's documents and stops a repeat run adding the item twice. Empty for other items."
         }
       ]
     },
@@ -539,6 +557,15 @@
           "required": false,
           "flowManaged": true,
           "notes": "Written by flow 04: approvers' comments at each stage."
+        },
+        {
+          "internalName": "ProjectRef",
+          "displayName": "Project reference",
+          "type": "Text",
+          "required": false,
+          "indexed": true,
+          "flowManaged": true,
+          "notes": "Written when a project is set up from the Project Control Centre: project ID and item reference, e.g. PRJ-2027-001 R-002. Matches the references in the project's documents and stops a repeat run adding the item twice. Empty for other items."
         }
       ]
     },

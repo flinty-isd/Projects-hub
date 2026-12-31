@@ -129,6 +129,7 @@ function checkProject(o, projects) {
   if (!isDate(o.finish)) bad.finish = 'Choose a target finish'; else if (isDate(o.start) && o.finish <= o.start) bad.finish = 'Finish must be after the start';
   if (o.budget === '' || !(+o.budget >= 0)) bad.budget = 'Enter a budget, or 0 if there is none';
   if (!(+o.contingency >= 0 && +o.contingency <= 50)) bad.contingency = 'Enter 0 to 50';
+  for (const k of ['sponsorEmail', 'pmEmail', 'serviceEmail']) if (o[k] && !isEmail(o[k])) bad[k] = 'Enter one work email address';
   const dup = o.name && sameProject(projects, o.name); if (dup) bad.name = `${dup.id} already has this name`;
   return bad;
 }
@@ -195,7 +196,7 @@ function createProject(o, id, today) {
     handover: map('handover', HANDOVER.slice(0, full ? 6 : 4).map((title, i) => ({ title, owner: i === 1 ? o.sponsor : o.pm, due: fin }))),
     lessons: {}, reports: {},
   };
-  const project = { id, name: o.name.trim(), objective: o.objective, why: o.why || '', scopeIn: o.scopeIn || '', scopeOut: o.scopeOut || '', area: o.area, sponsor: o.sponsor, pm: o.pm, users: o.users || '', service: o.service || '', supplier: o.supplier || '',
+  const project = { id, name: o.name.trim(), objective: o.objective, why: o.why || '', scopeIn: o.scopeIn || '', scopeOut: o.scopeOut || '', area: o.area, sponsor: o.sponsor, pm: o.pm, users: o.users || '', service: o.service || '', supplier: o.supplier || '', sponsorEmail: o.sponsorEmail || '', pmEmail: o.pmEmail || '', serviceEmail: o.serviceEmail || '',
     type: o.type, approach: o.approach, tier: o.tier, classification: o.classification, start: toWork(o.start), target: o.finish, budget: pot, benefit: o.benefit || '', measure: o.measure || '',
     status: 'Set-up', approvedBy: '', approvedOn: '', created: today, template: '1.0', on: Object.fromEntries(REGISTERS.map(r => [r.k, r.min <= TIERS.indexOf(o.tier)])) };
   if (o.supplier) project.on.suppliers = true;

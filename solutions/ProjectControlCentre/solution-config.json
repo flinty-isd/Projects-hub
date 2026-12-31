@@ -1,0 +1,48 @@
+{
+  "$comment": "Settings for SharePointGovernance/tools/build_solution.py --root solutions/ProjectControlCentre. Bump 'version' for every release you import.",
+  "uniqueName": "ProjectSetUp",
+  "displayName": "HPUK Project Set-up",
+  "description": "Sets up an approved project on the projects site: lists rows, documents and a page, from one build file.",
+  "version": "1.0.0.0",
+  "kitInclude": [
+    "README.md",
+    "DEPLOY-AND-TEST.md",
+    "solution-config.json",
+    "powerautomate",
+    "provisioning",
+    "sharepoint",
+    "pages",
+    "skills"
+  ],
+  "publisher": {
+    "uniqueName": "HPUKIT",
+    "displayName": "HPUK IT",
+    "prefix": "spg",
+    "optionValuePrefix": 46310
+  },
+  "environmentVariables": {
+    "ProjectsSiteUrl": {
+      "displayName": "Projects site URL",
+      "description": "Full URL of the projects site that holds the PMO lists, the project lists and the project pages. No trailing slash."
+    },
+    "ProjectBuildsEnabled": {
+      "displayName": "Project set-up enabled",
+      "description": "Master switch for flow PC1. No (the default) means an uploaded build file creates nothing.",
+      "default": false
+    },
+    "ProjectBuildApproverEmails": {
+      "displayName": "Project set-up approvers",
+      "description": "Semicolon-separated addresses that approve new projects (first to respond decides): the Lead Governance Specialist and a deputy."
+    },
+    "ProjectSupportMailboxEmail": {
+      "displayName": "Project set-up support mailbox",
+      "description": "Shared mailbox that gets failure alerts. Never a person's own address."
+    }
+  },
+  "connectionReferenceTag": "projects",
+  "connectionReferences": {
+    "shared_sharepointonline": "SharePoint (Project set-up)",
+    "shared_office365": "Office 365 Outlook (Project set-up)",
+    "shared_approvals": "Approvals (Project set-up)"
+  }
+}

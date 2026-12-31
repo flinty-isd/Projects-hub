@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Creates the HPUK project lists on a SharePoint site: the Enterprise PMO hub, the Project
-    Control Centre and the Control Board lists, or any combination.
+    Control Centre, the Control Board lists and the project set-up lists, or any combination.
 
 .DESCRIPTION
     Reads ../schemas/catalogue.json and the schema of each set you choose, then for each list:
@@ -20,7 +20,7 @@
 .PARAMETER SiteUrl
     The projects site, e.g. https://hutchisonports.sharepoint.com/sites/hpuk-pof-projects
 .PARAMETER Sets
-    pmo, controlcentre, board, or all. Several allowed: -Sets pmo,board
+    pmo, controlcentre, board, project, or all. Several allowed: -Sets pmo,board
 
 .NOTES
     Requires PnP.PowerShell 2.x and an account with Site Owner (or higher) on the site, or an app
@@ -32,7 +32,7 @@
 #>
 param(
     [Parameter(Mandatory)] [string] $SiteUrl,
-    [Parameter(Mandatory)] [ValidateSet('pmo', 'controlcentre', 'board', 'all')] [string[]] $Sets,
+    [Parameter(Mandatory)] [ValidateSet('pmo', 'controlcentre', 'board', 'project', 'all')] [string[]] $Sets,
     [string] $ClientId,
     [string] $Tenant,
     [string] $Thumbprint,

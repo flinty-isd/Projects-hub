@@ -94,6 +94,7 @@ Power Automate flows read them by internal name:
 - Last date push (internal name LastPushNote): multiple lines of plain text; hidden from the new and edit forms (a flow writes it)
 - Tracked date (flow) (internal name TrackedDueDate): single line of text; hidden from the new and edit forms (a flow writes it)
 - Tracked status (flow) (internal name TrackedStatus): single line of text; hidden from the new and edit forms (a flow writes it)
+- Project reference (internal name ProjectRef): single line of text; hidden from the new and edit forms (a flow writes it)
 Turn on version history. Don't add any other columns.
 ```
 
@@ -120,6 +121,7 @@ Power Automate flows read them by internal name:
 - Last date push (internal name LastPushNote): multiple lines of plain text; hidden from the new and edit forms (a flow writes it)
 - Tracked date (flow) (internal name TrackedDueDate): single line of text; hidden from the new and edit forms (a flow writes it)
 - Tracked status (flow) (internal name TrackedStatus): single line of text; hidden from the new and edit forms (a flow writes it)
+- Project reference (internal name ProjectRef): single line of text; hidden from the new and edit forms (a flow writes it)
 Turn on version history. Don't add any other columns.
 ```
 
@@ -147,6 +149,7 @@ Power Automate flows read them by internal name:
 - Decided by (internal name DecidedBy): single line of text; hidden from the new and edit forms (a flow writes it)
 - Decision date (internal name DecisionDate): date and time; hidden from the new and edit forms (a flow writes it)
 - Decision note (internal name DecisionNote): multiple lines of plain text; hidden from the new and edit forms (a flow writes it)
+- Project reference (internal name ProjectRef): single line of text; hidden from the new and edit forms (a flow writes it)
 Turn on version history. Don't add any other columns.
 ```
 
