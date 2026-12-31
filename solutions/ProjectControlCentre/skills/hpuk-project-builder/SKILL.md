@@ -22,7 +22,7 @@ Never write list items, pages or documents by hand in place of the scripts.
 You need: project name, what it will achieve, business area, sponsor, project manager, type, start,
 target finish and budget. Read what the person has already given you first, including attached
 documents, and ask once for whatever is missing. Work emails for the sponsor, project manager and
-service owner let SharePoint assign items to them.
+service owner let SharePoint assign items to them and ask them to sign documents.
 
 Suggest the type, approach (Stage-gated, Hybrid, Iterative) and tier (Light, Standard, Complex)
 yourself and say why in a line. Never invent a name, date, budget or email. Budget can be 0 if it is
@@ -87,7 +87,10 @@ project ready if it ends with `Ready:` and the page link. Give the link, then th
 
 1. Open the page and check the plan, risks and owners.
 2. Replace the starter text in the PID and business case, and get the sponsor's approval.
-3. Keep the lists up to date from now on. They are the live record, not the files.
+3. To get a document signed off, close it and set its *Sign-off status* to *Ready for sign-off* in
+   the document library. The PMO's sign-off flow asks each person in turn. It needs the sponsor and
+   service owner named on the project, so get their emails in step 1.
+4. Keep the lists up to date from now on. They are the live record, not the files.
 
 If something is missing, fix the cause and run the same command again. It only adds what is not
 there yet.

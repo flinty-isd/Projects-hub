@@ -2,8 +2,8 @@
   "$comment": "Settings for SharePointGovernance/tools/build_solution.py --root solutions/EnterprisePMO. Bump 'version' for every release you import.",
   "uniqueName": "EnterprisePMO",
   "displayName": "Enterprise PMO Governance Hub",
-  "description": "Daily executive overdue digest, weekly predictive early warning, RAID / action date churn tracking, change request approval and risk escalation requests for the Enterprise PMO hub site.",
-  "version": "1.2.1.0",
+  "description": "Daily executive overdue digest, weekly predictive early warning, RAID / action date churn tracking, change request approval, risk escalation requests and document sign-off for the Enterprise PMO hub site.",
+  "version": "1.3.0.0",
   "kitInclude": [
     "README.md",
     "DEPLOY-AND-TEST.md",
@@ -128,6 +128,16 @@
       "displayName": "Escalation Teams alerts enabled",
       "description": "Lets flow 05 post an approved escalation to the Steering Committee channel straight away. No (the default) still runs the approval and flags the item; it just posts nothing.",
       "default": false
+    },
+    "SignOffEnabled": {
+      "displayName": "Document sign-off enabled",
+      "description": "Master switch for flow 06. No (the default) means setting a document to Ready for sign-off only leaves a note that it is switched off.",
+      "default": false
+    },
+    "SignOffReminderDays": {
+      "displayName": "Document sign-off reminder days",
+      "description": "Days before a signatory who has not answered gets a reminder. A second goes out after the same number of days again. Each signatory has 14 days, so keep this at 6 or less.",
+      "default": 3
     }
   },
   "connectionReferenceTag": "pmo",

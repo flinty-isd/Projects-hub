@@ -227,4 +227,5 @@ Write-Output '  2. Power BI web part: pick the PMO Enterprise Analytics report (
 Write-Output '  3. Commentary: replace the [bracketed] placeholders with this period''s commentary.'
 Write-Output "  4. People web part: check the contacts ($($dash.page.people.roles -join '; ')) and add each role as the person's description."
 Write-Output '  5. Check each list panel shows its view; if one shows All Items, pick the view in the web part settings. Republish.'
+Write-Output '  Also, for document sign-off: run Add-SignOffRules.ps1, and add any missing choices to an existing Document type column (DEPLOY-AND-TEST.md).'
 Write-Output '  6. Make the page the site home page (Pages library > ... > Make homepage) or add it to the navigation.'

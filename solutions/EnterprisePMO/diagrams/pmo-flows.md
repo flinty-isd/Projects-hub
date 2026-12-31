@@ -137,3 +137,19 @@ flowchart TD
   H --> J
   I --> J
 ```
+
+## 06 to 08 Document sign-off
+
+```mermaid
+flowchart TD
+  A["Sign-off status = Ready for sign-off"] --> B{"Rule and people found?"}
+  B -- No --> X["Not complete, project manager told what is missing"]
+  B -- Yes --> C["Log: one row per signature, first row To ask"]
+  C --> D{"07: approval (14 days, two reminders)"}
+  D -- "Approve, more to ask" --> E["Next row To ask"]
+  E --> D
+  D -- "Reject, no answer or document changed" --> F["Other rows cancelled, document back to Draft,<br/>project manager emailed"]
+  D -- "Approve, last one, version unchanged" --> G["Document Approved, version recorded"]
+  G --> H{"08: saved again with a new version?"}
+  H -- Yes --> I["Back to Draft, needs signing again"]
+```

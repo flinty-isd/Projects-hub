@@ -1,0 +1,1092 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "PMO 07 - Ask for a document signature",
+  "description": "Starts when a Document Sign-off Log row is set to To ask. Asks that person to approve the document, reminds them, and records the answer. If they approve, it sets the next row to To ask, or marks the document Approved after the last one. If they reject, do not answer in 14 days, or the document changed, it stops the sign-off and tells the project manager. One run per signature, so a long chain never reaches the 30-day limit on a run.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    },
+    "shared_office365": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    "shared_approvals": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "PMOSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/EnterprisePMO"
+    },
+    "PMOOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{pmo-shared-mailbox}@{domain}"
+    },
+    "PMOSupportMailboxEmail": {
+      "type": "String",
+      "defaultValue": ""
+    },
+    "SignOffReminderDays": {
+      "type": "Int",
+      "defaultValue": 3
+    }
+  },
+  "triggers": {
+    "When_a_signature_is_due": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetOnUpdatedItems",
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+        },
+        "parameters": {
+          "dataset": "@parameters('PMOSiteUrl')",
+          "table": "Document Sign-off Log"
+        }
+      },
+      "recurrence": {
+        "frequency": "Minute",
+        "interval": 1
+      },
+      "splitOn": "@triggerOutputs()?['body/value']",
+      "conditions": [
+        {
+          "expression": "@equals(triggerBody()?['Status']?['Value'], 'To ask')"
+        }
+      ]
+    }
+  },
+  "actions": {
+    "Initialize_Outcome": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Outcome",
+            "type": "string",
+            "value": ""
+          }
+        ]
+      },
+      "runAfter": {}
+    },
+    "Initialize_DocResult": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "DocResult",
+            "type": "string",
+            "value": ""
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_Outcome": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Get_row": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('PMOSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items(@{triggerBody()?['ID']})",
+              "parameters/headers": {
+                "Accept": "application/json;odata=verbose",
+                "Content-Type": "application/json;odata=verbose"
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Claim_row": {
+          "type": "OpenApiConnection",
+          "description": "Only one run can ask.",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('PMOSiteUrl')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items(@{triggerBody()?['ID']})",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata",
+                "X-HTTP-Method": "MERGE",
+                "IF-MATCH": "@{if(equals(body('Get_row')?['d']?['Status'], 'To ask'), body('Get_row')?['d']?['__metadata']?['etag'], '\"not-to-ask\"')}"
+              },
+              "parameters/body": {
+                "Status": "Asked",
+                "AskedOn": "@{utcNow()}",
+                "AskRunId": "@{workflow()?['run']?['name']}"
+              }
+            },
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {
+            "Get_row": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Condition_claimed": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@actions('Claim_row')?['status']",
+              "Succeeded"
+            ]
+          },
+          "actions": {
+            "Request_rows": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('PMOSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items?$select=StepNumber,SignatoryRole,Status,AnsweredBy&$orderby=StepNumber&$top=100&$filter=RequestRef eq '@{triggerBody()?['RequestRef']}'",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                }
+              },
+              "runAfter": {}
+            },
+            "Rows_approved": {
+              "type": "Query",
+              "inputs": {
+                "from": "@body('Request_rows')?['value']",
+                "where": "@equals(item()?['Status'], 'Approved')"
+              },
+              "runAfter": {
+                "Request_rows": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Earlier_signatures": {
+              "type": "Select",
+              "inputs": {
+                "from": "@body('Rows_approved')",
+                "select": "@concat('- ', item()?['SignatoryRole'], ': ', item()?['AnsweredBy'])"
+              },
+              "runAfter": {
+                "Rows_approved": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Document_before": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('PMOSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Portfolio Document Repository')/items(@{int(triggerBody()?['DocumentId'])})?$select=Id,SignOffStatus,SignOffRef,ApprovalStatus,DocumentType,WorkstreamId,FileRef,FileLeafRef,File/UIVersionLabel&$expand=File",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=verbose",
+                    "Content-Type": "application/json;odata=verbose"
+                  }
+                }
+              },
+              "runAfter": {
+                "Earlier_signatures": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_unchanged": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@body('Document_before')?['d']?['File']?['UIVersionLabel']",
+                  "@triggerBody()?['DocumentVersion']"
+                ]
+              },
+              "actions": {
+                "Approval": {
+                  "type": "OpenApiConnection",
+                  "description": "Asks in Teams and by email. Cannot be passed to somebody else, so the log shows who was meant to sign.",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_approvals",
+                      "operationId": "StartAndWaitForAnApproval",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+                    },
+                    "parameters": {
+                      "approvalType": "Basic",
+                      "WebhookApprovalCreationInput/title": "@{concat('Sign off: ', replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), ''), ' (', triggerBody()?['SignatoryRole'], ')')}",
+                      "WebhookApprovalCreationInput/assignedTo": "@triggerBody()?['AskedEmails']",
+                      "WebhookApprovalCreationInput/details": "@{concat('Please read the document, then approve or reject it as ', triggerBody()?['SignatoryRole'], '.', decodeUriComponent('%0A%0A'), 'Document: ', replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), ''), ' (', triggerBody()?['DocumentType'], ')', decodeUriComponent('%0A%0A'), 'Project: ', coalesce(triggerBody()?['Workstream']?['Value'], '-'), decodeUriComponent('%0A%0A'), 'Version: ', triggerBody()?['DocumentVersion'], decodeUriComponent('%0A%0A'), 'Signature ', string(int(triggerBody()?['StepNumber'])), ' of ', string(length(body('Request_rows')?['value'])), decodeUriComponent('%0A%0A'), if(empty(body('Earlier_signatures')), 'You are the first to sign.', concat('Already approved by:', decodeUriComponent('%0A%0A'), join(body('Earlier_signatures'), decodeUriComponent('%0A%0A')))), decodeUriComponent('%0A%0A'), 'If you reject it, say what needs to change. Please do not edit the document: that cancels the sign-off. You have 14 days.')}",
+                      "WebhookApprovalCreationInput/itemLink": "@{triggerBody()?['DocumentLink']}",
+                      "WebhookApprovalCreationInput/itemLinkDescription": "Open the document",
+                      "WebhookApprovalCreationInput/enableNotifications": true,
+                      "WebhookApprovalCreationInput/enableReassignment": false
+                    }
+                  },
+                  "runAfter": {},
+                  "limit": {
+                    "timeout": "P14D"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Document_before": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Answer": {
+              "type": "Compose",
+              "inputs": "@{coalesce(outputs('Approval')?['body/outcome'], 'No answer')}",
+              "runAfter": {
+                "Condition_unchanged": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Answered_by": {
+              "type": "Compose",
+              "inputs": "@{if(equals(first(coalesce(outputs('Approval')?['body/responses'], json('[]'))), null), '', concat(coalesce(first(coalesce(outputs('Approval')?['body/responses'], json('[]')))?['responder']?['displayName'], ''), ' <', coalesce(first(coalesce(outputs('Approval')?['body/responses'], json('[]')))?['responder']?['email'], ''), '>'))}",
+              "runAfter": {
+                "Answer": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Comments": {
+              "type": "Compose",
+              "inputs": "@{coalesce(first(coalesce(outputs('Approval')?['body/responses'], json('[]')))?['comments'], '')}",
+              "runAfter": {
+                "Answered_by": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Row_now": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('PMOSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items(@{triggerBody()?['ID']})",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=verbose",
+                    "Content-Type": "application/json;odata=verbose"
+                  }
+                }
+              },
+              "runAfter": {
+                "Comments": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Document_after": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('PMOSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Portfolio Document Repository')/items(@{int(triggerBody()?['DocumentId'])})?$select=Id,SignOffStatus,SignOffRef,ApprovalStatus,DocumentType,WorkstreamId,FileRef,FileLeafRef,File/UIVersionLabel&$expand=File",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=verbose",
+                    "Content-Type": "application/json;odata=verbose"
+                  }
+                }
+              },
+              "runAfter": {
+                "Row_now": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Set_outcome": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "Outcome",
+                "value": "@{if(not(and(equals(body('Row_now')?['d']?['Status'], 'Asked'), equals(body('Row_now')?['d']?['AskRunId'], workflow()?['run']?['name']))), 'Stopped', if(not(equals(body('Document_after')?['d']?['File']?['UIVersionLabel'], triggerBody()?['DocumentVersion'])), 'Cancelled', if(equals(outputs('Answer'), 'Approve'), 'Approved', if(equals(outputs('Answer'), 'Reject'), 'Rejected', 'No answer'))))}"
+              },
+              "runAfter": {
+                "Document_after": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_still_wanted": {
+              "type": "If",
+              "description": "Stopped means the sign-off was started again while this person was deciding, so this answer no longer matters.",
+              "expression": {
+                "not": {
+                  "equals": [
+                    "@variables('Outcome')",
+                    "Stopped"
+                  ]
+                }
+              },
+              "actions": {
+                "Record_answer": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('PMOSiteUrl')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items(@{triggerBody()?['ID']})",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata",
+                        "X-HTTP-Method": "MERGE",
+                        "IF-MATCH": "*"
+                      },
+                      "parameters/body": {
+                        "Status": "@{variables('Outcome')}",
+                        "AnsweredBy": "@{take(outputs('Answered_by'), 255)}",
+                        "AnsweredOn": "@{coalesce(first(coalesce(outputs('Approval')?['body/responses'], json('[]')))?['responseDate'], utcNow())}",
+                        "AnswerComments": "@{if(equals(variables('Outcome'), 'Cancelled'), concat('The document was changed after version ', triggerBody()?['DocumentVersion'], ', so this signature does not count. Answer given: ', outputs('Answer'), '. '), '')}@{outputs('Comments')}"
+                      }
+                    }
+                  },
+                  "runAfter": {}
+                },
+                "Next_step": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('PMOSiteUrl')",
+                      "parameters/method": "GET",
+                      "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items?$select=Id&$orderby=StepNumber&$top=1&$filter=RequestRef eq '@{triggerBody()?['RequestRef']}' and Status eq 'Not yet asked'",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata"
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Record_answer": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Condition_more_to_ask": {
+                  "type": "If",
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@variables('Outcome')",
+                          "Approved"
+                        ]
+                      },
+                      {
+                        "not": {
+                          "equals": [
+                            "@length(body('Next_step')?['value'])",
+                            0
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Ask_next": {
+                      "type": "OpenApiConnection",
+                      "description": "Starts a new run of this flow for the next person.",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('PMOSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items(@{first(body('Next_step')?['value'])?['Id']})",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata",
+                            "X-HTTP-Method": "MERGE",
+                            "IF-MATCH": "*"
+                          },
+                          "parameters/body": {
+                            "Status": "To ask"
+                          }
+                        }
+                      },
+                      "runAfter": {}
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Rows_left": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_sharepointonline",
+                            "operationId": "HttpRequest",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                          },
+                          "parameters": {
+                            "dataset": "@parameters('PMOSiteUrl')",
+                            "parameters/method": "GET",
+                            "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items?$select=Id&$top=100&$filter=RequestRef eq '@{triggerBody()?['RequestRef']}' and Status eq 'Not yet asked'",
+                            "parameters/headers": {
+                              "Accept": "application/json;odata=nometadata",
+                              "Content-Type": "application/json;odata=nometadata"
+                            }
+                          }
+                        },
+                        "runAfter": {}
+                      },
+                      "Each_row_left": {
+                        "type": "Foreach",
+                        "foreach": "@body('Rows_left')?['value']",
+                        "actions": {
+                          "Cancel_row_left": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "HttpRequest",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                              },
+                              "parameters": {
+                                "dataset": "@parameters('PMOSiteUrl')",
+                                "parameters/method": "POST",
+                                "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items(@{items('Each_row_left')?['Id']})",
+                                "parameters/headers": {
+                                  "Accept": "application/json;odata=nometadata",
+                                  "Content-Type": "application/json;odata=nometadata",
+                                  "X-HTTP-Method": "MERGE",
+                                  "IF-MATCH": "*"
+                                },
+                                "parameters/body": {
+                                  "Status": "Cancelled"
+                                }
+                              }
+                            },
+                            "runAfter": {}
+                          }
+                        },
+                        "runAfter": {
+                          "Rows_left": [
+                            "Succeeded"
+                          ]
+                        },
+                        "runtimeConfiguration": {
+                          "concurrency": {
+                            "repetitions": 1
+                          }
+                        }
+                      },
+                      "Until_document_updated": {
+                        "type": "Until",
+                        "description": "SharePoint refuses the update while somebody has the document open, so keep trying every 10 minutes for up to 6 hours.",
+                        "expression": "@not(empty(variables('DocResult')))",
+                        "limit": {
+                          "count": 36,
+                          "timeout": "PT6H"
+                        },
+                        "actions": {
+                          "Read_document": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "HttpRequest",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                              },
+                              "parameters": {
+                                "dataset": "@parameters('PMOSiteUrl')",
+                                "parameters/method": "GET",
+                                "parameters/uri": "_api/web/lists/GetByTitle('Portfolio Document Repository')/items(@{int(triggerBody()?['DocumentId'])})?$select=Id,SignOffStatus,SignOffRef,ApprovalStatus,DocumentType,WorkstreamId,FileRef,FileLeafRef,File/UIVersionLabel&$expand=File",
+                                "parameters/headers": {
+                                  "Accept": "application/json;odata=verbose",
+                                  "Content-Type": "application/json;odata=verbose"
+                                }
+                              }
+                            },
+                            "runAfter": {}
+                          },
+                          "Condition_changed_late": {
+                            "type": "If",
+                            "description": "Changed after the last signature: those signatures were for an earlier version.",
+                            "expression": {
+                              "and": [
+                                {
+                                  "equals": [
+                                    "@variables('Outcome')",
+                                    "Approved"
+                                  ]
+                                },
+                                {
+                                  "not": {
+                                    "equals": [
+                                      "@body('Read_document')?['d']?['File']?['UIVersionLabel']",
+                                      "@triggerBody()?['DocumentVersion']"
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "actions": {
+                              "Set_changed_late": {
+                                "type": "SetVariable",
+                                "inputs": {
+                                  "name": "Outcome",
+                                  "value": "Cancelled"
+                                },
+                                "runAfter": {}
+                              }
+                            },
+                            "else": {
+                              "actions": {}
+                            },
+                            "runAfter": {
+                              "Read_document": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Write_document": {
+                            "type": "OpenApiConnection",
+                            "description": "Fails if a newer sign-off has started, or if the document changed since it was read a moment ago, so only the version that was signed can be marked Approved.",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "HttpRequest",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                              },
+                              "parameters": {
+                                "dataset": "@parameters('PMOSiteUrl')",
+                                "parameters/method": "POST",
+                                "parameters/uri": "_api/web/lists/GetByTitle('Portfolio Document Repository')/items(@{int(triggerBody()?['DocumentId'])})",
+                                "parameters/headers": {
+                                  "Accept": "application/json;odata=nometadata",
+                                  "Content-Type": "application/json;odata=nometadata",
+                                  "X-HTTP-Method": "MERGE",
+                                  "IF-MATCH": "@{if(and(equals(body('Read_document')?['d']?['SignOffStatus'], 'In sign-off'), equals(body('Read_document')?['d']?['SignOffRef'], triggerBody()?['RequestRef'])), body('Read_document')?['d']?['__metadata']?['etag'], '\"left-alone\"')}"
+                                },
+                                "parameters/body": {
+                                  "ApprovalStatus": "@{if(equals(variables('Outcome'), 'Approved'), 'Approved', 'Draft')}",
+                                  "SignOffStatus": "@{if(equals(variables('Outcome'), 'Approved'), 'Approved', if(equals(variables('Outcome'), 'Rejected'), 'Rejected', 'Not complete'))}",
+                                  "SignOffNote": "@{if(equals(variables('Outcome'), 'Approved'), 'Everyone approved. The signatures are in Document Sign-off Log.', if(equals(variables('Outcome'), 'Rejected'), concat('Rejected by ', outputs('Answered_by'), ' (', triggerBody()?['SignatoryRole'], '). ', outputs('Comments')), if(equals(variables('Outcome'), 'No answer'), concat('No answer in 14 days from: ', triggerBody()?['AskedEmails'], ' (', triggerBody()?['SignatoryRole'], ').'), 'The document was changed during sign-off, so the signatures no longer count.')))}"
+                                }
+                              },
+                              "retryPolicy": {
+                                "type": "none"
+                              }
+                            },
+                            "runAfter": {
+                              "Condition_changed_late": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Set_result": {
+                            "type": "SetVariable",
+                            "inputs": {
+                              "name": "DocResult",
+                              "value": "@{if(equals(actions('Write_document')?['status'], 'Succeeded'), 'Done', if(and(equals(actions('Read_document')?['status'], 'Succeeded'), not(and(equals(body('Read_document')?['d']?['SignOffStatus'], 'In sign-off'), equals(body('Read_document')?['d']?['SignOffRef'], triggerBody()?['RequestRef'])))), 'Left alone', ''))}"
+                            },
+                            "runAfter": {
+                              "Write_document": [
+                                "Succeeded",
+                                "Failed",
+                                "Skipped",
+                                "TimedOut"
+                              ]
+                            }
+                          },
+                          "Condition_try_again": {
+                            "type": "If",
+                            "expression": {
+                              "equals": [
+                                "@variables('DocResult')",
+                                ""
+                              ]
+                            },
+                            "actions": {
+                              "Wait_10_minutes": {
+                                "type": "Wait",
+                                "inputs": {
+                                  "interval": {
+                                    "count": 10,
+                                    "unit": "Minute"
+                                  }
+                                },
+                                "runAfter": {}
+                              }
+                            },
+                            "else": {
+                              "actions": {}
+                            },
+                            "runAfter": {
+                              "Set_result": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Each_row_left": [
+                            "Succeeded",
+                            "Failed",
+                            "Skipped",
+                            "TimedOut"
+                          ]
+                        }
+                      },
+                      "Condition_approved": {
+                        "type": "If",
+                        "expression": {
+                          "and": [
+                            {
+                              "equals": [
+                                "@variables('Outcome')",
+                                "Approved"
+                              ]
+                            },
+                            {
+                              "equals": [
+                                "@variables('DocResult')",
+                                "Done"
+                              ]
+                            }
+                          ]
+                        },
+                        "actions": {
+                          "Approved_document": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "HttpRequest",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                              },
+                              "parameters": {
+                                "dataset": "@parameters('PMOSiteUrl')",
+                                "parameters/method": "GET",
+                                "parameters/uri": "_api/web/lists/GetByTitle('Portfolio Document Repository')/items(@{int(triggerBody()?['DocumentId'])})?$select=Id,SignOffStatus,SignOffRef,ApprovalStatus,DocumentType,WorkstreamId,FileRef,FileLeafRef,File/UIVersionLabel&$expand=File",
+                                "parameters/headers": {
+                                  "Accept": "application/json;odata=verbose",
+                                  "Content-Type": "application/json;odata=verbose"
+                                }
+                              }
+                            },
+                            "runAfter": {}
+                          },
+                          "Record_final_version": {
+                            "type": "OpenApiConnection",
+                            "description": "Flow 08 compares this with the document to spot later changes.",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "HttpRequest",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                              },
+                              "parameters": {
+                                "dataset": "@parameters('PMOSiteUrl')",
+                                "parameters/method": "POST",
+                                "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items(@{triggerBody()?['ID']})",
+                                "parameters/headers": {
+                                  "Accept": "application/json;odata=nometadata",
+                                  "Content-Type": "application/json;odata=nometadata",
+                                  "X-HTTP-Method": "MERGE",
+                                  "IF-MATCH": "*"
+                                },
+                                "parameters/body": {
+                                  "FinalVersion": "@{body('Approved_document')?['d']?['File']?['UIVersionLabel']}"
+                                }
+                              }
+                            },
+                            "runAfter": {
+                              "Approved_document": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {}
+                        },
+                        "runAfter": {
+                          "Until_document_updated": [
+                            "Succeeded",
+                            "Failed",
+                            "Skipped",
+                            "TimedOut"
+                          ]
+                        }
+                      },
+                      "Email_result": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@{triggerBody()?['NotifyEmails']}",
+                            "emailMessage/Subject": "@{if(equals(variables('Outcome'), 'Approved'), 'Signed off: ', if(equals(variables('Outcome'), 'Rejected'), 'Sign-off rejected: ', 'Sign-off not complete: '))}@{replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), '')}",
+                            "emailMessage/Body": "<p><a href=\"@{triggerBody()?['DocumentLink']}\">@{replace(replace(coalesce(replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), ''), ''), '&', '&amp;'), '<', '&lt;')}</a></p><p>@{replace(replace(replace(coalesce(outputs('Document_note'), ''), '&', '&amp;'), '<', '&lt;'), decodeUriComponent('%0A'), '<br>')}</p><p>@{if(equals(variables('Outcome'), 'Approved'), 'If anyone edits it, it goes back to Draft and needs signing again.', 'It is back to Draft. Make any changes, close the document, then set Sign-off status to Ready for sign-off to start again from the first signatory.')}</p>",
+                            "emailMessage/Importance": "Normal"
+                          }
+                        },
+                        "runAfter": {
+                          "Document_note": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Document_note": {
+                        "type": "Compose",
+                        "inputs": "@{if(equals(variables('Outcome'), 'Approved'), 'Everyone approved. The signatures are in Document Sign-off Log.', if(equals(variables('Outcome'), 'Rejected'), concat('Rejected by ', outputs('Answered_by'), ' (', triggerBody()?['SignatoryRole'], '). ', outputs('Comments')), if(equals(variables('Outcome'), 'No answer'), concat('No answer in 14 days from: ', triggerBody()?['AskedEmails'], ' (', triggerBody()?['SignatoryRole'], ').'), 'The document was changed during sign-off, so the signatures no longer count.')))}",
+                        "runAfter": {
+                          "Condition_approved": [
+                            "Succeeded",
+                            "Failed",
+                            "Skipped",
+                            "TimedOut"
+                          ]
+                        }
+                      },
+                      "Condition_not_written": {
+                        "type": "If",
+                        "expression": {
+                          "equals": [
+                            "@variables('DocResult')",
+                            ""
+                          ]
+                        },
+                        "actions": {
+                          "Alert_not_written": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connectionName": "shared_office365",
+                                "operationId": "SendEmailV2",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                              },
+                              "parameters": {
+                                "emailMessage/To": "@{concat(parameters('PMOOwnerEmail'), if(empty(parameters('PMOSupportMailboxEmail')), '', concat(';', parameters('PMOSupportMailboxEmail'))))}",
+                                "emailMessage/Subject": "Sign-off status not updated: @{replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), '')}",
+                                "emailMessage/Body": "<p>The document could not be updated for 6 hours, probably because somebody has it open. The result is: <b>@{variables('Outcome')}</b>.</p><p>Close <a href=\"@{triggerBody()?['DocumentLink']}\">the document</a>, check that its version is still @{triggerBody()?['DocumentVersion']}, and set Sign-off status and Approval status by hand. The signatures in Document Sign-off Log are complete.</p>",
+                                "emailMessage/Importance": "High"
+                              }
+                            },
+                            "runAfter": {}
+                          }
+                        },
+                        "else": {
+                          "actions": {}
+                        },
+                        "runAfter": {
+                          "Email_result": [
+                            "Succeeded",
+                            "Failed",
+                            "Skipped",
+                            "TimedOut"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Next_step": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Set_outcome": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Claim_row": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Initialize_DocResult": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Scope_Reminders": {
+      "type": "Scope",
+      "description": "Runs beside Scope_Main. Sends nothing once the person has answered.",
+      "actions": {
+        "Wait_1": {
+          "type": "Wait",
+          "inputs": {
+            "interval": {
+              "count": "@parameters('SignOffReminderDays')",
+              "unit": "Day"
+            }
+          },
+          "runAfter": {}
+        },
+        "Row_1": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('PMOSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items(@{triggerBody()?['ID']})",
+              "parameters/headers": {
+                "Accept": "application/json;odata=verbose",
+                "Content-Type": "application/json;odata=verbose"
+              }
+            }
+          },
+          "runAfter": {
+            "Wait_1": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Condition_remind_1": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@and(equals(body('Row_1')?['d']?['Status'], 'Asked'), equals(body('Row_1')?['d']?['AskRunId'], workflow()?['run']?['name']))",
+              true
+            ]
+          },
+          "actions": {
+            "Email_reminder_1": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@{triggerBody()?['AskedEmails']}",
+                  "emailMessage/Subject": "Reminder: please sign off @{replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), '')}",
+                  "emailMessage/Body": "<p>You were asked to sign off <a href=\"@{triggerBody()?['DocumentLink']}\">@{replace(replace(coalesce(replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), ''), ''), '&', '&amp;'), '<', '&lt;')}</a> as @{replace(replace(coalesce(triggerBody()?['SignatoryRole'], ''), '&', '&amp;'), '<', '&lt;')}, and have not answered yet.</p><p>Approve or reject it in <b>Teams &gt; Approvals</b> or in the approval email. If nobody answers within 14 days of being asked, the sign-off stops.</p>",
+                  "emailMessage/Importance": "Normal"
+                }
+              },
+              "runAfter": {}
+            },
+            "Wait_2": {
+              "type": "Wait",
+              "inputs": {
+                "interval": {
+                  "count": "@parameters('SignOffReminderDays')",
+                  "unit": "Day"
+                }
+              },
+              "runAfter": {
+                "Email_reminder_1": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Row_2": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('PMOSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items(@{triggerBody()?['ID']})",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=verbose",
+                    "Content-Type": "application/json;odata=verbose"
+                  }
+                }
+              },
+              "runAfter": {
+                "Wait_2": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_remind_2": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@and(equals(body('Row_2')?['d']?['Status'], 'Asked'), equals(body('Row_2')?['d']?['AskRunId'], workflow()?['run']?['name']))",
+                  true
+                ]
+              },
+              "actions": {
+                "Email_reminder_2": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@{triggerBody()?['AskedEmails']}",
+                      "emailMessage/Subject": "Reminder: please sign off @{replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), '')}",
+                      "emailMessage/Body": "<p>You were asked to sign off <a href=\"@{triggerBody()?['DocumentLink']}\">@{replace(replace(coalesce(replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), ''), ''), '&', '&amp;'), '<', '&lt;')}</a> as @{replace(replace(coalesce(triggerBody()?['SignatoryRole'], ''), '&', '&amp;'), '<', '&lt;')}, and have not answered yet.</p><p>Approve or reject it in <b>Teams &gt; Approvals</b> or in the approval email. If nobody answers within 14 days of being asked, the sign-off stops.</p>",
+                      "emailMessage/Importance": "Normal",
+                      "emailMessage/Cc": "@{triggerBody()?['NotifyEmails']}"
+                    }
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Row_2": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Row_1": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Initialize_DocResult": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Catch_run_failed": {
+      "type": "Scope",
+      "description": "Run-level failure alert: any error in Scope_Main that no step handled.",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat('<li><b>', item()?['name'], '</b>: ', item()?['status'], ' ', coalesce(item()?['error']?['code'], item()?['outputs']?['statusCode'], ''), ' ', coalesce(item()?['error']?['message'], ''), '</li>')"
+          },
+          "runAfter": {}
+        },
+        "Alert_run_failed": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SendEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "emailMessage/To": "@{concat(parameters('PMOOwnerEmail'), if(empty(parameters('PMOSupportMailboxEmail')), '', concat(';', parameters('PMOSupportMailboxEmail'))))}",
+              "emailMessage/Subject": "@{concat('Flow failed: ', workflow()?['tags']?['flowDisplayName'])}",
+              "emailMessage/Body": "<p>The flow stopped with an error it did not handle.</p><p>Signature: @{replace(triggerBody()?['Title'], concat(' - ', triggerBody()?['SignatoryRole']), '')}, @{triggerBody()?['SignatoryRole']}, @{triggerBody()?['AskedEmails']}<br>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>Check that the addresses in Asked are right. Fix the cause, then set this row's Status in Document Sign-off Log to To ask: the person is asked again. If they had already answered, look at the run first.</p>",
+              "emailMessage/Importance": "High"
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}

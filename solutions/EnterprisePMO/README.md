@@ -9,10 +9,10 @@ SharePoint Online & Power Automate* and has three parts:
    governance calendar and the key documents.
 2. **List formatting**: RAG status pills, and overdue / due-soon badges on due
    dates.
-3. **Six flows**: a daily digest to the Steering Committee, a weekly
+3. **Nine flows**: a daily digest to the Steering Committee, a weekly
    predictive early warning, a date-churn tracker on each of the two lists
    that hold due dates, change request approval, and risk and issue
-   escalation requests.
+   escalation requests, and document sign-off (three flows).
 4. **A Copilot prompt pack** ([`copilot/COPILOT-PROMPTS.md`](copilot/COPILOT-PROMPTS.md))
    for rebuilding all of it by hand with Copilot. It includes a Copilot
    Studio agent that lets people report a risk from Teams, and prompts for
@@ -26,6 +26,9 @@ SharePoint Online & Power Automate* and has three parts:
 | 03b | [Action date churn tracker](powerautomate/flows/03b-Action-Date-Churn.json) | Action and Decision Tracker item created or changed | The same for due dates. It stamps *Completed on* |
 | 04 | [Change request approval](powerautomate/flows/04-Change-Request-Approval.json) | New Change Requests item | Allocates CR-nnn. The PMO reviews it (14 days). Within tolerance, that review is the decision; scope changes and anything over the budget or schedule tolerance go to the Steering Committee (21 days). It records the outcome, logs the decision in the Action and Decision Tracker and emails the requester. Off until `CRApprovalsEnabled` = Yes |
 | 05 | [Risk and issue escalation request](powerautomate/flows/05-Risk-Escalation-Request.json) | *Request Executive Board escalation* ticked on a RAID item | The Head of PMO approves within 3 days. If approved, the item is flagged *Escalated to Executive Board* and posted to the Steering Committee channel straight away (the post is off until `EscalationAlertsEnabled` = Yes). If declined or not decided, the request is cleared so it can be asked again |
+| 06 | [Start document sign-off](powerautomate/flows/06-Document-Sign-Off-Start.json) | A document's *Sign-off status* set to *Ready for sign-off* | Looks up who signs that type of document, writes one log row for each signature and has the first person asked. Off until `SignOffEnabled` = Yes |
+| 07 | [Ask for a signature](powerautomate/flows/07-Document-Sign-Off-Ask.json) | A log row set to *To ask* | Asks one person, reminds them, records the answer, then has the next person asked or marks the document Approved |
+| 08 | [Signed document changed](powerautomate/flows/08-Signed-Document-Changed.json) | An approved document saved | Puts it back to Draft if its version is not the one that was signed |
 
 Process diagrams are in [`diagrams/pmo-flows.md`](diagrams/pmo-flows.md).
 
@@ -34,9 +37,11 @@ Process diagrams are in [`diagrams/pmo-flows.md`](diagrams/pmo-flows.md).
 ```
 EnterprisePMO/
 ├── powerautomate/flows/   flow definitions (Workflow Definition Language JSON)
-├── sharepoint/            list-schema.json (10 lists and libraries), dashboard.json (page and views),
+├── sharepoint/            list-schema.json (12 lists and libraries), dashboard.json (page and views),
 │                          rag-format.json, due-date-format.json, status-format.json (column formatting)
-├── provisioning/          Provision-PMOHub.ps1: lists, columns, formatting, views and the hub page
+├── provisioning/          Provision-PMOHub.ps1: lists, columns, formatting, views and the hub page;
+│                          Add-SignOffRules.ps1: the starting sign-off rules
+├── tests/                 sign-off.test.js: runs flows 06 to 08 against a simulated site
 ├── pages/                 SharePoint HTML pages: PMO-Hub-Guide.html, PMO-Governance-Reference.html
 ├── diagrams/              Mermaid process diagrams
 ├── copilot/               COPILOT-PROMPTS.md: build-it-with-Copilot prompts, risk agent, running prompts
@@ -67,6 +72,36 @@ creates them from `sharepoint/list-schema.json`.
 | PMO Trend Snapshots | Weekly metrics for each workstream. The Power BI trend report reads it | Flow 02 only |
 | PMO Date Push Log | One row each time a date moves later: the audit trail | Flows 03a/03b only |
 | PMO Digest History | One row per daily digest | Flow 01 only |
+| Document Sign-off Rules | Who signs each type of document, and in what order | PMO |
+| Document Sign-off Log | One row per signature: who, role, date, version, comments. The proof of approval | Flows 06/07 only |
+
+## Document sign-off
+
+The project manager closes the document and sets *Sign-off status* to *Ready for sign-off*. The people
+are then asked **one at a time**, in Teams and by email:
+
+| Document type | Order |
+|---|---|
+| PID, business case, baseline charter, closure report | Service owner, PMO, sponsor |
+| Stage gate submission | PMO, sponsor |
+| BAU handover | Service owner, IT Operations |
+| Other | Project manager |
+
+`provisioning/Add-SignOffRules.ps1` adds these rows. The PMO changes them in *Document Sign-off Rules*;
+a change applies to the next sign-off. The project manager, service owner and sponsor come from the
+project's row in *PMO Workstreams*.
+
+- **Rejected, or no answer in 14 days:** it stops, the document goes back to Draft and the project
+  manager gets the comments. Signing starts again from the first person.
+- **Any change during sign-off** cancels it. The check is on the version number, so a change to the
+  document's properties counts too. Only the version that was signed can be marked Approved.
+- **A change after approval** puts it back to Draft, and it needs signing again.
+- **What counts as proof:** the row in *Document Sign-off Log*, not the Approved label. Someone with
+  Edit rights can still set *Approval status* by hand, and flow 08 only checks documents that went
+  through sign-off.
+- **What it is not:** an electronic signature service. It records who approved from their Microsoft 365
+  account. Contracts and suppliers outside the organisation need a separate tool.
+- **Approvals cannot be passed on** to somebody else. If a person is away, change the name and start again.
 
 ## Hub page
 
@@ -177,6 +212,8 @@ Not built (needs a decision or a licence):
 | `CRBudgetTolerance`, `CRScheduleToleranceDays` | 04 | 25000 (GBP), 10 days: set to the programme's agreed tolerances |
 | `EscalationApproverEmails` | 05 | set after import (Head of PMO and a deputy) |
 | `EscalationAlertsEnabled` | 05 (Teams post only) | No |
+| `SignOffEnabled` | 06 | No |
+| `SignOffReminderDays` | 07 | 3 (a second reminder at 6) |
 
 ## Building and validating
 

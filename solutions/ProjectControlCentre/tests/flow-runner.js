@@ -18,11 +18,11 @@ const FN = {
   contains: (a, b) => need(a, 'contains').includes(b), join: (a, s) => { if (!Array.isArray(a)) throw Error('join: not an array'); return a.join(s); }, first: a => need(a, 'first')[0] ?? null, union: (...a) => [...new Set(a.flat())], createArray: (...a) => a, json: s => JSON.parse(s), base64ToString: s => Buffer.from(need(s, 'base64ToString'), 'base64').toString('utf8'), base64ToBinary: s => ({ $content: need(s, 'base64ToBinary') }),
   encodeUriComponent: s => encodeURIComponent(need(s, 'encodeUriComponent')).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()), decodeUriComponent: s => decodeURIComponent(s), uriPath: s => new URL(s).pathname,
 };
-async function run(flow, { params, trigger, call }) {
+async function run(flow, { params, trigger, call, wait = async () => {}, now = () => new Date().toISOString(), runId = 'r' }) {
   const vars = {}, res = {}, trace = [];
   const make = scope => {
     const get = (n, k) => { const r = scope.res(n); return r ? r[k] : null; };
-    const ctx = { ...FN, parameters: n => { if (!(n in params)) throw Error('No parameter ' + n); return params[n]; }, variables: n => { if (!(n in vars)) throw Error('No variable ' + n); return vars[n]; }, triggerBody: () => trigger, outputs: n => get(n, 'out'), body: n => get(n, 'body'), actions: n => ({ status: get(n, 'status') }), items: n => scope.loop[n], item: () => scope.item, workflow: () => ({ tags: { flowDisplayName: flow.displayName, environmentName: 'e' }, name: 'f', run: { name: 'r' } }), result: () => trace.filter(t => t.status === 'Failed').map(t => ({ name: t.name, status: t.status, error: { message: t.error } })) };
+    const ctx = { ...FN, parameters: n => { if (!(n in params)) throw Error('No parameter ' + n); return params[n]; }, variables: n => { if (!(n in vars)) throw Error('No variable ' + n); return vars[n]; }, triggerBody: () => trigger, outputs: n => get(n, 'out'), body: n => get(n, 'body'), actions: n => ({ status: get(n, 'status') }), items: n => scope.loop[n], item: () => scope.item, workflow: () => ({ tags: { flowDisplayName: flow.displayName, environmentName: 'e' }, name: 'f', run: { name: runId } }), utcNow: now, guid: () => crypto.randomUUID(), result: () => trace.filter(t => t.status === 'Failed').map(t => ({ name: t.name, status: t.status, error: { message: t.error } })) };
     const ev = n => { if ('v' in n) return n.v; if (n.f) { const f = ctx[n.f]; if (!f) throw Error('No function ' + n.f); return f(...n.a.map(ev)); } const o = ev(n.o), k = ev(n.k); if (o == null) { if (n.safe) return null; throw Error(`Cannot read ${k} of null`); } if (!n.safe && !(k in Object(o))) throw Error(`No ${k}`); return o[k] ?? null; };
     const val = x => { if (Array.isArray(x)) return x.map(val); if (isObj(x)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, val(v)])); if (typeof x !== 'string') return x; if (x.startsWith('@@')) return x.slice(1);
       if (x[0] === '@' && x[1] !== '{') { const [n, i] = parse(x.slice(1)); if (i !== x.length - 1) throw Error('Trailing text in ' + x); return ev(n); }
@@ -31,11 +31,14 @@ async function run(flow, { params, trigger, call }) {
   };
   const test = (e, val) => { const [[op, a]] = Object.entries(e); if (op === 'and') return a.every(x => test(x, val)); if (op === 'or') return a.some(x => test(x, val)); if (op === 'not') return !test(a, val); if (op === 'equals') return FN.equals(val(a[0]), val(a[1])); throw Error('No operator ' + op); };
   async function block(actions, scope) {
-    const st = {}, left = new Set(Object.keys(actions));
-    while (left.size) { const n = [...left].find(n => Object.keys(actions[n].runAfter || {}).every(d => st[d])); if (!n) throw Error('Actions wait on each other: ' + [...left]); left.delete(n);
-      const a = actions[n], ready = Object.entries(a.runAfter || {}).every(([d, s]) => s.includes(st[d])); let r;
-      if (!ready) r = { status: 'Skipped' }; else try { r = await one(n, a, scope); } catch (e) { r = { status: 'Failed', error: e.message }; }
-      scope.own[n] = { body: null, out: null, ...r }; st[n] = r.status; trace.push({ name: n, status: r.status, error: r.error }); }
+    const st = {}, left = new Set(Object.keys(actions)), busy = new Map();
+    while (left.size || busy.size) {
+      for (const n of [...left]) if (Object.keys(actions[n].runAfter || {}).every(d => st[d])) { left.delete(n);
+        const a = actions[n], ready = Object.entries(a.runAfter || {}).every(([d, s]) => s.includes(st[d]));
+        busy.set(n, (async () => { let r; if (!ready) r = { status: 'Skipped' }; else try { r = await one(n, a, scope); } catch (e) { r = { status: 'Failed', error: e.message }; } return [n, r]; })()); }
+      if (!busy.size) throw Error('Actions wait on each other: ' + [...left]);
+      const [n, r] = await Promise.race(busy.values()); busy.delete(n); scope.own[n] = { body: null, out: null, ...r }; st[n] = r.status; trace.push({ name: n, status: r.status, error: r.error });
+    }
     const leaves = Object.keys(actions).filter(n => !Object.values(actions).some(a => n in (a.runAfter || {}))), bad = n => ['Failed', 'TimedOut'].includes(st[n]) || (st[n] === 'Skipped' && Object.keys(actions[n].runAfter || {}).some(bad));
     return leaves.some(bad) ? 'Failed' : 'Succeeded';
   }
@@ -44,6 +47,10 @@ async function run(flow, { params, trigger, call }) {
     switch (a.type) {
       case 'InitializeVariable': for (const v of a.inputs.variables) vars[v.name] = val(v.value); return { status: 'Succeeded' };
       case 'AppendToArrayVariable': vars[a.inputs.name].push(val(a.inputs.value)); return { status: 'Succeeded' };
+      case 'SetVariable': if (!(a.inputs.name in vars)) throw Error('No variable ' + a.inputs.name); if (JSON.stringify(a.inputs.value).includes(`variables('${a.inputs.name}')`)) throw Error('A variable cannot be set from itself'); vars[a.inputs.name] = val(a.inputs.value); return { status: 'Succeeded' };
+      case 'IncrementVariable': vars[a.inputs.name] += val(a.inputs.value); return { status: 'Succeeded' };
+      case 'Wait': await wait(val(a.inputs.interval.count), a.inputs.interval.unit); return { status: 'Succeeded' };
+      case 'Until': for (let i = 0; i < a.limit.count; i++) { const own = {}, s = { ...scope, own, res: n => own[n] || scope.res(n) }; await block(a.actions, s); if (make(s)(a.expression) === true) return { status: 'Succeeded' }; } return { status: 'Failed', error: 'Limit reached' };
       case 'Compose': return { status: 'Succeeded', out: val(a.inputs) };
       case 'Select': case 'Query': { const from = val(a.inputs.from); if (!Array.isArray(from)) throw Error('from is not an array'); const at = x => make({ ...scope, item: x }), body = a.type === 'Select' ? from.map(x => at(x)(a.inputs.select)) : from.filter(x => at(x)(a.inputs.where) === true); return { status: 'Succeeded', body, out: { body } }; }
       case 'If': { const yes = test(a.expression, val); return { status: await block(yes ? a.actions : a.else?.actions || {}, scope) }; }

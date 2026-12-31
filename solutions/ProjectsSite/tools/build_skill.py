@@ -4,7 +4,7 @@ The skill must work on its own (uploaded to Claude, or copied to the machine tha
 carries copies of the three project list sets plus a catalogue and a readable reference. This script
 writes them, so they always match the schemas the flows are validated against:
 
-  skills/hpuk-projects-site-lists/schemas/pmo.json             EnterprisePMO (10 lists)
+  skills/hpuk-projects-site-lists/schemas/pmo.json             EnterprisePMO (12 lists)
   skills/hpuk-projects-site-lists/schemas/controlcentre.json   SharePointControlCentre (6 lists)
   skills/hpuk-projects-site-lists/schemas/board.json           PortalSnapshots, Control Board lists only (5)
   skills/hpuk-projects-site-lists/schemas/catalogue.json       the sets, their overlaps and follow-on steps
@@ -29,8 +29,8 @@ SETS = {
         "title": "Enterprise PMO hub",
         "solution": "EnterprisePMO",
         "filter": None,
-        "purpose": "Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries and the PMO flows' audit lists.",
-        "usedBy": "Enterprise PMO flows 01-05 and the Portfolio-Governance-Hub page.",
+        "purpose": "Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries, document sign-off rules and log, and the PMO flows' audit lists.",
+        "usedBy": "Enterprise PMO flows 01-08 and the Portfolio-Governance-Hub page.",
         "next": [
             "Run EnterprisePMO/provisioning/Provision-PMOHub.ps1 on the same site for the views, RAG/due-date formatting, hub page and HTML pages (it skips lists that already exist).",
             "Import the EnterprisePMO solution and set PMOSiteUrl to this site.",

@@ -13,8 +13,11 @@ cd skills/hpuk-project-builder
 ./scripts/Provision-ProjectLists.ps1 -SiteUrl <projects-site-url> -Sets pmo,project -ClientId <pnp-app-id> -Interactive
 ```
 
-This creates the 10 PMO lists and 14 project lists that are missing. If the PMO lists are already
-there, it adds one column to three of them, *Project reference*, and changes nothing else. If the
+This creates the 12 PMO lists and 14 project lists that are missing. If the PMO lists are already
+there, it adds these columns and changes nothing else: *Project reference* on three lists, *Service
+owner* on PMO Workstreams, and the sign-off columns on the Portfolio Document Repository. The script
+does not change an existing column, so add the choices *Business Case* and *BAU Handover* to that
+library's *Document type* by hand. If the
 site already has another RAID or decisions list (`SP_RAID`, *Programme RAID*), agree which one is
 the master first: projects set up here use **Master RAID Log** and **Action and Decision Tracker**.
 
@@ -23,6 +26,9 @@ Set the site's time zone to **(UTC+00:00) Dublin, Edinburgh, Lisbon, London**.
 **Permissions.** Project managers need Contribute on *Project Build Requests* and on the shared
 lists. The flow owner needs Edit on the site. Everyone who can read the site can read every project
 on it, so a confidential project needs a decision from the PMO before it is set up here.
+
+For document sign-off, also follow *Document sign-off* in
+[`EnterprisePMO/DEPLOY-AND-TEST.md`](../EnterprisePMO/DEPLOY-AND-TEST.md).
 
 ## 2. Flow PC1
 

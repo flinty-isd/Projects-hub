@@ -1,6 +1,6 @@
 ---
 name: hpuk-projects-site-lists
-description: Creates the HPUK project SharePoint lists on a projects site (e.g. /sites/hpuk-pof-projects), from the schemas the flows and pages are built on. Four sets, any combination - Enterprise PMO hub (10 lists - Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries, PMO audit lists), Project Control Centre (6 SP_ lists - Migration Register, Page Delivery, Actions, RAID, Decisions, Project Updates) the Control Board lists for portal flow P2 (Programme Status, Board Decisions, Programme RAID, Migration Waves, Programme Gates), and the project set-up lists (14 - Project Build Requests, Project Plan, Budget, Gates and other shared registers). Use it whenever David asks to create, set up, provision, rebuild or check the project lists or a projects site, to add a missing column, to say which lists or columns a set needs, or why a list creation failed - even when no set is named, e.g. "set up the lists on the projects site", "create all the lists", "the RAID list is missing a column". To set up one new project (its rows, documents and page) use hpuk-project-builder instead. Not for the governance, news or asset lists, or for building pages, views or flows.
+description: Creates the HPUK project SharePoint lists on a projects site (e.g. /sites/hpuk-pof-projects), from the schemas the flows and pages are built on. Four sets, any combination - Enterprise PMO hub (12 lists - Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries, sign-off rules and log, PMO audit lists), Project Control Centre (6 SP_ lists - Migration Register, Page Delivery, Actions, RAID, Decisions, Project Updates) the Control Board lists for portal flow P2 (Programme Status, Board Decisions, Programme RAID, Migration Waves, Programme Gates), and the project set-up lists (14 - Project Build Requests, Project Plan, Budget, Gates and other shared registers). Use it whenever David asks to create, set up, provision, rebuild or check the project lists or a projects site, to add a missing column, to say which lists or columns a set needs, or why a list creation failed - even when no set is named, e.g. "set up the lists on the projects site", "create all the lists", "the RAID list is missing a column". To set up one new project (its rows, documents and page) use hpuk-project-builder instead. Not for the governance, news or asset lists, or for building pages, views or flows.
 ---
 
 # HPUK projects site lists
@@ -16,7 +16,7 @@ answer "which columns does X have" questions.
 
 | Set | Lists | For |
 |---|---|---|
-| `pmo` | 10 | Enterprise PMO hub: flows 01-05 and the Portfolio-Governance-Hub page |
+| `pmo` | 12 | Enterprise PMO hub: flows 01-08 and the Portfolio-Governance-Hub page |
 | `controlcentre` | 6 (5 created, `SP_MigrationRegister` checked only) | Project Control Centre pages and Power App |
 | `board` | 5 | Control Board portal, refreshed by PortalSnapshots flow P2 |
 | `project` | 14 | Setting up projects from a build file (flow PC1). Needs `pmo` on the same site |
@@ -29,7 +29,7 @@ refuse, it's David's call.
 ## How you work
 
 1. **Confirm the site and the sets.** Ask for the full site URL if you don't have it. Don't
-   guess a site: the wrong one gets 34 lists it doesn't want. If David says "all the lists",
+   guess a site: the wrong one gets 36 lists it doesn't want. If David says "all the lists",
    that's `all`, with the overlap question above.
 2. **Plan offline.** Run `python scripts/plan_lists.py --sets <sets>` (e.g. `--sets pmo,board`)
    and show the result in short form: lists to create, any overlap warnings. If it reports

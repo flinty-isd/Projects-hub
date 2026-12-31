@@ -5,6 +5,7 @@ on:
     paths:
       - "solutions/EnterprisePMO/**"
       - "solutions/SharePointGovernance/tools/**"
+      - "solutions/ProjectControlCentre/tests/**"
   push:
     branches: [main]
     paths:
@@ -22,6 +23,11 @@ jobs:
           python-version: "3.12"
       - name: Validate flow definitions against the list schema
         run: python solutions/SharePointGovernance/tools/validate_flows.py --root solutions/EnterprisePMO
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run the document sign-off flows against a simulated site
+        run: node --test solutions/EnterprisePMO/tests/sign-off.test.js
       - name: Validate the hub views and formatters against the list schema
         run: python solutions/SharePointGovernance/tools/validate_dashboard.py --root solutions/EnterprisePMO
       - name: Check the Copilot prompt pack matches the list schema

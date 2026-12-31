@@ -1,0 +1,411 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "PMO 08 - Signed document changed",
+  "description": "Starts when a document marked Approved is saved. If its version is no longer the one that was signed off, sets it back to Draft and tells the project manager that it needs signing again.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    },
+    "shared_office365": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "PMOSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/EnterprisePMO"
+    },
+    "PMOOwnerEmail": {
+      "type": "String",
+      "defaultValue": "{pmo-shared-mailbox}@{domain}"
+    },
+    "PMOSupportMailboxEmail": {
+      "type": "String",
+      "defaultValue": ""
+    }
+  },
+  "triggers": {
+    "When_an_approved_document_is_saved": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetOnUpdatedFileItems",
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+        },
+        "parameters": {
+          "dataset": "@parameters('PMOSiteUrl')",
+          "table": "Portfolio Document Repository"
+        }
+      },
+      "recurrence": {
+        "frequency": "Minute",
+        "interval": 5
+      },
+      "splitOn": "@triggerOutputs()?['body/value']",
+      "conditions": [
+        {
+          "expression": "@and(equals(triggerBody()?['ApprovalStatus']?['Value'], 'Approved'), equals(triggerBody()?['SignOffStatus']?['Value'], 'Approved'))"
+        }
+      ]
+    }
+  },
+  "actions": {
+    "Initialize_DocResult": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "DocResult",
+            "type": "string",
+            "value": ""
+          }
+        ]
+      },
+      "runAfter": {}
+    },
+    "Initialize_NotifyTo": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "NotifyTo",
+            "type": "string",
+            "value": ""
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_DocResult": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Initialize_SignedVersion": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "SignedVersion",
+            "type": "string",
+            "value": ""
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_NotifyTo": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Until_checked": {
+          "type": "Until",
+          "description": "The document is often still open when this runs, and SharePoint then refuses the update, so keep trying every 10 minutes for up to 6 hours.",
+          "expression": "@not(empty(variables('DocResult')))",
+          "limit": {
+            "count": 36,
+            "timeout": "PT6H"
+          },
+          "actions": {
+            "Get_document": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('PMOSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Portfolio Document Repository')/items(@{triggerBody()?['ID']})?$select=Id,SignOffStatus,SignOffRef,ApprovalStatus,DocumentType,WorkstreamId,FileRef,FileLeafRef,File/UIVersionLabel&$expand=File",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=verbose",
+                    "Content-Type": "application/json;odata=verbose"
+                  }
+                }
+              },
+              "runAfter": {}
+            },
+            "Last_signature": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('PMOSiteUrl')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Log')/items?$select=Id,FinalVersion,NotifyEmails&$orderby=Id desc&$top=1&$filter=DocumentId eq @{triggerBody()?['ID']}",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_document": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Must_reset": {
+              "type": "Compose",
+              "description": "True when the newest signature is for an earlier version. Documents with no signatures in the log are left alone.",
+              "inputs": "@and(equals(body('Get_document')?['d']?['ApprovalStatus'], 'Approved'), equals(body('Get_document')?['d']?['SignOffStatus'], 'Approved'), not(empty(first(body('Last_signature')?['value'])?['FinalVersion'])), not(equals(first(body('Last_signature')?['value'])?['FinalVersion'], body('Get_document')?['d']?['File']?['UIVersionLabel'])))",
+              "runAfter": {
+                "Last_signature": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Reset_document": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('PMOSiteUrl')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/lists/GetByTitle('Portfolio Document Repository')/items(@{triggerBody()?['ID']})",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata",
+                    "X-HTTP-Method": "MERGE",
+                    "IF-MATCH": "@{if(outputs('Must_reset'), body('Get_document')?['d']?['__metadata']?['etag'], '\"no-change\"')}"
+                  },
+                  "parameters/body": {
+                    "ApprovalStatus": "Draft",
+                    "SignOffStatus": "Not started",
+                    "SignOffNote": "Changed after it was signed off as version @{first(body('Last_signature')?['value'])?['FinalVersion']}. It needs signing again."
+                  }
+                },
+                "retryPolicy": {
+                  "type": "none"
+                }
+              },
+              "runAfter": {
+                "Must_reset": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Remember_notify": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "NotifyTo",
+                "value": "@{coalesce(first(coalesce(body('Last_signature')?['value'], json('[]')))?['NotifyEmails'], '')}"
+              },
+              "runAfter": {
+                "Reset_document": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Remember_version": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "SignedVersion",
+                "value": "@{coalesce(first(coalesce(body('Last_signature')?['value'], json('[]')))?['FinalVersion'], '')}"
+              },
+              "runAfter": {
+                "Remember_notify": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Set_result": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "DocResult",
+                "value": "@{if(equals(actions('Reset_document')?['status'], 'Succeeded'), 'Reset', if(equals(outputs('Must_reset'), false), 'Nothing to do', ''))}"
+              },
+              "runAfter": {
+                "Remember_version": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Condition_try_again": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@variables('DocResult')",
+                  ""
+                ]
+              },
+              "actions": {
+                "Wait_10_minutes": {
+                  "type": "Wait",
+                  "inputs": {
+                    "interval": {
+                      "count": 10,
+                      "unit": "Minute"
+                    }
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Set_result": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Condition_reset": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@variables('DocResult')",
+              "Reset"
+            ]
+          },
+          "actions": {
+            "Email_reset": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@{variables('NotifyTo')}",
+                  "emailMessage/Subject": "Needs signing again: @{triggerBody()?['{FilenameWithExtension}']}",
+                  "emailMessage/Body": "<p><a href=\"@{triggerBody()?['{Link}']}\">@{replace(replace(coalesce(triggerBody()?['{FilenameWithExtension}'], ''), '&', '&amp;'), '<', '&lt;')}</a> was changed after it was signed off, so it is back to Draft.</p><p>If the change was a mistake, restore version @{variables('SignedVersion')} from the version history. Either way, set <b>Sign-off status</b> to <b>Ready for sign-off</b> to have it signed again.</p>",
+                  "emailMessage/Importance": "Normal"
+                }
+              },
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Until_checked": [
+              "Succeeded",
+              "Failed",
+              "Skipped",
+              "TimedOut"
+            ]
+          }
+        },
+        "Condition_not_reset": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@variables('DocResult')",
+              ""
+            ]
+          },
+          "actions": {
+            "Alert_not_reset": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@{concat(parameters('PMOOwnerEmail'), if(empty(parameters('PMOSupportMailboxEmail')), '', concat(';', parameters('PMOSupportMailboxEmail'))))}",
+                  "emailMessage/Subject": "Changed document still shows Approved: @{triggerBody()?['{FilenameWithExtension}']}",
+                  "emailMessage/Body": "<p><a href=\"@{triggerBody()?['{Link}']}\">@{replace(replace(coalesce(triggerBody()?['{FilenameWithExtension}'], ''), '&', '&amp;'), '<', '&lt;')}</a> was changed after it was signed off, but could not be updated for 6 hours, probably because it is open. Close it, then set Approval status to Draft and Sign-off status to Not started.</p>",
+                  "emailMessage/Importance": "High"
+                }
+              },
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Condition_reset": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Initialize_SignedVersion": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Catch_run_failed": {
+      "type": "Scope",
+      "description": "Run-level failure alert: any error in Scope_Main that no step handled.",
+      "actions": {
+        "Select_failed_steps": {
+          "type": "Select",
+          "inputs": {
+            "from": "@result('Scope_Main')",
+            "select": "@concat('<li><b>', item()?['name'], '</b>: ', item()?['status'], ' ', coalesce(item()?['error']?['code'], item()?['outputs']?['statusCode'], ''), ' ', coalesce(item()?['error']?['message'], ''), '</li>')"
+          },
+          "runAfter": {}
+        },
+        "Alert_run_failed": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SendEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "emailMessage/To": "@{concat(parameters('PMOOwnerEmail'), if(empty(parameters('PMOSupportMailboxEmail')), '', concat(';', parameters('PMOSupportMailboxEmail'))))}",
+              "emailMessage/Subject": "@{concat('Flow failed: ', workflow()?['tags']?['flowDisplayName'])}",
+              "emailMessage/Body": "<p>The flow stopped with an error it did not handle.</p><p>Document: <a href=\"@{triggerBody()?['{Link}']}\">@{triggerBody()?['{Link}']}</a><br>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p><ul>@{join(body('Select_failed_steps'), '')}</ul><p>Compare the document's version with Approved version in Document Sign-off Log. If they differ, set Approval status to Draft.</p>",
+              "emailMessage/Importance": "High"
+            }
+          },
+          "runAfter": {
+            "Select_failed_steps": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}

@@ -96,7 +96,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 14px; }
     <a class="card" href="{SiteUrl}/Lists/GovernanceCalendar" target="_top"><strong>Governance calendar</strong><span>Steering Committee dates and submission deadlines</span></a>
   </div>
   <nav class="toc" aria-label="On this page">
-    <a href="#risk">Report a risk</a><a href="#escalate">Board escalation</a><a href="#change">Change requests</a>
+    <a href="#risk">Report a risk</a><a href="#escalate">Board escalation</a><a href="#change">Change requests</a><a href="#signoff">Document sign-off</a>
     <a href="#dates">Moving a date</a><a href="#badges">Colours and badges</a><a href="#pmo">What the PMO sees</a><a href="#help">Help</a>
   </nav>
 </header>
@@ -171,6 +171,19 @@ the Steering Committee's daily digest if it passes its target date.</p>
 </table></div>
 </section>
 
+<section class="panel" id="signoff">
+<h2>Get a document signed off</h2>
+<ol class="steps">
+  <li>In the <a href="{SiteUrl}/PortfolioDocuments" target="_top">Portfolio Document Repository</a>, set the document's <strong>type</strong> and <strong>workstream</strong>.</li>
+  <li>Finish your edits, close the document and check it in.</li>
+  <li>Set <strong>Sign-off status</strong> to <strong>Ready for sign-off</strong>.</li>
+</ol>
+<p>Each person is asked in Teams and by email, one after the other: usually the service owner, then the PMO, then
+the sponsor. Each has 14 days and gets two reminders. You get an email with the result.</p>
+<div class="note"><p><strong>Don't edit the document while it is being signed.</strong> Any change, even to its
+properties, cancels the sign-off and it starts again. A change after approval puts the document back to Draft.</p></div>
+</section>
+
 <section class="panel" id="dates">
 <h2>Moving a target or due date</h2>
 <p>Every time a RAID target date or an action due date is <strong>moved later</strong>, the change is recorded:
@@ -216,7 +229,7 @@ mailbox. The standard delivery framework, stage-gate guidance and templates are 
 <a href="{SiteUrl}/GovernanceFramework" target="_top">Governance Framework &amp; SOPs</a>.</p>
 </section>
 
-<footer><p>Enterprise PMO Governance Hub 1.2.1.0. Generated from the solution's configuration, so the
+<footer><p>Enterprise PMO Governance Hub 1.3.0.0. Generated from the solution's configuration, so the
 timings and thresholds here are the ones the flows use. If the PMO changes a threshold, this page is regenerated.</p></footer>
 </div>
 </body>

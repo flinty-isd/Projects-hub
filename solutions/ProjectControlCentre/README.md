@@ -45,6 +45,8 @@ Committee: the same tolerances as flow 04 in `EnterprisePMO`.
 - **It does not write to SharePoint itself.** SharePoint's HTML pages run in a sandbox that cannot call
   SharePoint. The page makes a build file instead, and a flow or script creates the project (below).
 - **It does not create a Planner plan or a separate site.**
+- **It does not get documents signed.** In SharePoint, PMO flows 06 to 08 do
+  ([Document sign-off](../EnterprisePMO/README.md#document-sign-off)).
 - **It sends nothing.** Reminders are copied and pasted. Automatic emails and Teams posts are the job of the PMO flows.
 - **Approval is a record, not a signature,** and the page does not check who is typing. Keep the signed PID.
 - The critical path uses finish-to-start links and a Monday to Friday week. It has no bank holidays,
@@ -60,7 +62,7 @@ build file. From that one file come:
 |---|---|
 | Project page, published | Site Pages: `<project ID>.aspx`, with its milestones, open risks and open actions |
 | 14 documents and a calendar | Portfolio Document Repository, folder `<project ID>` |
-| Risks, actions, decisions, changes | The PMO's own lists, so flows 01 to 05 work for the project |
+| Risks, actions, decisions, changes | The PMO's own lists, so PMO flows work for the project |
 | Plan, budget, benefits, gates and 9 more | Shared project lists, filtered by Project ID |
 | The project itself | A row in PMO Workstreams, with the project ID as its code |
 

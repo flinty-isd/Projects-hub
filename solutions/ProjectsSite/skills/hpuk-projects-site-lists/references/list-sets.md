@@ -6,7 +6,7 @@ Three sets of lists can go on the projects site. `scripts/Provision-ProjectLists
 
 | Set | Lists | For | Used by |
 |---|---|---|---|
-| `pmo` | 10 | Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries and the PMO flows' audit lists. | Enterprise PMO flows 01-05 and the Portfolio-Governance-Hub page. |
+| `pmo` | 12 | Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries, document sign-off rules and log, and the PMO flows' audit lists. | Enterprise PMO flows 01-08 and the Portfolio-Governance-Hub page. |
 | `controlcentre` | 6 | SP_ lists behind the Project Control Centre pages: migration register, page delivery, actions, RAID, decisions, project updates. | The four Control Centre pages (List and Quick Chart web parts) and the Control Centre Power App. |
 | `board` | 5 | Programme Status, Board Decisions, Programme RAID, Migration Waves and Programme Gates for the Project Management Control Board portal. | PortalSnapshots flow P2, which republishes the Control Board page from them. |
 | `project` | 14 | Project Build Requests and 13 shared registers (plan, budget, benefits, gates and so on) that every project on the site uses, one set of rows per project. Risks, actions, decisions and changes go in the `pmo` lists, so create that set too. | ProjectControlCentre flow PC1 and New-ProjectInSharePoint.ps1, which set up a project from a build file. |
@@ -23,9 +23,9 @@ These do the same job in different sets. Choose one per role where you can; if y
 
 ## `pmo`: Enterprise PMO hub
 
-Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries and the PMO flows' audit lists.
+Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries, document sign-off rules and log, and the PMO flows' audit lists.
 
-**Used by:** Enterprise PMO flows 01-05 and the Portfolio-Governance-Hub page.
+**Used by:** Enterprise PMO flows 01-08 and the Portfolio-Governance-Hub page.
 
 **After creating the lists:**
 
@@ -47,6 +47,7 @@ One row per portfolio workstream. Every RAID item, action, change request and do
 | Budget RAG (`BudgetRAG`) | choice |  | Red, Amber, Green |
 | Scope RAG (`ScopeRAG`) | choice |  | Red, Amber, Green |
 | Status summary (`StatusSummary`) | multi-line text |  |  |
+| Service owner (`ServiceOwner`) | person |  | Who runs the service after the project. Signs off documents that need a service owner. |
 
 ### Master RAID Log
 
@@ -135,9 +136,12 @@ Approved charters, PIDs, stage-gate submissions and closure reports.
 
 | Column (internal name) | Type | Required | Choices / notes |
 |---|---|---|---|
-| Document type (`DocumentType`) | choice | yes | Project Initiation Document (PID), Approved Baseline Charter, Stage Gate Submission, Closure Report, Other |
+| Document type (`DocumentType`) | choice | yes | Project Initiation Document (PID), Business Case, Approved Baseline Charter, Stage Gate Submission, Closure Report, BAU Handover, Other |
 | Workstream (`Workstream`) | lookup to PMO Workstreams |  |  |
 | Approval status (`ApprovalStatus`) | choice |  | Draft, Approved, Superseded |
+| Sign-off status (`SignOffStatus`) | choice |  | Not started, Ready for sign-off, In sign-off, Approved, Rejected, Not complete |
+| Sign-off reference (`SignOffRef`) | text |  | Written by a flow; hidden from forms. The sign-off in progress, or the last one. Matches Document Sign-off Log. |
+| Sign-off note (`SignOffNote`) | multi-line text |  | Written by a flow; hidden from forms. |
 
 ### Governance Framework and SOPs
 
@@ -197,6 +201,42 @@ Written by flow 01 only: one row per daily digest (Title digest|yyyy-MM-dd). The
 | Overdue escalations (`EscalationsCount`) | number |  |  |
 | Overdue board actions (`ActionsCount`) | number |  |  |
 | Flow run ID (`FlowRunId`) | text |  |  |
+
+### Document Sign-off Rules
+
+Who signs off each type of document, and in what order. One row per signature. Changes apply to the next sign-off that starts.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Document type (`DocumentType`) | choice | yes | Project Initiation Document (PID), Business Case, Approved Baseline Charter, Stage Gate Submission, Closure Report, BAU Handover, Other |
+| Order (`StepOrder`) | number | yes | 1 is asked first. Each person is asked only after the one before has approved. |
+| Signs as (`SignatoryRole`) | choice | yes | Project manager, Service owner, Sponsor, PMO, IT Operations, Other |
+| Approver emails (`ApproverEmails`) | text |  | Needed for PMO, IT Operations and Other. Separate several with ; and the first to answer decides. For the other roles, leave empty to use the person on the project. |
+| Active (`Active`) | yes/no |  |  |
+
+### Document Sign-off Log
+
+The record of every signature: who, in what role, when, on which version, and what they said. Written only by the sign-off flows.
+
+| Column (internal name) | Type | Required | Choices / notes |
+|---|---|---|---|
+| Sign-off reference (`RequestRef`) | text | yes | Written by a flow; hidden from forms. |
+| Document ID (`DocumentId`) | number | yes | Written by a flow; hidden from forms. |
+| Document link (`DocumentLink`) | multi-line text |  | Written by a flow; hidden from forms. |
+| Document type (`DocumentType`) | text |  | Written by a flow; hidden from forms. |
+| Workstream (`Workstream`) | lookup to PMO Workstreams |  | Written by a flow; hidden from forms. |
+| Version signed (`DocumentVersion`) | text |  | Written by a flow; hidden from forms. The version in the document's version history that this person was asked about. |
+| Order (`StepNumber`) | number |  | Written by a flow; hidden from forms. |
+| Signs as (`SignatoryRole`) | text |  | Written by a flow; hidden from forms. |
+| Asked (`AskedEmails`) | text |  | Written by a flow; hidden from forms. |
+| Status (`Status`) | choice | yes | Written by a flow; hidden from forms. Not yet asked, To ask, Asked, Approved, Rejected, No answer, Cancelled |
+| Asked on (`AskedOn`) | date/time |  | Written by a flow; hidden from forms. |
+| Answered by (`AnsweredBy`) | text |  | Written by a flow; hidden from forms. |
+| Answered on (`AnsweredOn`) | date/time |  | Written by a flow; hidden from forms. |
+| Comments (`AnswerComments`) | multi-line text |  | Written by a flow; hidden from forms. |
+| Tell the result to (`NotifyEmails`) | text |  | Written by a flow; hidden from forms. |
+| Approved version (`FinalVersion`) | text |  | Written by a flow; hidden from forms. On the last signature only: the version number once the document was marked Approved. |
+| Flow run (`AskRunId`) | text |  | Written by a flow; hidden from forms. |
 
 ## `controlcentre`: Project Control Centre
 

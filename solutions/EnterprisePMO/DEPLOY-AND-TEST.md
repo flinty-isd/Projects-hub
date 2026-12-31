@@ -17,7 +17,7 @@ repeats the same steps from the same deployment kit (check its
        -LeadershipContacts <director-upn>, <head-of-pmo-upn>, <governance-lead-upn>
    ```
 
-   Check: all 10 lists and libraries exist and versioning is on. *Tracked date
+   Check: all 12 lists and libraries exist and versioning is on. *Tracked date
    (flow)* and *Tracked status (flow)* don't appear on the new or edit forms.
    *RAG rating* shows a coloured pill.
 3. **HTML pages.** In the **Site Pages** library: *Settings > Library settings
@@ -29,10 +29,20 @@ repeats the same steps from the same deployment kit (check its
 4. Finish the page by hand, following the steps the script prints (Quick
    Links, Power BI, commentary, People). Then make it the home page.
 5. **Permissions.** Give the flow owner Edit on the site. Make PMO Trend
-   Snapshots, PMO Date Push Log and PMO Digest History **read-only** for
+   Snapshots, PMO Date Push Log, PMO Digest History and Document Sign-off Log **read-only** for
    everyone else: break inheritance, grant Read to members and Edit to the
    flow owner only. They are the audit trail.
 6. Add at least two rows to *PMO Workstreams* (Active = Yes).
+7. **Document sign-off.** Let only the PMO edit *Document Sign-off Rules*. If the Portfolio Document
+   Repository was there before version 1.3, add the choices *Business Case* and *BAU Handover* to its
+   *Document type* column by hand: the script never changes an existing column. Then add the rules:
+
+   ```powershell
+   ./provisioning/Add-SignOffRules.ps1 -SiteUrl <site-url> -PmoApprovers <pmo-lead-email> -ITOperationsApprovers <it-ops-email> -ClientId <pnp-app-id> -Interactive -PlanOnly
+   ```
+
+   Run it again without `-PlanOnly`. Fill in *Sponsor*, *Workstream lead* and *Service owner* for each
+   project in *PMO Workstreams*.
 
 ## 2. Teams
 
@@ -53,9 +63,9 @@ repeats the same steps from the same deployment kit (check its
    `PMOOwnerEmail`, the four Teams IDs, the approvers (`CRPMOApproverEmails`,
    `CRSteerCoApproverEmails`, `EscalationApproverEmails`), the change
    tolerances and, if you want copies, `PMOSupportMailboxEmail`. Leave
-   `DigestEnabled`, `EarlyWarningEnabled`, `CRApprovalsEnabled` and
-   `EscalationAlertsEnabled` at No for now.
-4. Turn on 03a and 03b first, then 05, 04, 01 and 02.
+   `DigestEnabled`, `EarlyWarningEnabled`, `CRApprovalsEnabled`,
+   `EscalationAlertsEnabled` and `SignOffEnabled` at No for now.
+4. Turn on 03a and 03b first, then 05, 04, 01 and 02, then 08, 07 and 06.
 
 ## 4. Tests
 
@@ -90,6 +100,17 @@ Run each test and record the result (pass / fail, run ID).
 | T26 | Hub section 5 | The open CRs and the escalation requests show, with outcome badges |
 | T27 | Open `SitePages/PMO-Hub-Guide.html` and the *How to use the PMO hub* quick link | It opens as a page, not a download. Select *Report a risk or issue*: the RAID new-item form opens. If links do nothing (the sandbox blocks top navigation), set `LINK_TARGET = "_blank"` in `tools/build_pages.py`, regenerate and re-upload |
 | T28 | Both HTML pages on a phone, and with dark mode on | Readable, no sideways scrolling, badges show their words |
+| T29 | `SignOffEnabled` = No. Set a document to *Ready for sign-off* | Back to *Not started* with a note that it is switched off. Nobody asked |
+| T30 | `SignOffEnabled` = Yes. A Business Case with all three people named. Set it to *Ready for sign-off* | Three rows in Document Sign-off Log. Only the service owner is asked, in Teams and by email. After each approval the next person is asked within a few minutes |
+| T31 | Approve all three | *Approved* on both status columns, one email to the project manager. Each row has the name, date and version. The last row has *Approved version* equal to the document's current version |
+| T32 | Wait 10 minutes and do nothing | It stays Approved. **If it goes back to Draft, stop and check how versions are numbered in the library** |
+| T33 | Edit the document in Word and close it | Back to Draft within a few minutes of closing, with an email. Repeat with the file left open: it changes after it is closed |
+| T34 | Sign again; the PMO rejects with a comment | *Rejected* with the comment. The sponsor is never asked |
+| T35 | Edit the document while the sponsor is deciding, then approve | *Not complete*, and the sponsor's row is *Cancelled* |
+| T36 | The last person approves with the document still open in Word | *Approved* within about 10 minutes of closing it |
+| T37 | Clear the project's sponsor and set *Ready for sign-off* | *Not complete*, and the note names the missing role. Nobody asked |
+| T38 | Set *Ready for sign-off* again while someone is deciding | The old rows are *Cancelled* and new ones start. An answer to the old request changes nothing |
+| T39 | Leave one unanswered (shorten the times in a dev copy) | Two reminders, then *No answer* and *Not complete* |
 | T17 | Hub page | Each panel shows its view, and overdue dates show red with *overdue*. Comments are off. The page works on a phone |
 
 ## 5. Run checks (BAU)
@@ -116,5 +137,11 @@ Run each test and record the result (pass / fail, run ID).
 - **Churn tracker failed**: the next edit of the item retries it, because the
   tracked values weren't updated. For a date push that failed, the push is
   still detected on the next edit as long as the date stays later.
+- **Document sign-off stuck**: look at its rows in Document Sign-off Log. *Asked* with nobody
+  answering: wait, or name another person and set the document to *Ready for sign-off* again. After a
+  *Flow failed* email from flow 07, fix the cause and set that row's Status to *To ask*. Do not type
+  approvals into the log.
+- **An answer given after the 14 days, or to a cancelled request, is ignored.** Teams may still show
+  the old request.
 - **Turning a churn tracker off loses nothing**: when it's back on, the first
   edit of each item compares against the last tracked value.

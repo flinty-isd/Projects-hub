@@ -4,8 +4,8 @@
     "pmo": {
       "title": "Enterprise PMO hub",
       "solution": "EnterprisePMO",
-      "purpose": "Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries and the PMO flows' audit lists.",
-      "usedBy": "Enterprise PMO flows 01-05 and the Portfolio-Governance-Hub page.",
+      "purpose": "Workstreams, Master RAID Log, Action and Decision Tracker, Change Requests, governance calendar, document libraries, document sign-off rules and log, and the PMO flows' audit lists.",
+      "usedBy": "Enterprise PMO flows 01-08 and the Portfolio-Governance-Hub page.",
       "next": [
         "Run EnterprisePMO/provisioning/Provision-PMOHub.ps1 on the same site for the views, RAG/due-date formatting, hub page and HTML pages (it skips lists that already exist).",
         "Import the EnterprisePMO solution and set PMOSiteUrl to this site."

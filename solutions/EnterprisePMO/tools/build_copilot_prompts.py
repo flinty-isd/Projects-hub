@@ -99,8 +99,8 @@ run the tests in `DEPLOY-AND-TEST.md`.
 
 | Part | Copilot | Builds |
 |------|---------|--------|
-| A | Copilot in Microsoft Lists / SharePoint | The 10 lists and libraries, the formatting, the hub page |
-| B | Copilot in Power Automate | Flows 01–05 |
+| A | Copilot in Microsoft Lists / SharePoint | The {len(SCHEMA['lists'])} lists and libraries, the formatting, the hub page |
+| B | Copilot in Power Automate | Flows 01–05. Import 06–08 from the solution |
 | C | Copilot Studio (and Forms) | Ways to submit a risk without opening SharePoint |
 | D | Microsoft 365 Copilot Chat | Running the hub: commentary, Steering Committee packs, RAID hygiene |
 

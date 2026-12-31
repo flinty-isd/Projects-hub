@@ -54,7 +54,7 @@ SITES = [
      [("News and notices", "SharePointNews", "News flows C1 and C3b. Distribution and delivery lists live on HPUK News.", [l for l in NEWS if "Other News" in (l.get("sites") or [])], True)], None),
     ("projects", "Projects site", "/sites/hpuk-pof-projects",
      "Project management lists in three sets. The hpuk-projects-site-lists skill creates any combination of them.",
-     [("Enterprise PMO hub", "EnterprisePMO", "Set pmo. PMO flows 01 to 05 and the Portfolio Governance Hub page.", PMO, False),
+     [("Enterprise PMO hub", "EnterprisePMO", "Set pmo. PMO flows 01 to 08 and the Portfolio Governance Hub page.", PMO, False),
       ("Project Control Centre", "SharePointControlCentre", "Set controlcentre. The Control Centre pages and Power App. SP_MigrationRegister is the live register: checked, never created.", CC, False),
       ("Control Board", "PortalSnapshots", "Set board. Read by portal flow P2 for the Project Management Control Board.", portal("board"), False)],
      ("The three sets overlap. Each has its own RAID log and decisions list, so agree which is the master before creating more than one set on the site.",

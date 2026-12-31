@@ -9,7 +9,7 @@ combination:
 
 | Set | Lists | Source |
 |---|---|---|
-| `pmo` | 10: Enterprise PMO hub | `EnterprisePMO/sharepoint/list-schema.json` |
+| `pmo` | 12: Enterprise PMO hub | `EnterprisePMO/sharepoint/list-schema.json` |
 | `controlcentre` | 6: Project Control Centre (`SP_MigrationRegister` is checked only) | `SharePointControlCentre/sharepoint/list-schema.json` |
 | `board` | 5: Control Board lists for portal flow P2 | `PortalSnapshots/sharepoint/list-schema.json` (lists on the Control Board site only) |
 | `project` | 14: shared project registers and the build request library | `ProjectControlCentre/sharepoint/list-schema.json` |

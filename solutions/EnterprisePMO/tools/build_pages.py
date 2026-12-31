@@ -184,7 +184,7 @@ def guide():
     <a class="card" href="{url('PMO Governance Calendar')}" target="{LINK_TARGET}"><strong>Governance calendar</strong><span>Steering Committee dates and submission deadlines</span></a>
   </div>
   <nav class="toc" aria-label="On this page">
-    <a href="#risk">Report a risk</a><a href="#escalate">Board escalation</a><a href="#change">Change requests</a>
+    <a href="#risk">Report a risk</a><a href="#escalate">Board escalation</a><a href="#change">Change requests</a><a href="#signoff">Document sign-off</a>
     <a href="#dates">Moving a date</a><a href="#badges">Colours and badges</a><a href="#pmo">What the PMO sees</a><a href="#help">Help</a>
   </nav>
 </header>
@@ -253,6 +253,19 @@ the Steering Committee's daily digest if it passes its target date.</p>
 </table></div>
 </section>
 
+<section class="panel" id="signoff">
+<h2>Get a document signed off</h2>
+<ol class="steps">
+  <li>In the {a(url('Portfolio Document Repository'), 'Portfolio Document Repository')}, set the document's <strong>type</strong> and <strong>workstream</strong>.</li>
+  <li>Finish your edits, close the document and check it in.</li>
+  <li>Set <strong>Sign-off status</strong> to <strong>Ready for sign-off</strong>.</li>
+</ol>
+<p>Each person is asked in Teams and by email, one after the other: usually the service owner, then the PMO, then
+the sponsor. Each has 14 days and gets two reminders. You get an email with the result.</p>
+<div class="note"><p><strong>Don't edit the document while it is being signed.</strong> Any change, even to its
+properties, cancels the sign-off and it starts again. A change after approval puts the document back to Draft.</p></div>
+</section>
+
 <section class="panel" id="dates">
 <h2>Moving a target or due date</h2>
 <p>Every time a RAID target date or an action due date is <strong>moved later</strong>, the change is recorded:
@@ -316,7 +329,8 @@ def reference():
     switches = [("DigestEnabled", "01", "Daily overdue digest to the Steering Committee channel"),
                 ("EarlyWarningEnabled", "02", "Advisory cards to the PMO Risk Advisory channel (snapshots are written either way)"),
                 ("CRApprovalsEnabled", "04", "Change request approvals (off: requests stay Submitted)"),
-                ("EscalationAlertsEnabled", "05", "Steering Committee card when an escalation is approved (the approval runs either way)")]
+                ("EscalationAlertsEnabled", "05", "Steering Committee card when an escalation is approved (the approval runs either way)"),
+                ("SignOffEnabled", "06", "Document sign-off")]
     sw = "\n".join(f"<tr><td><code>{n}</code></td><td>{f}</td><td>{w}</td><td>{'Yes' if d(n) else 'No'}</td></tr>" for n, f, w in switches)
     lists = "\n".join(
         f"<tr><td>{a(url(l['listTitle']), escape(l['listTitle']))}</td><td>{escape(l['listDescription'])}</td></tr>"
@@ -339,9 +353,10 @@ def reference():
 <tr><th>Decision</th><th>Approvers (setting)</th><th>Rule</th><th>Time limit</th></tr>
 <tr><td>Change request, PMO review</td><td><code>CRPMOApproverEmails</code></td><td>Every request. Rejecting returns it to the requester.</td><td>14 days</td></tr>
 <tr><td>Change request, Steering Committee</td><td><code>CRSteerCoApproverEmails</code></td><td>After PMO approval, when it is a scope change, budget impact over £{d('CRBudgetTolerance'):,} (<code>CRBudgetTolerance</code>) or schedule impact over {d('CRScheduleToleranceDays')} days (<code>CRScheduleToleranceDays</code>)</td><td>21 days</td></tr>
+<tr><td>Document sign-off</td><td>{a(url('Document Sign-off Rules'), 'Document Sign-off Rules')}</td><td>Set by document type, asked in order. The project manager, service owner and sponsor come from PMO Workstreams. One rejection stops it.</td><td>14 days each</td></tr>
 <tr><td>RAID Board escalation</td><td><code>EscalationApproverEmails</code></td><td>When someone ticks Request Executive Board escalation</td><td>3 days</td></tr>
 </table></div>
-<p>The first approver to respond decides. Approvals can be reassigned in Teams or the Approvals app. A request not
+<p>The first approver to respond decides. Approvals can be reassigned in Teams or the Approvals app, except document sign-off. A request not
 decided in time becomes <span class="badge red">Decision overdue</span> (change request) or
 <span class="badge red">Not decided</span> (escalation), and the PMO mailbox is emailed.</p>
 </section>
@@ -368,6 +383,8 @@ scores are kept in PMO Trend Snapshots for the Power BI trend report.</p>
 <tr><td>03a / 03b Churn trackers</td><td>Within 5 minutes of a change</td><td>Date pushes, original baseline, closed and completed dates</td></tr>
 <tr><td>04 Change requests</td><td>Within 5 minutes of a new request</td><td>Reference, PMO review, Steering Committee decision</td></tr>
 <tr><td>05 Escalation requests</td><td>Within 5 minutes of the tick</td><td>Head of PMO approval; flag and Steering Committee card</td></tr>
+<tr><td>06 / 07 Document sign-off</td><td>Within 5 minutes of Ready for sign-off</td><td>Asks each signatory in turn, reminds after {d('SignOffReminderDays')} and {2 * d('SignOffReminderDays')} days, records every answer</td></tr>
+<tr><td>08 Signed document changed</td><td>Within 5 minutes of a save</td><td>Puts an approved document back to Draft</td></tr>
 </table></div>
 <p>"Overdue" means past the date in UK time: an item due today is never overdue today.</p>
 </section>
@@ -388,7 +405,7 @@ Environment variables). To stop all posting at once, set the first two to No.</p
 <tr><th>List</th><th>Purpose</th></tr>
 {lists}
 </table></div>
-<p>PMO Trend Snapshots, PMO Date Push Log and PMO Digest History are the audit trail: read-only for everyone
+<p>PMO Trend Snapshots, PMO Date Push Log, PMO Digest History and Document Sign-off Log are the audit trail: read-only for everyone
 except the flow owner.</p>
 </section>
 
@@ -404,6 +421,10 @@ Decision Made item in the Action and Decision Tracker.</p></details>
 <details><summary>An escalation request is stuck in Requested</summary>
 <p>Its run failed after claiming it. Set Escalation status back to Not requested; if the box is still ticked, the
 next edit sends a new approval.</p></details>
+<details><summary>A document is stuck In sign-off</summary>
+<p>Look at its rows in Document Sign-off Log. If the person asked has left or is away, name somebody else in PMO
+Workstreams or Document Sign-off Rules, then set the document to Ready for sign-off again. That cancels the old
+request and starts from the first signatory.</p></details>
 <details><summary>A "Flow failed" email arrived</summary>
 <p>Open the run from the link, find the failed step, fix the cause and resubmit. See Stopping and recovery in
 DEPLOY-AND-TEST.md in the deployment kit.</p></details>

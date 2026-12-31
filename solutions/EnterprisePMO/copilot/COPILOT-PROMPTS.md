@@ -21,8 +21,8 @@ run the tests in `DEPLOY-AND-TEST.md`.
 
 | Part | Copilot | Builds |
 |------|---------|--------|
-| A | Copilot in Microsoft Lists / SharePoint | The 10 lists and libraries, the formatting, the hub page |
-| B | Copilot in Power Automate | Flows 01–05 |
+| A | Copilot in Microsoft Lists / SharePoint | The 12 lists and libraries, the formatting, the hub page |
+| B | Copilot in Power Automate | Flows 01–05. Import 06–08 from the solution |
 | C | Copilot Studio (and Forms) | Ways to submit a risk without opening SharePoint |
 | D | Microsoft 365 Copilot Chat | Running the hub: commentary, Steering Committee packs, RAID hygiene |
 
@@ -63,6 +63,7 @@ Power Automate flows read them by internal name:
 - Budget RAG (internal name BudgetRAG): choice; choices "Red", "Amber", "Green"
 - Scope RAG (internal name ScopeRAG): choice; choices "Red", "Amber", "Green"
 - Status summary (internal name StatusSummary): multiple lines of plain text
+- Service owner (internal name ServiceOwner): person (people only)
 Turn on version history. Don't add any other columns.
 ```
 
@@ -176,9 +177,12 @@ Create a document library called "Portfolio Document Repository" on this site, a
 Purpose: Approved charters, PIDs, stage-gate submissions and closure reports.
 Keep the built-in Title column. Add these columns, using exactly these internal names, because
 Power Automate flows read them by internal name:
-- Document type (internal name DocumentType): choice; choices "Project Initiation Document (PID)", "Approved Baseline Charter", "Stage Gate Submission", "Closure Report", "Other"; required
+- Document type (internal name DocumentType): choice; choices "Project Initiation Document (PID)", "Business Case", "Approved Baseline Charter", "Stage Gate Submission", "Closure Report", "BAU Handover", "Other"; required
 - Workstream (internal name Workstream): lookup to the PMO Workstreams list, showing Title
 - Approval status (internal name ApprovalStatus): choice; choices "Draft", "Approved", "Superseded"; default Draft
+- Sign-off status (internal name SignOffStatus): choice; choices "Not started", "Ready for sign-off", "In sign-off", "Approved", "Rejected", "Not complete"; default Not started
+- Sign-off reference (internal name SignOffRef): single line of text; hidden from the new and edit forms (a flow writes it)
+- Sign-off note (internal name SignOffNote): multiple lines of plain text; hidden from the new and edit forms (a flow writes it)
 Turn on version history. Don't add any other columns.
 ```
 
@@ -258,6 +262,52 @@ Power Automate flows read them by internal name:
 - Overdue escalations (internal name EscalationsCount): number
 - Overdue board actions (internal name ActionsCount): number
 - Flow run ID (internal name FlowRunId): single line of text
+Turn on version history. Don't add any other columns.
+```
+
+### A1.11 Document Sign-off Rules
+
+Where: **Microsoft Lists > New list > Describe your list with Copilot** on the PMO site.
+
+```text
+Create a list called "Document Sign-off Rules" on this site, at the address Lists/DocumentSignOffRules.
+Purpose: Who signs off each type of document, and in what order. One row per signature. Changes apply to the next sign-off that starts.
+Keep the built-in Title column. Add these columns, using exactly these internal names, because
+Power Automate flows read them by internal name:
+- Document type (internal name DocumentType): choice; choices "Project Initiation Document (PID)", "Business Case", "Approved Baseline Charter", "Stage Gate Submission", "Closure Report", "BAU Handover", "Other"; required
+- Order (internal name StepOrder): number; required
+- Signs as (internal name SignatoryRole): choice; choices "Project manager", "Service owner", "Sponsor", "PMO", "IT Operations", "Other"; required
+- Approver emails (internal name ApproverEmails): single line of text
+- Active (internal name Active): yes/no; default Yes
+Turn on version history. Don't add any other columns.
+```
+
+### A1.12 Document Sign-off Log
+
+Where: **Microsoft Lists > New list > Describe your list with Copilot** on the PMO site.
+
+```text
+Create a list called "Document Sign-off Log" on this site, at the address Lists/DocumentSignOffLog.
+Purpose: The record of every signature: who, in what role, when, on which version, and what they said. Written only by the sign-off flows.
+Keep the built-in Title column. Add these columns, using exactly these internal names, because
+Power Automate flows read them by internal name:
+- Sign-off reference (internal name RequestRef): single line of text; required; hidden from the new and edit forms (a flow writes it)
+- Document ID (internal name DocumentId): number; required; hidden from the new and edit forms (a flow writes it)
+- Document link (internal name DocumentLink): multiple lines of plain text; hidden from the new and edit forms (a flow writes it)
+- Document type (internal name DocumentType): single line of text; hidden from the new and edit forms (a flow writes it)
+- Workstream (internal name Workstream): lookup to the PMO Workstreams list, showing Title; hidden from the new and edit forms (a flow writes it)
+- Version signed (internal name DocumentVersion): single line of text; hidden from the new and edit forms (a flow writes it)
+- Order (internal name StepNumber): number; hidden from the new and edit forms (a flow writes it)
+- Signs as (internal name SignatoryRole): single line of text; hidden from the new and edit forms (a flow writes it)
+- Asked (internal name AskedEmails): single line of text; hidden from the new and edit forms (a flow writes it)
+- Status (internal name Status): choice; choices "Not yet asked", "To ask", "Asked", "Approved", "Rejected", "No answer", "Cancelled"; default Not yet asked; required; hidden from the new and edit forms (a flow writes it)
+- Asked on (internal name AskedOn): date and time; hidden from the new and edit forms (a flow writes it)
+- Answered by (internal name AnsweredBy): single line of text; hidden from the new and edit forms (a flow writes it)
+- Answered on (internal name AnsweredOn): date and time; hidden from the new and edit forms (a flow writes it)
+- Comments (internal name AnswerComments): multiple lines of plain text; hidden from the new and edit forms (a flow writes it)
+- Tell the result to (internal name NotifyEmails): single line of text; hidden from the new and edit forms (a flow writes it)
+- Approved version (internal name FinalVersion): single line of text; hidden from the new and edit forms (a flow writes it)
+- Flow run (internal name AskRunId): single line of text; hidden from the new and edit forms (a flow writes it)
 Turn on version history. Don't add any other columns.
 ```
 

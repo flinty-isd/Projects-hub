@@ -101,9 +101,10 @@ footer { margin-top: 40px; color: var(--muted); font-size: 14px; }
 <tr><th>Decision</th><th>Approvers (setting)</th><th>Rule</th><th>Time limit</th></tr>
 <tr><td>Change request, PMO review</td><td><code>CRPMOApproverEmails</code></td><td>Every request. Rejecting returns it to the requester.</td><td>14 days</td></tr>
 <tr><td>Change request, Steering Committee</td><td><code>CRSteerCoApproverEmails</code></td><td>After PMO approval, when it is a scope change, budget impact over £25,000 (<code>CRBudgetTolerance</code>) or schedule impact over 10 days (<code>CRScheduleToleranceDays</code>)</td><td>21 days</td></tr>
+<tr><td>Document sign-off</td><td><a href="{SiteUrl}/Lists/DocumentSignOffRules" target="_top">Document Sign-off Rules</a></td><td>Set by document type, asked in order. The project manager, service owner and sponsor come from PMO Workstreams. One rejection stops it.</td><td>14 days each</td></tr>
 <tr><td>RAID Board escalation</td><td><code>EscalationApproverEmails</code></td><td>When someone ticks Request Executive Board escalation</td><td>3 days</td></tr>
 </table></div>
-<p>The first approver to respond decides. Approvals can be reassigned in Teams or the Approvals app. A request not
+<p>The first approver to respond decides. Approvals can be reassigned in Teams or the Approvals app, except document sign-off. A request not
 decided in time becomes <span class="badge red">Decision overdue</span> (change request) or
 <span class="badge red">Not decided</span> (escalation), and the PMO mailbox is emailed.</p>
 </section>
@@ -132,6 +133,8 @@ scores are kept in PMO Trend Snapshots for the Power BI trend report.</p>
 <tr><td>03a / 03b Churn trackers</td><td>Within 5 minutes of a change</td><td>Date pushes, original baseline, closed and completed dates</td></tr>
 <tr><td>04 Change requests</td><td>Within 5 minutes of a new request</td><td>Reference, PMO review, Steering Committee decision</td></tr>
 <tr><td>05 Escalation requests</td><td>Within 5 minutes of the tick</td><td>Head of PMO approval; flag and Steering Committee card</td></tr>
+<tr><td>06 / 07 Document sign-off</td><td>Within 5 minutes of Ready for sign-off</td><td>Asks each signatory in turn, reminds after 3 and 6 days, records every answer</td></tr>
+<tr><td>08 Signed document changed</td><td>Within 5 minutes of a save</td><td>Puts an approved document back to Draft</td></tr>
 </table></div>
 <p>"Overdue" means past the date in UK time: an item due today is never overdue today.</p>
 </section>
@@ -146,6 +149,7 @@ Environment variables). To stop all posting at once, set the first two to No.</p
 <tr><td><code>EarlyWarningEnabled</code></td><td>02</td><td>Advisory cards to the PMO Risk Advisory channel (snapshots are written either way)</td><td>No</td></tr>
 <tr><td><code>CRApprovalsEnabled</code></td><td>04</td><td>Change request approvals (off: requests stay Submitted)</td><td>No</td></tr>
 <tr><td><code>EscalationAlertsEnabled</code></td><td>05</td><td>Steering Committee card when an escalation is approved (the approval runs either way)</td><td>No</td></tr>
+<tr><td><code>SignOffEnabled</code></td><td>06</td><td>Document sign-off</td><td>No</td></tr>
 </table></div>
 </section>
 
@@ -163,8 +167,10 @@ Environment variables). To stop all posting at once, set the first two to No.</p
 <tr><td><a href="{SiteUrl}/Lists/PMOTrendSnapshots" target="_top">PMO Trend Snapshots</a></td><td>Written by flow 02 only: one row per active workstream per week with the early-warning metrics. Read by Power BI for trends. Append-only; don&#x27;t edit.</td></tr>
 <tr><td><a href="{SiteUrl}/Lists/PMODatePushLog" target="_top">PMO Date Push Log</a></td><td>Written by flows 03a and 03b only: one row each time a RAID target date or action due date is moved later. Append-only audit trail; flow 02 reads it for churn.</td></tr>
 <tr><td><a href="{SiteUrl}/Lists/PMODigestHistory" target="_top">PMO Digest History</a></td><td>Written by flow 01 only: one row per daily digest (Title digest|yyyy-MM-dd). The row is claimed before posting so a re-run the same day posts nothing. Delete a Failed row to let a re-run post.</td></tr>
+<tr><td><a href="{SiteUrl}/Lists/DocumentSignOffRules" target="_top">Document Sign-off Rules</a></td><td>Who signs off each type of document, and in what order. One row per signature. Changes apply to the next sign-off that starts.</td></tr>
+<tr><td><a href="{SiteUrl}/Lists/DocumentSignOffLog" target="_top">Document Sign-off Log</a></td><td>The record of every signature: who, in what role, when, on which version, and what they said. Written only by the sign-off flows.</td></tr>
 </table></div>
-<p>PMO Trend Snapshots, PMO Date Push Log and PMO Digest History are the audit trail: read-only for everyone
+<p>PMO Trend Snapshots, PMO Date Push Log, PMO Digest History and Document Sign-off Log are the audit trail: read-only for everyone
 except the flow owner.</p>
 </section>
 
@@ -180,13 +186,17 @@ Decision Made item in the Action and Decision Tracker.</p></details>
 <details><summary>An escalation request is stuck in Requested</summary>
 <p>Its run failed after claiming it. Set Escalation status back to Not requested; if the box is still ticked, the
 next edit sends a new approval.</p></details>
+<details><summary>A document is stuck In sign-off</summary>
+<p>Look at its rows in Document Sign-off Log. If the person asked has left or is away, name somebody else in PMO
+Workstreams or Document Sign-off Rules, then set the document to Ready for sign-off again. That cancels the old
+request and starts from the first signatory.</p></details>
 <details><summary>A "Flow failed" email arrived</summary>
 <p>Open the run from the link, find the failed step, fix the cause and resubmit. See Stopping and recovery in
 DEPLOY-AND-TEST.md in the deployment kit.</p></details>
 <p>For people, not rules: the <a href="{SiteUrl}/SitePages/PMO-Hub-Guide.html" target="_top">PMO hub guide</a>.</p>
 </section>
 
-<footer><p>Enterprise PMO Governance Hub 1.2.1.0. Generated from the solution's configuration, so the
+<footer><p>Enterprise PMO Governance Hub 1.3.0.0. Generated from the solution's configuration, so the
 timings and thresholds here are the ones the flows use. If the PMO changes a threshold, this page is regenerated.</p></footer>
 </div>
 </body>

@@ -57,7 +57,7 @@ function projectPage(p, data, today) {
   const facts = [['Project ID', p.id], ['Sponsor', p.sponsor], ['Project manager', p.pm], ['Service owner', p.service || 'To be named'], ['Business area', p.area], ['Governance', `${p.tier}, ${p.approach.toLowerCase()}`], ['Classification', p.classification], ['Start', fmtDate(p.start)], ['Target finish', fmtDate(p.target)]];
   return [
     text(`<h2>What this project will do</h2><p>${htm(p.objective)}</p>${p.why ? `<h3>Why now</h3><p>${htm(p.why)}</p>` : ''}<h3>In scope</h3><p>${htm(p.scopeIn || 'To be confirmed')}</p><h3>Out of scope</h3><p>${htm(p.scopeOut || 'To be confirmed')}</p>`, pos(1, 1, 8)),
-    text(`<h2>Key facts</h2><p>${facts.map(([a, b]) => `<strong>${a}:</strong> ${htm(b)}`).join('<br>')}</p><p><strong>${docs}</strong></p>`, pos(1, 2, 4)),
+    text(`<h2>Key facts</h2><p>${facts.map(([a, b]) => `<strong>${a}:</strong> ${htm(b)}`).join('<br>')}</p><p><strong>${docs}</strong></p><p>To get a document signed off, close it and set its Sign-off status to Ready for sign-off.</p>`, pos(1, 2, 4)),
     text('<h2>Milestones and gates</h2>', pos(2, 1, 12, 1)), list('plan', PM_LISTS.plan, pos(2, 1, 12, 2)),
     text('<h2>Open risks and issues</h2>', pos(3, 1, 6, 1)), list('raid', PMO_LISTS.raid, pos(3, 1, 6, 2)),
     text('<h2>Open actions and decisions</h2>', pos(3, 2, 6, 1)), list('actions', PMO_LISTS.actions, pos(3, 2, 6, 2)),
@@ -76,7 +76,7 @@ function projectViews(p) {
 }
 
 const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8190) s += btoa(String.fromCharCode(...bytes.subarray(i, i + 8190))); return s; };
-const DOC_TYPES = { pid: 'Project Initiation Document (PID)', gates: 'Stage Gate Submission', close: 'Closure Report' };
+const DOC_TYPES = { case: 'Business Case', handover: 'BAU Handover', pid: 'Project Initiation Document (PID)', gates: 'Stage Gate Submission', close: 'Closure Report' };
 function buildFile(p, data, today, stamp) {
   const h = health(p, data, today), lists = {}, add = (l, items) => { (lists[l] ||= []).push(...items); };
   for (const r of REGISTERS) {
@@ -94,7 +94,7 @@ function buildFile(p, data, today, stamp) {
     format: 'hpuk-project-build', version: 1, created: today,
     project: { id: p.id, name: cut(p.name), classification: p.classification, pm: p.pm, sponsor: p.sponsor, pmEmail: p.pmEmail || '', sponsorEmail: p.sponsorEmail || '', serviceEmail: p.serviceEmail || '' },
     summary: `${p.id} ${p.name}\nObjective: ${p.objective}\nSponsor: ${p.sponsor}\nProject manager: ${p.pm}\nBusiness area: ${p.area}\nType: ${p.type}, ${p.tier} governance\nClassification: ${p.classification}\nDates: ${fmtDate(p.start)} to ${fmtDate(h.finish)}\nBudget: ${money(h.budget)}\nSponsor approval of the plan: ${p.approvedBy ? `recorded, ${p.approvedBy}, ${fmtDate(p.approvedOn)}` : 'not recorded yet'}\nCreates: ${count} list items, ${files.length} documents and one page`,
-    workstream: { body: JSON.stringify({ Title: cut(p.name), WorkstreamCode: p.id, SponsorId: p.sponsorEmail ? '@@SPONSOR@@' : null, WorkstreamLeadId: p.pmEmail ? '@@PM@@' : null, Active: p.status !== 'Closed', OverallRAG: h.overall, ScheduleRAG: h.rag.Schedule[0], BudgetRAG: h.rag.Cost[0], ScopeRAG: h.rag.Scope[0], StatusSummary: draftReport(p, data, today).title }) },
+    workstream: { body: JSON.stringify({ Title: cut(p.name), WorkstreamCode: p.id, SponsorId: p.sponsorEmail ? '@@SPONSOR@@' : null, WorkstreamLeadId: p.pmEmail ? '@@PM@@' : null, ServiceOwnerId: p.serviceEmail ? '@@SERVICE@@' : null, Active: p.status !== 'Closed', OverallRAG: h.overall, ScheduleRAG: h.rag.Schedule[0], BudgetRAG: h.rag.Cost[0], ScopeRAG: h.rag.Scope[0], StatusSummary: draftReport(p, data, today).title }) },
     lists: out, views: projectViews(p), page: { title: cut(`${p.id} ${p.name}`), description: cut(p.objective), canvas: JSON.stringify(projectPage(p, data, today)) }, files,
   });
 }

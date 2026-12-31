@@ -26,7 +26,7 @@ test('one approval creates the row, lists, documents, views and page', async () 
   const sp = site(), r = await go(sp); assert.equal(r.req.BuildStatus, 'Ready', JSON.stringify([r.req, problems(r)]));
   assert.deepEqual(problems(r).map(x => x.split(':')[0]).filter(x => !['Ensure_service', 'Find_page'].includes(x)), []);
   assert.equal(rowsIn(sp), total); assert.equal(Object.keys(sp.files).length, 15); assert.ok(Object.values(sp.files).every(f => f.ApprovalStatus === 'Draft' && f.WorkstreamId));
-  const ws = sp.lists['PMO Workstreams'].items[0]; assert.equal(ws.WorkstreamCode, 'PRJ-2027-007'); assert.equal(ws.SponsorId, 11); assert.equal(ws.WorkstreamLeadId, 12);
+  const ws = sp.lists['PMO Workstreams'].items[0]; assert.equal(ws.WorkstreamCode, 'PRJ-2027-007'); assert.equal(ws.SponsorId, 11); assert.equal(ws.WorkstreamLeadId, 12); assert.equal(ws.ServiceOwnerId, null); assert.deepEqual([...new Set(Object.values(sp.files).map(f => f.DocumentType))].sort(), ['BAU Handover', 'Business Case', 'Closure Report', 'Other', 'Project Initiation Document (PID)', 'Stage Gate Submission']);
   const raid = sp.lists['Master RAID Log'].items; assert.ok(raid.every(i => i.WorkstreamId === ws.Id)); assert.ok(raid.some(i => i.Title === '"@@PM@@"'), 'typed text is left as typed');
   const page = sp.pages['PRJ-2027-007.aspx']; assert.equal(page.Level, 1); assert.ok(!page.CanvasContent1.includes('@@')); for (const x of ['list-', 'view-']) assert.equal(page.CanvasContent1.split(`"${x}`).length - 1, 3);
   assert.equal(r.req.ProjectPage.Url, URL_ + '/SitePages/PRJ-2027-007.aspx'); assert.match(r.req.BuildNote, /gone@example\.com/); assert.equal(r.mails.length, 1); assert.ok(!/<Wi-Fi>/.test(r.mails[0]['emailMessage/Body']));

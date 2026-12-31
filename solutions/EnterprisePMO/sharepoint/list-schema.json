@@ -84,6 +84,13 @@
           "displayName": "Status summary",
           "type": "Note",
           "required": false
+        },
+        {
+          "internalName": "ServiceOwner",
+          "displayName": "Service owner",
+          "type": "Person",
+          "required": false,
+          "notes": "Who runs the service after the project. Signs off documents that need a service owner."
         }
       ]
     },
@@ -609,9 +616,12 @@
       "url": "PortfolioDocuments",
       "template": "DocumentLibrary",
       "builtinColumns": [
-        "LinkFilename",
+        "DocIcon",
         "FileLeafRef",
-        "DocIcon"
+        "LinkFilename",
+        "{FilenameWithExtension}",
+        "{IsFolder}",
+        "{Link}"
       ],
       "listDescription": "Approved charters, PIDs, stage-gate submissions and closure reports.",
       "fields": [
@@ -622,9 +632,11 @@
           "required": true,
           "choices": [
             "Project Initiation Document (PID)",
+            "Business Case",
             "Approved Baseline Charter",
             "Stage Gate Submission",
             "Closure Report",
+            "BAU Handover",
             "Other"
           ],
           "indexed": true
@@ -648,6 +660,37 @@
             "Superseded"
           ],
           "default": "Draft"
+        },
+        {
+          "internalName": "SignOffStatus",
+          "displayName": "Sign-off status",
+          "type": "Choice",
+          "required": false,
+          "choices": [
+            "Not started",
+            "Ready for sign-off",
+            "In sign-off",
+            "Approved",
+            "Rejected",
+            "Not complete"
+          ],
+          "default": "Not started",
+          "notes": "Close and check in the document, then set this to Ready for sign-off. The flows set the rest."
+        },
+        {
+          "internalName": "SignOffRef",
+          "displayName": "Sign-off reference",
+          "type": "Text",
+          "required": false,
+          "flowManaged": true,
+          "notes": "The sign-off in progress, or the last one. Matches Document Sign-off Log."
+        },
+        {
+          "internalName": "SignOffNote",
+          "displayName": "Sign-off note",
+          "type": "Note",
+          "required": false,
+          "flowManaged": true
         }
       ]
     },
@@ -900,6 +943,210 @@
           "displayName": "Flow run ID",
           "type": "Text",
           "required": false
+        }
+      ]
+    },
+    {
+      "listTitle": "Document Sign-off Rules",
+      "url": "Lists/DocumentSignOffRules",
+      "template": "GenericList",
+      "listDescription": "Who signs off each type of document, and in what order. One row per signature. Changes apply to the next sign-off that starts.",
+      "fields": [
+        {
+          "internalName": "DocumentType",
+          "displayName": "Document type",
+          "type": "Choice",
+          "required": true,
+          "choices": [
+            "Project Initiation Document (PID)",
+            "Business Case",
+            "Approved Baseline Charter",
+            "Stage Gate Submission",
+            "Closure Report",
+            "BAU Handover",
+            "Other"
+          ],
+          "indexed": true
+        },
+        {
+          "internalName": "StepOrder",
+          "displayName": "Order",
+          "type": "Number",
+          "required": true,
+          "notes": "1 is asked first. Each person is asked only after the one before has approved."
+        },
+        {
+          "internalName": "SignatoryRole",
+          "displayName": "Signs as",
+          "type": "Choice",
+          "required": true,
+          "choices": [
+            "Project manager",
+            "Service owner",
+            "Sponsor",
+            "PMO",
+            "IT Operations",
+            "Other"
+          ],
+          "notes": "Project manager, Service owner and Sponsor come from the project in PMO Workstreams."
+        },
+        {
+          "internalName": "ApproverEmails",
+          "displayName": "Approver emails",
+          "type": "Text",
+          "required": false,
+          "notes": "Needed for PMO, IT Operations and Other. Separate several with ; and the first to answer decides. For the other roles, leave empty to use the person on the project."
+        },
+        {
+          "internalName": "Active",
+          "displayName": "Active",
+          "type": "Boolean",
+          "required": false,
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "listTitle": "Document Sign-off Log",
+      "url": "Lists/DocumentSignOffLog",
+      "template": "GenericList",
+      "listDescription": "The record of every signature: who, in what role, when, on which version, and what they said. Written only by the sign-off flows.",
+      "fields": [
+        {
+          "internalName": "RequestRef",
+          "displayName": "Sign-off reference",
+          "type": "Text",
+          "required": true,
+          "indexed": true,
+          "flowManaged": true
+        },
+        {
+          "internalName": "DocumentId",
+          "displayName": "Document ID",
+          "type": "Number",
+          "required": true,
+          "indexed": true,
+          "flowManaged": true
+        },
+        {
+          "internalName": "DocumentLink",
+          "displayName": "Document link",
+          "type": "Note",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "DocumentType",
+          "displayName": "Document type",
+          "type": "Text",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "Workstream",
+          "displayName": "Workstream",
+          "type": "Lookup",
+          "required": false,
+          "lookupList": "PMO Workstreams",
+          "lookupField": "Title",
+          "flowManaged": true
+        },
+        {
+          "internalName": "DocumentVersion",
+          "displayName": "Version signed",
+          "type": "Text",
+          "required": false,
+          "flowManaged": true,
+          "notes": "The version in the document's version history that this person was asked about."
+        },
+        {
+          "internalName": "StepNumber",
+          "displayName": "Order",
+          "type": "Number",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "SignatoryRole",
+          "displayName": "Signs as",
+          "type": "Text",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "AskedEmails",
+          "displayName": "Asked",
+          "type": "Text",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "Status",
+          "displayName": "Status",
+          "type": "Choice",
+          "required": true,
+          "choices": [
+            "Not yet asked",
+            "To ask",
+            "Asked",
+            "Approved",
+            "Rejected",
+            "No answer",
+            "Cancelled"
+          ],
+          "default": "Not yet asked",
+          "indexed": true,
+          "flowManaged": true
+        },
+        {
+          "internalName": "AskedOn",
+          "displayName": "Asked on",
+          "type": "DateTime",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "AnsweredBy",
+          "displayName": "Answered by",
+          "type": "Text",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "AnsweredOn",
+          "displayName": "Answered on",
+          "type": "DateTime",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "AnswerComments",
+          "displayName": "Comments",
+          "type": "Note",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "NotifyEmails",
+          "displayName": "Tell the result to",
+          "type": "Text",
+          "required": false,
+          "flowManaged": true
+        },
+        {
+          "internalName": "FinalVersion",
+          "displayName": "Approved version",
+          "type": "Text",
+          "required": false,
+          "flowManaged": true,
+          "notes": "On the last signature only: the version number once the document was marked Approved."
+        },
+        {
+          "internalName": "AskRunId",
+          "displayName": "Flow run",
+          "type": "Text",
+          "required": false,
+          "flowManaged": true
         }
       ]
     }
