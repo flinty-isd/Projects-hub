@@ -33,15 +33,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $SiteUrl = $SiteUrl.TrimEnd('/')
 foreach ($e in "$PmoApprovers;$ITOperationsApprovers".Split(';')) { if ($e.Trim() -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$') { throw "Not an email address: '$e'" } }
-$rules = [ordered]@{
-    'Project Initiation Document (PID)' = 'Service owner', 'PMO', 'Sponsor'
-    'Business Case'                     = 'Service owner', 'PMO', 'Sponsor'
-    'Approved Baseline Charter'         = 'Service owner', 'PMO', 'Sponsor'
-    'Stage Gate Submission'             = 'PMO', 'Sponsor'
-    'BAU Handover'                      = 'Service owner', 'IT Operations'
-    'Closure Report'                    = 'Service owner', 'PMO', 'Sponsor'
-    'Other'                             = , 'Project manager'
-}
+$rules = (Get-Content (Join-Path (Split-Path -Parent $PSScriptRoot) 'sharepoint/sign-off-rules.json') -Raw | ConvertFrom-Json -AsHashtable).rules
 $emails = @{ 'PMO' = $PmoApprovers; 'IT Operations' = $ITOperationsApprovers }
 
 $clientArg = if ($ClientId) { @{ ClientId = $ClientId } } else { @{} }

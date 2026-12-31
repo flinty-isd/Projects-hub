@@ -68,6 +68,8 @@ build file. From that one file come:
 
 There are two ways to build it, with the same result:
 
+- **Flow [PC0](powerautomate/flows/PC0-Create-Project-Lists.json), once per site.** Creates the lists and
+  the document sign-off rules, without PowerShell. It emails a plan before it changes anything.
 - **Flow [PC1](powerautomate/flows/PC1-Project-Build.json).** Upload the file to *Project Build
   Requests*. The PMO approves, and the flow builds it and emails the link.
 - **Script [`New-ProjectInSharePoint.ps1`](provisioning/New-ProjectInSharePoint.ps1),** run by the
@@ -116,6 +118,6 @@ node --test solutions/ProjectControlCentre/tests/*.test.js
 | `src/sharepoint.js` | The build file: list rows, page, views |
 | `src/app.js`, `style.css`, `shell.html` | The screens |
 
-`flow.test.js` runs flow PC1 and `script.test.js` runs the PowerShell script (needs `pwsh`) against a simulated
+`setup-flow.test.js` runs flow PC0, `flow.test.js` runs flow PC1 and `script.test.js` runs the PowerShell script (needs `pwsh`) against a simulated
 site, including failed steps, repeat runs and bad files. CI (`.github/workflows/project-control-centre.yml`) runs
 them all and fails if the page, list schema or skill files are out of date.

@@ -7,6 +7,11 @@ repeats the same steps from the same deployment kit (check its
 
 ## 1. Site, lists and page
 
+**Without PowerShell:** on the projects site, flow PC0 creates the lists and the sign-off rules
+([`ProjectControlCentre/DEPLOY-AND-TEST.md`](../ProjectControlCentre/DEPLOY-AND-TEST.md)). Use it in place
+of step 2 and the script in step 7, and do steps 5 and 6 as written. The hub page, colour formatting and
+extra views (steps 3 and 4) are optional: the flows do not need them.
+
 1. Create the PMO site (a communication site, e.g. `/sites/EnterprisePMO`) and
    set its regional time zone to **(UTC+00:00) Dublin, Edinburgh, Lisbon,
    London**. The flows treat date-only columns as UK local dates.

@@ -3,22 +3,44 @@
 Do every step on a **test site and a dev environment** first. The rules in the
 [Power Platform deployment plan](../POWER-PLATFORM-DEPLOYMENT.md) apply.
 
-## 1. Lists (once per site)
+Nothing here needs PowerShell. The scripts are there for IT staff who prefer them.
 
-As a Site Owner, with PowerShell 7 and PnP.PowerShell 2.x:
+## 1. Import the flows
 
-```powershell
-cd skills/hpuk-project-builder
-./scripts/Provision-ProjectLists.ps1 -SiteUrl <projects-site-url> -Sets pmo,project -ClientId <pnp-app-id> -Interactive -PlanOnly
-./scripts/Provision-ProjectLists.ps1 -SiteUrl <projects-site-url> -Sets pmo,project -ClientId <pnp-app-id> -Interactive
-```
+1. Get `ProjectSetUp_<version>.zip`. To build it from the repository:
+   `python solutions/SharePointGovernance/tools/build_solution.py --root solutions/ProjectControlCentre --out dist`.
+2. In Power Automate, sign in as the **named flow owner** (D-03), who must also be a **Site Owner** of
+   the projects site for step 2. Create connections for SharePoint, Office 365 Outlook and Approvals.
+3. *Solutions > Import solution*, choose the zip and pick the three connections.
+4. Fill in `ProjectsSiteUrl`, `ProjectBuildApproverEmails` and `ProjectSupportMailboxEmail`. Leave
+   `ProjectBuildsEnabled` at No. Leave flow PC1 off until step 3.
 
-This creates the 12 PMO lists and 14 project lists that are missing. If the PMO lists are already
-there, it adds these columns and changes nothing else: *Project reference* on three lists, *Service
-owner* on PMO Workstreams, and the sign-off columns on the Portfolio Document Repository. The script
-does not change an existing column, so add the choices *Business Case* and *BAU Handover* to that
-library's *Document type* by hand. If the
-site already has another RAID or decisions list (`SP_RAID`, *Programme RAID*), agree which one is
+## 2. Create the lists (once per site)
+
+1. Turn on flow **PC0 - Create the project lists** and select **Run**.
+2. Choose **Show the plan**, enter the PMO and IT Operations signatories, and say whether it may add
+   document types (see below). This changes nothing. You get an email listing what would be created.
+3. If the plan is right, run it again with **Create what is missing**. It takes several minutes.
+4. Read the email. *Project lists: ready* means every list was found on the site afterwards. If it
+   names problems, fix them and run it again: it only adds what is missing.
+5. Open *Portfolio Document Repository* and *Document Sign-off Rules* and check them. Then turn PC0 off.
+
+It creates the 12 PMO lists, the 14 project lists and the document sign-off rules. It never deletes
+anything. In a list that is already there it only adds missing columns.
+
+- **Document types.** If the document library already exists, sign-off needs two more choices in its
+  *Document type* column: *Business Case* and *BAU Handover*. Yes to *Add document types* adds them to
+  the end and keeps the rest. With No, the email reminds you to add them by hand.
+- **Not included:** the PMO hub page, its colour formatting and the extra list views. Project set-up
+  and document sign-off do not need them. See
+  [`EnterprisePMO/DEPLOY-AND-TEST.md`](../EnterprisePMO/DEPLOY-AND-TEST.md).
+
+**With PowerShell instead** (PowerShell 7, PnP.PowerShell 2.x and a client ID): run
+`skills/hpuk-project-builder/scripts/Provision-ProjectLists.ps1 -Sets pmo,project`, first with
+`-PlanOnly`, then `EnterprisePMO/provisioning/Add-SignOffRules.ps1`. The lists are the same. The script
+does not add the two document types.
+
+If the site already has another RAID or decisions list (`SP_RAID`, *Programme RAID*), agree which one is
 the master first: projects set up here use **Master RAID Log** and **Action and Decision Tracker**.
 
 Set the site's time zone to **(UTC+00:00) Dublin, Edinburgh, Lisbon, London**.
@@ -30,18 +52,18 @@ on it, so a confidential project needs a decision from the PMO before it is set 
 For document sign-off, also follow *Document sign-off* in
 [`EnterprisePMO/DEPLOY-AND-TEST.md`](../EnterprisePMO/DEPLOY-AND-TEST.md).
 
-## 2. Flow PC1
+## 3. Turn on project set-up
 
-1. Build the package: `python solutions/SharePointGovernance/tools/build_solution.py --root solutions/ProjectControlCentre --out dist`.
-2. Under the **named flow owner** (D-03), create connections for SharePoint, Office 365 Outlook and
-   Approvals. Import `ProjectSetUp_<version>.zip` and bind the three connection references.
-3. Set `ProjectsSiteUrl`, `ProjectBuildApproverEmails` and `ProjectSupportMailboxEmail`. Leave
-   `ProjectBuildsEnabled` at No and turn the flow on.
+Turn on flow PC1, with `ProjectBuildsEnabled` still at No, and do the tests below.
 
-## 3. Tests
+## 4. Tests
 
 | # | Do | Expect |
 |---|---|---|
+| 0a | On an empty test site, run PC0 with *Show the plan* | An email listing 26 new lists. The site has not changed |
+| 0b | Run PC0 with *Create what is missing* | *Project lists: ready*. 26 lists, 17 rows in Document Sign-off Rules, and Workstream columns that offer rows from PMO Workstreams |
+| 0c | Run it again | *Project lists: ready*, nothing created |
+| 0d | Delete one column that is empty, run it again | Only that column comes back |
 | 1 | Upload a build file with `ProjectBuildsEnabled` = No | Build status *Failed*, note says set-up is switched off, nothing created |
 | 2 | Set `ProjectBuildsEnabled` = Yes, turn the flow off and on, set the file's Build status to *Submitted* | *Waiting for approval*, and the approver gets the request |
 | 3 | Reject it | *Declined* with the comment, an email to the requester, nothing created |
@@ -52,7 +74,7 @@ For document sign-off, also follow *Document sign-off* in
 | 8 | Open the page as a normal member. Follow each register link | Each list opens filtered to this project |
 | 9 | Delete one Project Plan row, set the file to *Submitted*, approve | Only that row comes back |
 
-Run test 4 again with the script (`provisioning/New-ProjectInSharePoint.ps1`, `-PlanOnly` first).
+If you will use the script, run test 4 again with `provisioning/New-ProjectInSharePoint.ps1` (`-PlanOnly` first).
 
 **To check on the tenant.** These could not be tested from the repository:
 
@@ -60,7 +82,7 @@ Run test 4 again with the script (`provisioning/New-ProjectInSharePoint.ps1`, `-
 - file and page check-in, if the Site Pages library uses content approval
 - a date in summer shows the same day in the list as in the page
 
-## 4. Running it
+## 5. Running it
 
 - **A run failed.** The note on the file says what is missing and the support mailbox gets an alert.
   Fix the cause and set Build status to *Submitted*. The PMO approves again. Nothing is added twice.

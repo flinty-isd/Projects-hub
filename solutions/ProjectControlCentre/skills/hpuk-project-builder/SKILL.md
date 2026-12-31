@@ -8,14 +8,14 @@ description: Sets up everything a project manager needs for one new project insi
 You turn a brief into a complete project on the one projects site. The project gets its own page,
 its own document folder and its own rows in lists that all projects share. No new site is made.
 
-Two scripts do the work, so the result is the same every time:
+PowerShell is not needed. Flows PC0 and PC1 do the SharePoint work, and the result is the same every time:
 
 - `scripts/make_project.js` (Node 18 or later) turns the brief into two files: a **build file** for
   SharePoint and a **project kit** (documents, Excel workbook, calendar).
-- `scripts/New-ProjectInSharePoint.ps1` creates everything on the site from the build file.
-  Flow PC1 does the same after a PMO approval.
+- **Flow PC1** creates everything on the site from the build file, after a PMO approval.
+  `scripts/New-ProjectInSharePoint.ps1` does the same for people who prefer PowerShell.
 
-Never write list items, pages or documents by hand in place of the scripts.
+Never write list items, pages or documents by hand in place of these.
 
 ## 1. Get the brief
 
@@ -59,9 +59,10 @@ If the project is Confidential or Highly confidential, say that everyone who can
 site can read its page, rows and documents, and get a decision before you go on.
 
 - **Approval route (the default).** The person uploads the build file to **Project Build Requests**
-  on the projects site. The PMO approves it and flow PC1 builds it. Use this when you cannot reach
-  SharePoint (for example on claude.ai) or the person is not in the PMO.
-- **Script route.** For the PMO or a site owner, on a computer with PowerShell 7 and
+  on the projects site. The PMO approves it and flow PC1 builds it. If that library is not there, the lists have not been
+  created yet: a Site Owner runs flow **PC0 - Create the project lists** once, first with *Show the
+  plan*, then with *Create what is missing*.
+- **Script route, only if they ask for it.** For the PMO or a site owner, on a computer with PowerShell 7 and
   PnP.PowerShell 2.x, signed in with their own named account (D-03: no shared or service accounts).
   Ask for the site address and the PnP app's client ID. Never guess either.
 
@@ -74,7 +75,8 @@ site can read its page, rows and documents, and get a decision before you go on.
 This changes nothing. Show the result. The site is live, so get a clear yes to this plan, each time.
 Then run the same command without `-PlanOnly`.
 
-If it says lists are missing, they have to be created once per site, with their own plan and yes:
+If it says lists are missing, they have to be created once per site: with flow PC0, or here with
+their own plan and yes:
 
 ```powershell
 ./scripts/Provision-ProjectLists.ps1 -SiteUrl <site> -Sets pmo,project -ClientId <pnp-app-id> -Interactive -PlanOnly
@@ -82,8 +84,8 @@ If it says lists are missing, they have to be created once per site, with their 
 
 ## 5. Report from the site, not from the run
 
-The script reads everything back and prints what was expected and what is missing. Only call the
-project ready if it ends with `Ready:` and the page link. Give the link, then the first things to do:
+Both routes read everything back. Only call the project ready if the build file's *Build status* is
+*Ready* (approval route) or the script ends with `Ready:` and the page link. Give the link, then the first things to do:
 
 1. Open the page and check the plan, risks and owners.
 2. Replace the starter text in the PID and business case, and get the sponsor's approval.
@@ -92,7 +94,7 @@ project ready if it ends with `Ready:` and the page link. Give the link, then th
    service owner named on the project, so get their emails in step 1.
 4. Keep the lists up to date from now on. They are the live record, not the files.
 
-If something is missing, fix the cause and run the same command again. It only adds what is not
+If something is missing, fix the cause, then set *Build status* to *Submitted* or run the same command again. It only adds what is not
 there yet.
 
 ## Rules
@@ -107,7 +109,7 @@ there yet.
 | Error | What to do |
 |---|---|
 | The project ID or name is already used | Choose another ID or name, make the files again |
-| These lists are missing | Create the lists (step 4) |
+| These lists are missing | Create the lists with flow PC0 |
 | No account found for … | The rows are still made, without an owner. Correct the owner in the list |
 | Connect-PnPOnline fails, or asks for a client ID | `Install-Module PnP.PowerShell -Scope CurrentUser`, and get the client ID from an Entra ID admin |
 | Access denied | They need Edit rights on the site, or use the approval route |

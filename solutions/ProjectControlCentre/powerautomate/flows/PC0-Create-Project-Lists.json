@@ -1,0 +1,3323 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "displayName": "PC0 - Create the project lists",
+  "description": "Run by hand, once for each site, by a Site Owner. Creates the PMO and project lists and the document sign-off rules on the projects site, without PowerShell. Show the plan changes nothing and emails what would be created. Create what is missing then creates it. It never deletes anything or changes an existing list, except to add document types when you agree to that.",
+  "connectionReferences": {
+    "shared_sharepointonline": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    },
+    "shared_office365": {
+      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
+    "$authentication": {
+      "type": "SecureObject",
+      "defaultValue": {}
+    },
+    "ProjectsSiteUrl": {
+      "type": "String",
+      "defaultValue": "https://{tenant}.sharepoint.com/sites/{projects-site}"
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Button",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "title": "What to do",
+              "type": "string",
+              "x-ms-dynamically-added": true,
+              "description": "Show the plan first. It changes nothing.",
+              "x-ms-content-hint": "TEXT",
+              "enum": [
+                "Show the plan",
+                "Create what is missing"
+              ]
+            },
+            "email": {
+              "title": "PMO signatory",
+              "type": "string",
+              "x-ms-dynamically-added": true,
+              "description": "Signs off documents for the PMO",
+              "x-ms-content-hint": "EMAIL",
+              "format": "email"
+            },
+            "email_1": {
+              "title": "IT Operations signatory",
+              "type": "string",
+              "x-ms-dynamically-added": true,
+              "description": "Accepts BAU handovers",
+              "x-ms-content-hint": "EMAIL",
+              "format": "email"
+            },
+            "boolean": {
+              "title": "Add document types",
+              "type": "boolean",
+              "x-ms-dynamically-added": true,
+              "description": "Yes adds Business Case and BAU Handover to the Document type choices if the document library already exists",
+              "x-ms-content-hint": "BOOLEAN"
+            }
+          },
+          "required": [
+            "text",
+            "email",
+            "email_1",
+            "boolean"
+          ]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Initialize_Report": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Report",
+            "type": "array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {}
+    },
+    "Initialize_Problems": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "Problems",
+            "type": "array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_Report": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Scope_Main": {
+      "type": "Scope",
+      "actions": {
+        "Lists_to_have": {
+          "type": "Compose",
+          "description": "Generated from the list schemas by tools/build_setup_flow.py. Do not edit here.",
+          "inputs": [
+            {
+              "title": "PMO Workstreams",
+              "url": "Lists/PMOWorkstreams",
+              "slug": "PMOWorkstreams",
+              "template": 100,
+              "description": "One row per portfolio workstream. Every RAID item, action, change request and document points at one. Flow 02 loops over the active rows. The RAG columns feed the Power BI scorecard.",
+              "titleColumn": "",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "WorkstreamCode",
+                  "label": "Workstream code",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"WorkstreamCode\" StaticName=\"WorkstreamCode\" DisplayName=\"Workstream code\" Required=\"TRUE\" Description=\"Short code used in snapshot keys, e.g. ALPHA. Unique.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "Sponsor",
+                  "label": "Sponsor",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"User\" Name=\"Sponsor\" StaticName=\"Sponsor\" DisplayName=\"Sponsor\" Required=\"FALSE\" UserSelectionMode=\"PeopleOnly\" UserSelectionScope=\"0\" List=\"UserInfo\" ShowField=\"ImnName\" />"
+                },
+                {
+                  "name": "WorkstreamLead",
+                  "label": "Workstream lead",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"User\" Name=\"WorkstreamLead\" StaticName=\"WorkstreamLead\" DisplayName=\"Workstream lead\" Required=\"FALSE\" UserSelectionMode=\"PeopleOnly\" UserSelectionScope=\"0\" List=\"UserInfo\" ShowField=\"ImnName\" />"
+                },
+                {
+                  "name": "Active",
+                  "label": "Active",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Boolean\" Name=\"Active\" StaticName=\"Active\" DisplayName=\"Active\" Required=\"FALSE\" Description=\"Only active workstreams get weekly snapshots and early warnings.\"><Default>1</Default></Field>"
+                },
+                {
+                  "name": "OverallRAG",
+                  "label": "Overall RAG",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"OverallRAG\" StaticName=\"OverallRAG\" DisplayName=\"Overall RAG\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Red</CHOICE><CHOICE>Amber</CHOICE><CHOICE>Green</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "ScheduleRAG",
+                  "label": "Schedule RAG",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"ScheduleRAG\" StaticName=\"ScheduleRAG\" DisplayName=\"Schedule RAG\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Red</CHOICE><CHOICE>Amber</CHOICE><CHOICE>Green</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "BudgetRAG",
+                  "label": "Budget RAG",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"BudgetRAG\" StaticName=\"BudgetRAG\" DisplayName=\"Budget RAG\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Red</CHOICE><CHOICE>Amber</CHOICE><CHOICE>Green</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "ScopeRAG",
+                  "label": "Scope RAG",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"ScopeRAG\" StaticName=\"ScopeRAG\" DisplayName=\"Scope RAG\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Red</CHOICE><CHOICE>Amber</CHOICE><CHOICE>Green</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "StatusSummary",
+                  "label": "Status summary",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"StatusSummary\" StaticName=\"StatusSummary\" DisplayName=\"Status summary\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "ServiceOwner",
+                  "label": "Service owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"User\" Name=\"ServiceOwner\" StaticName=\"ServiceOwner\" DisplayName=\"Service owner\" Required=\"FALSE\" Description=\"Who runs the service after the project. Signs off documents that need a service owner.\" UserSelectionMode=\"PeopleOnly\" UserSelectionScope=\"0\" List=\"UserInfo\" ShowField=\"ImnName\" />"
+                }
+              ]
+            },
+            {
+              "title": "Master RAID Log",
+              "url": "Lists/MasterRAIDLog",
+              "slug": "MasterRAIDLog",
+              "template": 100,
+              "description": "Risks, assumptions, issues and dependencies for every workstream. Items flagged Escalated to Executive Board show on the hub and in the daily digest when overdue.",
+              "titleColumn": "",
+              "lookup": "PMO Workstreams",
+              "columns": [
+                {
+                  "name": "RAIDType",
+                  "label": "Type",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"RAIDType\" StaticName=\"RAIDType\" DisplayName=\"Type\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Risk</Default><CHOICES><CHOICE>Risk</CHOICE><CHOICE>Assumption</CHOICE><CHOICE>Issue</CHOICE><CHOICE>Dependency</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "Workstream",
+                  "label": "Workstream",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Lookup\" Name=\"Workstream\" StaticName=\"Workstream\" DisplayName=\"Workstream\" Required=\"TRUE\" List=\"{#LOOKUP#}\" ShowField=\"Title\" />"
+                },
+                {
+                  "name": "Description",
+                  "label": "Description",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"Description\" StaticName=\"Description\" DisplayName=\"Description\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "RAGRating",
+                  "label": "RAG rating",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"RAGRating\" StaticName=\"RAGRating\" DisplayName=\"RAG rating\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Red</CHOICE><CHOICE>Amber</CHOICE><CHOICE>Green</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "Owner",
+                  "label": "Owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"User\" Name=\"Owner\" StaticName=\"Owner\" DisplayName=\"Owner\" Required=\"FALSE\" UserSelectionMode=\"PeopleOnly\" UserSelectionScope=\"0\" List=\"UserInfo\" ShowField=\"ImnName\" />"
+                },
+                {
+                  "name": "Status",
+                  "label": "Status",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"Status\" StaticName=\"Status\" DisplayName=\"Status\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Open</Default><CHOICES><CHOICE>Open</CHOICE><CHOICE>In progress</CHOICE><CHOICE>Closed</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "EscalatedToExecutiveBoard",
+                  "label": "Escalated to Executive Board",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"Boolean\" Name=\"EscalatedToExecutiveBoard\" StaticName=\"EscalatedToExecutiveBoard\" DisplayName=\"Escalated to Executive Board\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Set by flow 05 when the Head of PMO approves an escalation request. Not on the forms; the PMO can still set it in grid view for an escalation agreed outside the flow.\"><Default>0</Default></Field>"
+                },
+                {
+                  "name": "EscalationRequested",
+                  "label": "Request Executive Board escalation",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Boolean\" Name=\"EscalationRequested\" StaticName=\"EscalationRequested\" DisplayName=\"Request Executive Board escalation\" Required=\"FALSE\" Description=\"Tick to ask the Head of PMO to put this item in front of the Executive Board (flow 05). Cleared again if the request is declined or not decided, so it can be ticked again.\"><Default>0</Default></Field>"
+                },
+                {
+                  "name": "EscalationJustification",
+                  "label": "Why it needs the Board",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"EscalationJustification\" StaticName=\"EscalationJustification\" DisplayName=\"Why it needs the Board\" Required=\"FALSE\" Description=\"What the Board must decide or unblock, and by when. Shown in the approval request.\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "EscalationStatus",
+                  "label": "Escalation status",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"Choice\" Name=\"EscalationStatus\" StaticName=\"EscalationStatus\" DisplayName=\"Escalation status\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by flow 05 only.\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Not requested</Default><CHOICES><CHOICE>Not requested</CHOICE><CHOICE>Requested</CHOICE><CHOICE>Approved</CHOICE><CHOICE>Declined</CHOICE><CHOICE>Not decided</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "EscalationDecisionNote",
+                  "label": "Escalation decision",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Note\" Name=\"EscalationDecisionNote\" StaticName=\"EscalationDecisionNote\" DisplayName=\"Escalation decision\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by flow 05: who decided, when, and their comments.\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "TargetResolutionDate",
+                  "label": "Target resolution date",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"TargetResolutionDate\" StaticName=\"TargetResolutionDate\" DisplayName=\"Target resolution date\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "Mitigation",
+                  "label": "Mitigation / resolution plan",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"Mitigation\" StaticName=\"Mitigation\" DisplayName=\"Mitigation / resolution plan\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "ClosedDate",
+                  "label": "Closed on",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"DateTime\" Name=\"ClosedDate\" StaticName=\"ClosedDate\" DisplayName=\"Closed on\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by the churn tracker flow when Status changes to Closed. Flow 02 counts closures from it.\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "DatePushCount",
+                  "label": "Date pushes",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Number\" Name=\"DatePushCount\" StaticName=\"DatePushCount\" DisplayName=\"Date pushes\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by the churn tracker flow: how many times TargetResolutionDate has been moved later. Never reset.\" Decimals=\"0\"><Default>0</Default></Field>"
+                },
+                {
+                  "name": "OriginalTargetDate",
+                  "label": "Original baseline date",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"DateTime\" Name=\"OriginalTargetDate\" StaticName=\"OriginalTargetDate\" DisplayName=\"Original baseline date\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by the churn tracker flow: the first TargetResolutionDate the item ever had. Users can't see it on the forms; the Date Push Log is the audit trail if it is edited in the grid.\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "LastPushNote",
+                  "label": "Last date push",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Note\" Name=\"LastPushNote\" StaticName=\"LastPushNote\" DisplayName=\"Last date push\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by the churn tracker flow: old date, new date, days moved, who and when.\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "TrackedDueDate",
+                  "label": "Tracked date (flow)",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"TrackedDueDate\" StaticName=\"TrackedDueDate\" DisplayName=\"Tracked date (flow)\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Flow-only. The TargetResolutionDate value the churn tracker last saw, as raw text ('none' when empty). The trigger condition compares it with TargetResolutionDate, which stops the flow re-triggering on its own update. Leave blank when loading.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "TrackedStatus",
+                  "label": "Tracked status (flow)",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"TrackedStatus\" StaticName=\"TrackedStatus\" DisplayName=\"Tracked status (flow)\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Flow-only. The Status the churn tracker last saw. Leave blank when loading.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written when a project is set up from the Project Control Centre: project ID and item reference, e.g. PRJ-2027-001 R-002. Matches the references in the project's documents and stops a repeat run adding the item twice. Empty for other items.\" MaxLength=\"255\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Action and Decision Tracker",
+              "url": "Lists/ActionDecisionTracker",
+              "slug": "ActionDecisionTracker",
+              "template": 100,
+              "description": "Actions and decisions from governance forums. Decisions Required by the Executive Board show on the hub; overdue Executive Board items go in the daily digest.",
+              "titleColumn": "",
+              "lookup": "PMO Workstreams",
+              "columns": [
+                {
+                  "name": "Category",
+                  "label": "Category",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"Category\" StaticName=\"Category\" DisplayName=\"Category\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Action</Default><CHOICES><CHOICE>Action</CHOICE><CHOICE>Decision Required</CHOICE><CHOICE>Decision Made</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "Workstream",
+                  "label": "Workstream",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Lookup\" Name=\"Workstream\" StaticName=\"Workstream\" DisplayName=\"Workstream\" Required=\"TRUE\" List=\"{#LOOKUP#}\" ShowField=\"Title\" />"
+                },
+                {
+                  "name": "AssignedOwner",
+                  "label": "Assigned owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"User\" Name=\"AssignedOwner\" StaticName=\"AssignedOwner\" DisplayName=\"Assigned owner\" Required=\"FALSE\" UserSelectionMode=\"PeopleOnly\" UserSelectionScope=\"0\" List=\"UserInfo\" ShowField=\"ImnName\" />"
+                },
+                {
+                  "name": "DecisionForum",
+                  "label": "Decision forum",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"DecisionForum\" StaticName=\"DecisionForum\" DisplayName=\"Decision forum\" Required=\"TRUE\" Description=\"Who owns the action or decision. Replaces the blueprint's 'DecisionOwner eq [Current User / Executive Board]', which a view can't express.\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Workstream</Default><CHOICES><CHOICE>Executive Board</CHOICE><CHOICE>Steering Committee</CHOICE><CHOICE>PMO</CHOICE><CHOICE>Workstream</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "Status",
+                  "label": "Status",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"Status\" StaticName=\"Status\" DisplayName=\"Status\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Open</Default><CHOICES><CHOICE>Open</CHOICE><CHOICE>In progress</CHOICE><CHOICE>Blocked</CHOICE><CHOICE>Completed</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "DueDate",
+                  "label": "Due date",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"DueDate\" StaticName=\"DueDate\" DisplayName=\"Due date\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "RelatedRAIDId",
+                  "label": "Related RAID item ID",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"RelatedRAIDId\" StaticName=\"RelatedRAIDId\" DisplayName=\"Related RAID item ID\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "DecisionOutcome",
+                  "label": "Decision / outcome",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"DecisionOutcome\" StaticName=\"DecisionOutcome\" DisplayName=\"Decision / outcome\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "CompletedDate",
+                  "label": "Completed on",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"DateTime\" Name=\"CompletedDate\" StaticName=\"CompletedDate\" DisplayName=\"Completed on\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by the churn tracker flow when Status changes to Completed. Flow 02 counts closures from it.\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "DatePushCount",
+                  "label": "Date pushes",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Number\" Name=\"DatePushCount\" StaticName=\"DatePushCount\" DisplayName=\"Date pushes\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by the churn tracker flow: how many times DueDate has been moved later. Never reset.\" Decimals=\"0\"><Default>0</Default></Field>"
+                },
+                {
+                  "name": "OriginalDueDate",
+                  "label": "Original baseline date",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"DateTime\" Name=\"OriginalDueDate\" StaticName=\"OriginalDueDate\" DisplayName=\"Original baseline date\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by the churn tracker flow: the first DueDate the item ever had. Users can't see it on the forms; the Date Push Log is the audit trail if it is edited in the grid.\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "LastPushNote",
+                  "label": "Last date push",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Note\" Name=\"LastPushNote\" StaticName=\"LastPushNote\" DisplayName=\"Last date push\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by the churn tracker flow: old date, new date, days moved, who and when.\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "TrackedDueDate",
+                  "label": "Tracked date (flow)",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"TrackedDueDate\" StaticName=\"TrackedDueDate\" DisplayName=\"Tracked date (flow)\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Flow-only. The DueDate value the churn tracker last saw, as raw text ('none' when empty). The trigger condition compares it with DueDate, which stops the flow re-triggering on its own update. Leave blank when loading.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "TrackedStatus",
+                  "label": "Tracked status (flow)",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"TrackedStatus\" StaticName=\"TrackedStatus\" DisplayName=\"Tracked status (flow)\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Flow-only. The Status the churn tracker last saw. Leave blank when loading.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written when a project is set up from the Project Control Centre: project ID and item reference, e.g. PRJ-2027-001 R-002. Matches the references in the project's documents and stops a repeat run adding the item twice. Empty for other items.\" MaxLength=\"255\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Change Requests",
+              "url": "Lists/ChangeRequests",
+              "slug": "ChangeRequests",
+              "template": 100,
+              "description": "Baseline change control: scope, budget or timeline variance requests. Target of the hub's Submit Change Request link. Flow 04 runs the PMO review and, over tolerance, the Steering Committee decision.",
+              "titleColumn": "",
+              "lookup": "PMO Workstreams",
+              "columns": [
+                {
+                  "name": "CRReference",
+                  "label": "CR reference",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"CRReference\" StaticName=\"CRReference\" DisplayName=\"CR reference\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Allocated by flow 04 as CR-nnn from the item ID when left blank.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "Workstream",
+                  "label": "Workstream",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Lookup\" Name=\"Workstream\" StaticName=\"Workstream\" DisplayName=\"Workstream\" Required=\"TRUE\" List=\"{#LOOKUP#}\" ShowField=\"Title\" />"
+                },
+                {
+                  "name": "ChangeType",
+                  "label": "Change type",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"ChangeType\" StaticName=\"ChangeType\" DisplayName=\"Change type\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Scope</CHOICE><CHOICE>Budget</CHOICE><CHOICE>Timeline</CHOICE><CHOICE>Multiple</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "Description",
+                  "label": "Change requested",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"Description\" StaticName=\"Description\" DisplayName=\"Change requested\" Required=\"TRUE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "Justification",
+                  "label": "Justification",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"Justification\" StaticName=\"Justification\" DisplayName=\"Justification\" Required=\"TRUE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "ImpactSummary",
+                  "label": "Impact on baseline",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"ImpactSummary\" StaticName=\"ImpactSummary\" DisplayName=\"Impact on baseline\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "BudgetImpact",
+                  "label": "Budget impact (GBP)",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"BudgetImpact\" StaticName=\"BudgetImpact\" DisplayName=\"Budget impact (GBP)\" Required=\"FALSE\" Description=\"Net change to the approved budget; negative for a saving. Over CRBudgetTolerance goes to the Steering Committee.\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "ScheduleImpactDays",
+                  "label": "Schedule impact (days)",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"ScheduleImpactDays\" StaticName=\"ScheduleImpactDays\" DisplayName=\"Schedule impact (days)\" Required=\"FALSE\" Description=\"Days the baseline end date moves. Over CRScheduleToleranceDays goes to the Steering Committee.\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "RequestedBy",
+                  "label": "Requested by",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"User\" Name=\"RequestedBy\" StaticName=\"RequestedBy\" DisplayName=\"Requested by\" Required=\"FALSE\" Description=\"Who gets the outcome email. Blank means the person who created the item.\" UserSelectionMode=\"PeopleOnly\" UserSelectionScope=\"0\" List=\"UserInfo\" ShowField=\"ImnName\" />"
+                },
+                {
+                  "name": "Status",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"Status\" StaticName=\"Status\" DisplayName=\"Status\" Required=\"TRUE\" ShowInNewForm=\"FALSE\" Description=\"Set by flow 04. The requester can set Withdrawn. The PMO sets the outcome by hand for a Decision overdue request decided outside the flow.\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Submitted</Default><CHOICES><CHOICE>Submitted</CHOICE><CHOICE>Under review - PMO</CHOICE><CHOICE>Under review - Steering Committee</CHOICE><CHOICE>Approved</CHOICE><CHOICE>Rejected</CHOICE><CHOICE>Returned to requester</CHOICE><CHOICE>Decision overdue</CHOICE><CHOICE>Withdrawn</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "SteeringCommitteeDate",
+                  "label": "Steering Committee date",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"SteeringCommitteeDate\" StaticName=\"SteeringCommitteeDate\" DisplayName=\"Steering Committee date\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "DecisionRoute",
+                  "label": "Decision route",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"DecisionRoute\" StaticName=\"DecisionRoute\" DisplayName=\"Decision route\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by flow 04: PMO (within tolerance) or Steering Committee.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "DecidedBy",
+                  "label": "Decided by",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"DecidedBy\" StaticName=\"DecidedBy\" DisplayName=\"Decided by\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "DecisionDate",
+                  "label": "Decision date",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"DateTime\" Name=\"DecisionDate\" StaticName=\"DecisionDate\" DisplayName=\"Decision date\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Format=\"DateTime\" />"
+                },
+                {
+                  "name": "DecisionNote",
+                  "label": "Decision note",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Note\" Name=\"DecisionNote\" StaticName=\"DecisionNote\" DisplayName=\"Decision note\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written by flow 04: approvers' comments at each stage.\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"Written when a project is set up from the Project Control Centre: project ID and item reference, e.g. PRJ-2027-001 R-002. Matches the references in the project's documents and stops a repeat run adding the item twice. Empty for other items.\" MaxLength=\"255\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "PMO Governance Calendar",
+              "url": "Lists/GovernanceCalendar",
+              "slug": "GovernanceCalendar",
+              "template": 106,
+              "description": "Steering Committee gates, PMO working groups and Scope Control Board meetings, with submission deadlines. Created from the Events template so the Events web part can also use it.",
+              "titleColumn": "",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "GovernanceForum",
+                  "label": "Governance forum",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"GovernanceForum\" StaticName=\"GovernanceForum\" DisplayName=\"Governance forum\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Steering Committee Gate</CHOICE><CHOICE>PMO Working Group</CHOICE><CHOICE>Scope Control Board</CHOICE><CHOICE>Other</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "SubmissionDeadline",
+                  "label": "Submission deadline",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"SubmissionDeadline\" StaticName=\"SubmissionDeadline\" DisplayName=\"Submission deadline\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                }
+              ]
+            },
+            {
+              "title": "Portfolio Document Repository",
+              "url": "PortfolioDocuments",
+              "slug": "PortfolioDocuments",
+              "template": 101,
+              "description": "Approved charters, PIDs, stage-gate submissions and closure reports.",
+              "titleColumn": "",
+              "lookup": "PMO Workstreams",
+              "columns": [
+                {
+                  "name": "DocumentType",
+                  "label": "Document type",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"DocumentType\" StaticName=\"DocumentType\" DisplayName=\"Document type\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Project Initiation Document (PID)</CHOICE><CHOICE>Business Case</CHOICE><CHOICE>Approved Baseline Charter</CHOICE><CHOICE>Stage Gate Submission</CHOICE><CHOICE>Closure Report</CHOICE><CHOICE>BAU Handover</CHOICE><CHOICE>Other</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "Workstream",
+                  "label": "Workstream",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Lookup\" Name=\"Workstream\" StaticName=\"Workstream\" DisplayName=\"Workstream\" Required=\"FALSE\" List=\"{#LOOKUP#}\" ShowField=\"Title\" />"
+                },
+                {
+                  "name": "ApprovalStatus",
+                  "label": "Approval status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"ApprovalStatus\" StaticName=\"ApprovalStatus\" DisplayName=\"Approval status\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Draft</Default><CHOICES><CHOICE>Draft</CHOICE><CHOICE>Approved</CHOICE><CHOICE>Superseded</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "SignOffStatus",
+                  "label": "Sign-off status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"SignOffStatus\" StaticName=\"SignOffStatus\" DisplayName=\"Sign-off status\" Required=\"FALSE\" Description=\"Close and check in the document, then set this to Ready for sign-off. The flows set the rest.\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Not started</Default><CHOICES><CHOICE>Not started</CHOICE><CHOICE>Ready for sign-off</CHOICE><CHOICE>In sign-off</CHOICE><CHOICE>Approved</CHOICE><CHOICE>Rejected</CHOICE><CHOICE>Not complete</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "SignOffRef",
+                  "label": "Sign-off reference",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"SignOffRef\" StaticName=\"SignOffRef\" DisplayName=\"Sign-off reference\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"The sign-off in progress, or the last one. Matches Document Sign-off Log.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "SignOffNote",
+                  "label": "Sign-off note",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Note\" Name=\"SignOffNote\" StaticName=\"SignOffNote\" DisplayName=\"Sign-off note\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                }
+              ]
+            },
+            {
+              "title": "Governance Framework and SOPs",
+              "url": "GovernanceFramework",
+              "slug": "GovernanceFramework",
+              "template": 101,
+              "description": "Delivery frameworks, stage-gate guidelines, PMO templates and standard operating procedures.",
+              "titleColumn": "",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "FrameworkArea",
+                  "label": "Framework area",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"FrameworkArea\" StaticName=\"FrameworkArea\" DisplayName=\"Framework area\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Delivery framework</CHOICE><CHOICE>Stage gate</CHOICE><CHOICE>Template</CHOICE><CHOICE>Standard operating procedure</CHOICE></CHOICES></Field>"
+                }
+              ]
+            },
+            {
+              "title": "PMO Trend Snapshots",
+              "url": "Lists/PMOTrendSnapshots",
+              "slug": "PMOTrendSnapshots",
+              "template": 100,
+              "description": "Written by flow 02 only: one row per active workstream per week with the early-warning metrics. Read by Power BI for trends. Append-only; don't edit.",
+              "titleColumn": "",
+              "lookup": "PMO Workstreams",
+              "columns": [
+                {
+                  "name": "SnapshotDate",
+                  "label": "Snapshot date",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"SnapshotDate\" StaticName=\"SnapshotDate\" DisplayName=\"Snapshot date\" Required=\"TRUE\" Format=\"DateTime\" />"
+                },
+                {
+                  "name": "Workstream",
+                  "label": "Workstream",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Lookup\" Name=\"Workstream\" StaticName=\"Workstream\" DisplayName=\"Workstream\" Required=\"TRUE\" List=\"{#LOOKUP#}\" ShowField=\"Title\" />"
+                },
+                {
+                  "name": "OpenRedCount",
+                  "label": "Open Red items",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"OpenRedCount\" StaticName=\"OpenRedCount\" DisplayName=\"Open Red items\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "OpenAmberCount",
+                  "label": "Open Amber items",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"OpenAmberCount\" StaticName=\"OpenAmberCount\" DisplayName=\"Open Amber items\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "NewRisksLast7Days",
+                  "label": "New risks/issues (7 days)",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"NewRisksLast7Days\" StaticName=\"NewRisksLast7Days\" DisplayName=\"New risks/issues (7 days)\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "ClosedRisksLast7Days",
+                  "label": "Closed risks/issues (7 days)",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"ClosedRisksLast7Days\" StaticName=\"ClosedRisksLast7Days\" DisplayName=\"Closed risks/issues (7 days)\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "NetRiskVelocity",
+                  "label": "Net risk velocity",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"NetRiskVelocity\" StaticName=\"NetRiskVelocity\" DisplayName=\"Net risk velocity\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "ActionsDueNext10Days",
+                  "label": "Actions due next 10 days",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"ActionsDueNext10Days\" StaticName=\"ActionsDueNext10Days\" DisplayName=\"Actions due next 10 days\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "ActionsClosedLast7Days",
+                  "label": "Actions closed (7 days)",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"ActionsClosedLast7Days\" StaticName=\"ActionsClosedLast7Days\" DisplayName=\"Actions closed (7 days)\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "ActionsOpenedLast7Days",
+                  "label": "Actions opened (7 days)",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"ActionsOpenedLast7Days\" StaticName=\"ActionsOpenedLast7Days\" DisplayName=\"Actions opened (7 days)\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "BurnDownRatio",
+                  "label": "Action burn-down ratio",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"BurnDownRatio\" StaticName=\"BurnDownRatio\" DisplayName=\"Action burn-down ratio\" Required=\"FALSE\" Decimals=\"2\"></Field>"
+                },
+                {
+                  "name": "DateChurnCount14d",
+                  "label": "Date pushes (14 days)",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"DateChurnCount14d\" StaticName=\"DateChurnCount14d\" DisplayName=\"Date pushes (14 days)\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "ChurnAlerts14d",
+                  "label": "Pushes at churn threshold (14 days)",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"ChurnAlerts14d\" StaticName=\"ChurnAlerts14d\" DisplayName=\"Pushes at churn threshold (14 days)\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "EarlyWarningScore",
+                  "label": "Early warning score",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"EarlyWarningScore\" StaticName=\"EarlyWarningScore\" DisplayName=\"Early warning score\" Required=\"FALSE\" Description=\"0 to 3: one point for each of RVEL-HIGH, ABD-SLO and CHURN-CRIT.\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "WarningCodes",
+                  "label": "Warning codes",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"WarningCodes\" StaticName=\"WarningCodes\" DisplayName=\"Warning codes\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "WarningReason",
+                  "label": "Warning reason",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"WarningReason\" StaticName=\"WarningReason\" DisplayName=\"Warning reason\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "AdvisoryPosted",
+                  "label": "Advisory posted to Teams",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Boolean\" Name=\"AdvisoryPosted\" StaticName=\"AdvisoryPosted\" DisplayName=\"Advisory posted to Teams\" Required=\"FALSE\"><Default>0</Default></Field>"
+                }
+              ]
+            },
+            {
+              "title": "PMO Date Push Log",
+              "url": "Lists/PMODatePushLog",
+              "slug": "PMODatePushLog",
+              "template": 100,
+              "description": "Written by flows 03a and 03b only: one row each time a RAID target date or action due date is moved later. Append-only audit trail; flow 02 reads it for churn.",
+              "titleColumn": "",
+              "lookup": "PMO Workstreams",
+              "columns": [
+                {
+                  "name": "SourceList",
+                  "label": "Source list",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"SourceList\" StaticName=\"SourceList\" DisplayName=\"Source list\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Master RAID Log</CHOICE><CHOICE>Action and Decision Tracker</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "SourceItemId",
+                  "label": "Source item ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"SourceItemId\" StaticName=\"SourceItemId\" DisplayName=\"Source item ID\" Required=\"TRUE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "Workstream",
+                  "label": "Workstream",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Lookup\" Name=\"Workstream\" StaticName=\"Workstream\" DisplayName=\"Workstream\" Required=\"FALSE\" List=\"{#LOOKUP#}\" ShowField=\"Title\" />"
+                },
+                {
+                  "name": "PreviousDate",
+                  "label": "Previous date",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PreviousDate\" StaticName=\"PreviousDate\" DisplayName=\"Previous date\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "NewDate",
+                  "label": "New date",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"NewDate\" StaticName=\"NewDate\" DisplayName=\"New date\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "DaysPushed",
+                  "label": "Days pushed",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"DaysPushed\" StaticName=\"DaysPushed\" DisplayName=\"Days pushed\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "PushedBy",
+                  "label": "Pushed by",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PushedBy\" StaticName=\"PushedBy\" DisplayName=\"Pushed by\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PushesInWindow",
+                  "label": "Pushes of this item in window",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"PushesInWindow\" StaticName=\"PushesInWindow\" DisplayName=\"Pushes of this item in window\" Required=\"FALSE\" Description=\"This push plus the item's earlier pushes in the last ChurnWindowDays (default 14). Flow 02 raises CHURN-CRIT when it reaches ChurnThreshold.\" Decimals=\"0\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "PMO Digest History",
+              "url": "Lists/PMODigestHistory",
+              "slug": "PMODigestHistory",
+              "template": 100,
+              "description": "Written by flow 01 only: one row per daily digest (Title digest|yyyy-MM-dd). The row is claimed before posting so a re-run the same day posts nothing. Delete a Failed row to let a re-run post.",
+              "titleColumn": "",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "DigestDate",
+                  "label": "Digest date",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"DigestDate\" StaticName=\"DigestDate\" DisplayName=\"Digest date\" Required=\"TRUE\" Format=\"DateTime\" />"
+                },
+                {
+                  "name": "Status",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"Status\" StaticName=\"Status\" DisplayName=\"Status\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Posting</CHOICE><CHOICE>Posted</CHOICE><CHOICE>Failed</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "EscalationsCount",
+                  "label": "Overdue escalations",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"EscalationsCount\" StaticName=\"EscalationsCount\" DisplayName=\"Overdue escalations\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "ActionsCount",
+                  "label": "Overdue board actions",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"ActionsCount\" StaticName=\"ActionsCount\" DisplayName=\"Overdue board actions\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "FlowRunId",
+                  "label": "Flow run ID",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"FlowRunId\" StaticName=\"FlowRunId\" DisplayName=\"Flow run ID\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Document Sign-off Rules",
+              "url": "Lists/DocumentSignOffRules",
+              "slug": "DocumentSignOffRules",
+              "template": 100,
+              "description": "Who signs off each type of document, and in what order. One row per signature. Changes apply to the next sign-off that starts.",
+              "titleColumn": "",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "DocumentType",
+                  "label": "Document type",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"DocumentType\" StaticName=\"DocumentType\" DisplayName=\"Document type\" Required=\"TRUE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Project Initiation Document (PID)</CHOICE><CHOICE>Business Case</CHOICE><CHOICE>Approved Baseline Charter</CHOICE><CHOICE>Stage Gate Submission</CHOICE><CHOICE>Closure Report</CHOICE><CHOICE>BAU Handover</CHOICE><CHOICE>Other</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "StepOrder",
+                  "label": "Order",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"StepOrder\" StaticName=\"StepOrder\" DisplayName=\"Order\" Required=\"TRUE\" Description=\"1 is asked first. Each person is asked only after the one before has approved.\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "SignatoryRole",
+                  "label": "Signs as",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"SignatoryRole\" StaticName=\"SignatoryRole\" DisplayName=\"Signs as\" Required=\"TRUE\" Description=\"Project manager, Service owner and Sponsor come from the project in PMO Workstreams.\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Project manager</CHOICE><CHOICE>Service owner</CHOICE><CHOICE>Sponsor</CHOICE><CHOICE>PMO</CHOICE><CHOICE>IT Operations</CHOICE><CHOICE>Other</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "ApproverEmails",
+                  "label": "Approver emails",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ApproverEmails\" StaticName=\"ApproverEmails\" DisplayName=\"Approver emails\" Required=\"FALSE\" Description=\"Needed for PMO, IT Operations and Other. Separate several with ; and the first to answer decides. For the other roles, leave empty to use the person on the project.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "Active",
+                  "label": "Active",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Boolean\" Name=\"Active\" StaticName=\"Active\" DisplayName=\"Active\" Required=\"FALSE\"><Default>1</Default></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Document Sign-off Log",
+              "url": "Lists/DocumentSignOffLog",
+              "slug": "DocumentSignOffLog",
+              "template": 100,
+              "description": "The record of every signature: who, in what role, when, on which version, and what they said. Written only by the sign-off flows.",
+              "titleColumn": "",
+              "lookup": "PMO Workstreams",
+              "columns": [
+                {
+                  "name": "RequestRef",
+                  "label": "Sign-off reference",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"RequestRef\" StaticName=\"RequestRef\" DisplayName=\"Sign-off reference\" Required=\"TRUE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "DocumentId",
+                  "label": "Document ID",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"Number\" Name=\"DocumentId\" StaticName=\"DocumentId\" DisplayName=\"Document ID\" Required=\"TRUE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "DocumentLink",
+                  "label": "Document link",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Note\" Name=\"DocumentLink\" StaticName=\"DocumentLink\" DisplayName=\"Document link\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "DocumentType",
+                  "label": "Document type",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"DocumentType\" StaticName=\"DocumentType\" DisplayName=\"Document type\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "Workstream",
+                  "label": "Workstream",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Lookup\" Name=\"Workstream\" StaticName=\"Workstream\" DisplayName=\"Workstream\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" List=\"{#LOOKUP#}\" ShowField=\"Title\" />"
+                },
+                {
+                  "name": "DocumentVersion",
+                  "label": "Version signed",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"DocumentVersion\" StaticName=\"DocumentVersion\" DisplayName=\"Version signed\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"The version in the document's version history that this person was asked about.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "StepNumber",
+                  "label": "Order",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Number\" Name=\"StepNumber\" StaticName=\"StepNumber\" DisplayName=\"Order\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "SignatoryRole",
+                  "label": "Signs as",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"SignatoryRole\" StaticName=\"SignatoryRole\" DisplayName=\"Signs as\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "AskedEmails",
+                  "label": "Asked",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"AskedEmails\" StaticName=\"AskedEmails\" DisplayName=\"Asked\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "Status",
+                  "label": "Status",
+                  "indexed": true,
+                  "options": 8,
+                  "xml": "<Field Type=\"Choice\" Name=\"Status\" StaticName=\"Status\" DisplayName=\"Status\" Required=\"TRUE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Not yet asked</Default><CHOICES><CHOICE>Not yet asked</CHOICE><CHOICE>To ask</CHOICE><CHOICE>Asked</CHOICE><CHOICE>Approved</CHOICE><CHOICE>Rejected</CHOICE><CHOICE>No answer</CHOICE><CHOICE>Cancelled</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "AskedOn",
+                  "label": "Asked on",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"DateTime\" Name=\"AskedOn\" StaticName=\"AskedOn\" DisplayName=\"Asked on\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Format=\"DateTime\" />"
+                },
+                {
+                  "name": "AnsweredBy",
+                  "label": "Answered by",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"AnsweredBy\" StaticName=\"AnsweredBy\" DisplayName=\"Answered by\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "AnsweredOn",
+                  "label": "Answered on",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"DateTime\" Name=\"AnsweredOn\" StaticName=\"AnsweredOn\" DisplayName=\"Answered on\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Format=\"DateTime\" />"
+                },
+                {
+                  "name": "AnswerComments",
+                  "label": "Comments",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Note\" Name=\"AnswerComments\" StaticName=\"AnswerComments\" DisplayName=\"Comments\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "NotifyEmails",
+                  "label": "Tell the result to",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"NotifyEmails\" StaticName=\"NotifyEmails\" DisplayName=\"Tell the result to\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "FinalVersion",
+                  "label": "Approved version",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"FinalVersion\" StaticName=\"FinalVersion\" DisplayName=\"Approved version\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"On the last signature only: the version number once the document was marked Approved.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "AskRunId",
+                  "label": "Flow run",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"AskRunId\" StaticName=\"AskRunId\" DisplayName=\"Flow run\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" MaxLength=\"255\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project Build Requests",
+              "url": "ProjectBuildRequests",
+              "slug": "ProjectBuildRequests",
+              "template": 101,
+              "description": "Upload a build file from the Project Control Centre here to ask for a project to be set up on this site.",
+              "titleColumn": "",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "BuildStatus",
+                  "label": "Build status",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"BuildStatus\" StaticName=\"BuildStatus\" DisplayName=\"Build status\" Required=\"FALSE\" Description=\"Written by flow PC1. To try again, set it back to Submitted.\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Submitted</Default><CHOICES><CHOICE>Submitted</CHOICE><CHOICE>Waiting for approval</CHOICE><CHOICE>Building</CHOICE><CHOICE>Ready</CHOICE><CHOICE>Declined</CHOICE><CHOICE>Not valid</CHOICE><CHOICE>Failed</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "BuildNote",
+                  "label": "Build note",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"Note\" Name=\"BuildNote\" StaticName=\"BuildNote\" DisplayName=\"Build note\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Description=\"What happened, and what to do next.\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "ProjectPage",
+                  "label": "Project page",
+                  "indexed": false,
+                  "options": 8,
+                  "xml": "<Field Type=\"URL\" Name=\"ProjectPage\" StaticName=\"ProjectPage\" DisplayName=\"Project page\" Required=\"FALSE\" ShowInNewForm=\"FALSE\" ShowInEditForm=\"FALSE\" Format=\"Hyperlink\" />"
+                }
+              ]
+            },
+            {
+              "title": "Project Plan",
+              "url": "Lists/ProjectPlan",
+              "slug": "ProjectPlan",
+              "template": 100,
+              "description": "Tasks, milestones and gates. Dates are working days, Monday to Friday; bank holidays are not excluded.",
+              "titleColumn": "Item",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmPhase",
+                  "label": "Phase",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmPhase\" StaticName=\"PmPhase\" DisplayName=\"Phase\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmKind",
+                  "label": "Type",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmKind\" StaticName=\"PmKind\" DisplayName=\"Type\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Task</Default><CHOICES><CHOICE>Task</CHOICE><CHOICE>Milestone</CHOICE><CHOICE>Gate</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Owner\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmStart",
+                  "label": "Start",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmStart\" StaticName=\"PmStart\" DisplayName=\"Start\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmEnd",
+                  "label": "Finish",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmEnd\" StaticName=\"PmEnd\" DisplayName=\"Finish\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmDeps",
+                  "label": "Depends on",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmDeps\" StaticName=\"PmDeps\" DisplayName=\"Depends on\" Required=\"FALSE\" Description=\"References separated by commas, such as T-003, T-004\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmPct",
+                  "label": "% complete",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"PmPct\" StaticName=\"PmPct\" DisplayName=\"% complete\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "PmStatus",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmStatus\" StaticName=\"PmStatus\" DisplayName=\"Status\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Not started</Default><CHOICES><CHOICE>Not started</CHOICE><CHOICE>In progress</CHOICE><CHOICE>Complete</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmBaseStart",
+                  "label": "Baseline start",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmBaseStart\" StaticName=\"PmBaseStart\" DisplayName=\"Baseline start\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmBaseEnd",
+                  "label": "Baseline finish",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmBaseEnd\" StaticName=\"PmBaseEnd\" DisplayName=\"Baseline finish\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmNotes",
+                  "label": "Notes",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmNotes\" StaticName=\"PmNotes\" DisplayName=\"Notes\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                }
+              ]
+            },
+            {
+              "title": "Project Budget",
+              "url": "Lists/ProjectBudget",
+              "slug": "ProjectBudget",
+              "template": 100,
+              "description": "Forecast at completion is spend to date plus cost to finish. The first split is a starting point: replace it with quotes.",
+              "titleColumn": "Cost line",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmCat",
+                  "label": "Category",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmCat\" StaticName=\"PmCat\" DisplayName=\"Category\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Other</Default><CHOICES><CHOICE>People</CHOICE><CHOICE>Supplier</CHOICE><CHOICE>Software</CHOICE><CHOICE>Hardware</CHOICE><CHOICE>Training</CHOICE><CHOICE>Contingency</CHOICE><CHOICE>Other</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmBase",
+                  "label": "Budget",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"PmBase\" StaticName=\"PmBase\" DisplayName=\"Budget\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "PmActual",
+                  "label": "Spent to date",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"PmActual\" StaticName=\"PmActual\" DisplayName=\"Spent to date\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "PmTogo",
+                  "label": "Cost to finish",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"PmTogo\" StaticName=\"PmTogo\" DisplayName=\"Cost to finish\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "PmFac",
+                  "label": "Forecast",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"PmFac\" StaticName=\"PmFac\" DisplayName=\"Forecast\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Owner\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmNotes",
+                  "label": "Notes",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmNotes\" StaticName=\"PmNotes\" DisplayName=\"Notes\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                }
+              ]
+            },
+            {
+              "title": "Project Benefits",
+              "url": "Lists/ProjectBenefits",
+              "slug": "ProjectBenefits",
+              "template": 100,
+              "description": "What the organisation gets, how it is measured and who confirms it after the project closes.",
+              "titleColumn": "Benefit",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmMeasure",
+                  "label": "Measure",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmMeasure\" StaticName=\"PmMeasure\" DisplayName=\"Measure\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmBase",
+                  "label": "Today",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmBase\" StaticName=\"PmBase\" DisplayName=\"Today\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmTarget",
+                  "label": "Target",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmTarget\" StaticName=\"PmTarget\" DisplayName=\"Target\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmActual",
+                  "label": "Achieved",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmActual\" StaticName=\"PmActual\" DisplayName=\"Achieved\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Benefit owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Benefit owner\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmDue",
+                  "label": "Review date",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmDue\" StaticName=\"PmDue\" DisplayName=\"Review date\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmStatus",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmStatus\" StaticName=\"PmStatus\" DisplayName=\"Status\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Planned</Default><CHOICES><CHOICE>Planned</CHOICE><CHOICE>On track</CHOICE><CHOICE>At risk</CHOICE><CHOICE>Realised</CHOICE><CHOICE>Not realised</CHOICE></CHOICES></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project Suppliers",
+              "url": "Lists/ProjectSuppliers",
+              "slug": "ProjectSuppliers",
+              "template": 100,
+              "description": "Contracts, deliverables and dates owed by third parties.",
+              "titleColumn": "Supplier",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmDeliv",
+                  "label": "Deliverable",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmDeliv\" StaticName=\"PmDeliv\" DisplayName=\"Deliverable\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmContract",
+                  "label": "Contract / PO",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmContract\" StaticName=\"PmContract\" DisplayName=\"Contract / PO\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmValue",
+                  "label": "Value",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"PmValue\" StaticName=\"PmValue\" DisplayName=\"Value\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "PmContact",
+                  "label": "Contact",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmContact\" StaticName=\"PmContact\" DisplayName=\"Contact\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Contract owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Contract owner\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmDue",
+                  "label": "Due date",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmDue\" StaticName=\"PmDue\" DisplayName=\"Due date\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmStatus",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmStatus\" StaticName=\"PmStatus\" DisplayName=\"Status\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Not contracted</Default><CHOICES><CHOICE>Not contracted</CHOICE><CHOICE>Contracted</CHOICE><CHOICE>Delivered</CHOICE><CHOICE>Accepted</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmNotes",
+                  "label": "Notes",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmNotes\" StaticName=\"PmNotes\" DisplayName=\"Notes\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                }
+              ]
+            },
+            {
+              "title": "Project Stakeholders",
+              "url": "Lists/ProjectStakeholders",
+              "slug": "ProjectStakeholders",
+              "template": 100,
+              "description": "Who is affected, how much influence they have and how you will keep them on board.",
+              "titleColumn": "Name or group",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmRole",
+                  "label": "Role",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmRole\" StaticName=\"PmRole\" DisplayName=\"Role\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmInfluence",
+                  "label": "Influence",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmInfluence\" StaticName=\"PmInfluence\" DisplayName=\"Influence\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Medium</Default><CHOICES><CHOICE>High</CHOICE><CHOICE>Medium</CHOICE><CHOICE>Low</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmInterest",
+                  "label": "Interest",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmInterest\" StaticName=\"PmInterest\" DisplayName=\"Interest\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Medium</Default><CHOICES><CHOICE>High</CHOICE><CHOICE>Medium</CHOICE><CHOICE>Low</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmStance",
+                  "label": "Current position",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmStance\" StaticName=\"PmStance\" DisplayName=\"Current position\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Not yet known</Default><CHOICES><CHOICE>Champion</CHOICE><CHOICE>Supportive</CHOICE><CHOICE>Neutral</CHOICE><CHOICE>Resistant</CHOICE><CHOICE>Not yet known</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmNeed",
+                  "label": "What they need from us",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmNeed\" StaticName=\"PmNeed\" DisplayName=\"What they need from us\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Relationship owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Relationship owner\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project Communications",
+              "url": "Lists/ProjectCommunications",
+              "slug": "ProjectCommunications",
+              "template": 100,
+              "description": "Who hears what, how and how often.",
+              "titleColumn": "Message",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmAudience",
+                  "label": "Audience",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmAudience\" StaticName=\"PmAudience\" DisplayName=\"Audience\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmChannel",
+                  "label": "Channel",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmChannel\" StaticName=\"PmChannel\" DisplayName=\"Channel\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmFreq",
+                  "label": "Frequency",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmFreq\" StaticName=\"PmFreq\" DisplayName=\"Frequency\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Once</Default><CHOICES><CHOICE>Once</CHOICE><CHOICE>Weekly</CHOICE><CHOICE>Fortnightly</CHOICE><CHOICE>Monthly</CHOICE><CHOICE>At each gate</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Owner\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmDue",
+                  "label": "Next due",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmDue\" StaticName=\"PmDue\" DisplayName=\"Next due\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmStatus",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmStatus\" StaticName=\"PmStatus\" DisplayName=\"Status\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Planned</Default><CHOICES><CHOICE>Planned</CHOICE><CHOICE>Active</CHOICE><CHOICE>Done</CHOICE></CHOICES></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project RACI",
+              "url": "Lists/ProjectRACI",
+              "slug": "ProjectRACI",
+              "template": 100,
+              "description": "One accountable person for each deliverable.",
+              "titleColumn": "Deliverable",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmR",
+                  "label": "Responsible",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmR\" StaticName=\"PmR\" DisplayName=\"Responsible\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmA",
+                  "label": "Accountable",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmA\" StaticName=\"PmA\" DisplayName=\"Accountable\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmC",
+                  "label": "Consulted",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmC\" StaticName=\"PmC\" DisplayName=\"Consulted\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmI",
+                  "label": "Informed",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmI\" StaticName=\"PmI\" DisplayName=\"Informed\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project Resources",
+              "url": "Lists/ProjectResources",
+              "slug": "ProjectResources",
+              "template": 100,
+              "description": "Who is on the team, when and for how much of their time.",
+              "titleColumn": "Role",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Name",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Name\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmAlloc",
+                  "label": "Allocation %",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Number\" Name=\"PmAlloc\" StaticName=\"PmAlloc\" DisplayName=\"Allocation %\" Required=\"FALSE\" Decimals=\"0\"></Field>"
+                },
+                {
+                  "name": "PmStart",
+                  "label": "From",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmStart\" StaticName=\"PmStart\" DisplayName=\"From\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmEnd",
+                  "label": "To",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmEnd\" StaticName=\"PmEnd\" DisplayName=\"To\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmStatus",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmStatus\" StaticName=\"PmStatus\" DisplayName=\"Status\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Requested</Default><CHOICES><CHOICE>Requested</CHOICE><CHOICE>Confirmed</CHOICE><CHOICE>Released</CHOICE></CHOICES></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project Requirements",
+              "url": "Lists/ProjectRequirements",
+              "slug": "ProjectRequirements",
+              "template": 100,
+              "description": "What must be true for the result to be accepted, and the evidence that it is.",
+              "titleColumn": "Requirement",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmPri",
+                  "label": "Priority",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmPri\" StaticName=\"PmPri\" DisplayName=\"Priority\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Must</Default><CHOICES><CHOICE>Must</CHOICE><CHOICE>Should</CHOICE><CHOICE>Could</CHOICE><CHOICE>Won't this time</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmTest",
+                  "label": "Acceptance test",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmTest\" StaticName=\"PmTest\" DisplayName=\"Acceptance test\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Accepted by",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Accepted by\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmStatus",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmStatus\" StaticName=\"PmStatus\" DisplayName=\"Status\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Agreed</Default><CHOICES><CHOICE>Agreed</CHOICE><CHOICE>Built</CHOICE><CHOICE>Passed</CHOICE><CHOICE>Failed</CHOICE><CHOICE>Accepted</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmEvidence",
+                  "label": "Evidence",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmEvidence\" StaticName=\"PmEvidence\" DisplayName=\"Evidence\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project Gates",
+              "url": "Lists/ProjectGates",
+              "slug": "ProjectGates",
+              "template": 100,
+              "description": "A gate is ready when every criterion is met or not applicable.",
+              "titleColumn": "Criterion",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmGate",
+                  "label": "Gate",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmGate\" StaticName=\"PmGate\" DisplayName=\"Gate\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>G1 Plan approved</Default><CHOICES><CHOICE>G0 Start approved</CHOICE><CHOICE>G1 Plan approved</CHOICE><CHOICE>G2 Ready to test</CHOICE><CHOICE>G3 Ready to go live</CHOICE><CHOICE>G4 Project closed</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Owner\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmEvidence",
+                  "label": "Evidence",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmEvidence\" StaticName=\"PmEvidence\" DisplayName=\"Evidence\" Required=\"FALSE\" Description=\"Document name or link\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmStatus",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmStatus\" StaticName=\"PmStatus\" DisplayName=\"Status\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Open</Default><CHOICES><CHOICE>Open</CHOICE><CHOICE>Met</CHOICE><CHOICE>Not applicable</CHOICE></CHOICES></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project Handover",
+              "url": "Lists/ProjectHandover",
+              "slug": "ProjectHandover",
+              "template": 100,
+              "description": "What the service owner must have before the project team leaves.",
+              "titleColumn": "Handover item",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Owner",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Owner\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmDue",
+                  "label": "Due date",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmDue\" StaticName=\"PmDue\" DisplayName=\"Due date\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmEvidence",
+                  "label": "Evidence",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmEvidence\" StaticName=\"PmEvidence\" DisplayName=\"Evidence\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmStatus",
+                  "label": "Status",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmStatus\" StaticName=\"PmStatus\" DisplayName=\"Status\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Open</Default><CHOICES><CHOICE>Open</CHOICE><CHOICE>Ready</CHOICE><CHOICE>Accepted</CHOICE><CHOICE>Not applicable</CHOICE></CHOICES></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project Lessons",
+              "url": "Lists/ProjectLessons",
+              "slug": "ProjectLessons",
+              "template": 100,
+              "description": "Record lessons as they happen, not at the end.",
+              "titleColumn": "Lesson",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmKind",
+                  "label": "Type",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmKind\" StaticName=\"PmKind\" DisplayName=\"Type\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><Default>Do differently</Default><CHOICES><CHOICE>Went well</CHOICE><CHOICE>Do differently</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmCause",
+                  "label": "What happened",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmCause\" StaticName=\"PmCause\" DisplayName=\"What happened\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "PmAdvice",
+                  "label": "Advice for the next project",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmAdvice\" StaticName=\"PmAdvice\" DisplayName=\"Advice for the next project\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "PmOwner",
+                  "label": "Raised by",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"PmOwner\" StaticName=\"PmOwner\" DisplayName=\"Raised by\" Required=\"FALSE\" MaxLength=\"255\"></Field>"
+                }
+              ]
+            },
+            {
+              "title": "Project Weekly Reports",
+              "url": "Lists/ProjectWeeklyReports",
+              "slug": "ProjectWeeklyReports",
+              "template": 100,
+              "description": "A new report is drafted from the registers. Check it, correct it, save it.",
+              "titleColumn": "Report",
+              "lookup": "",
+              "columns": [
+                {
+                  "name": "ProjectID",
+                  "label": "Project ID",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectID\" StaticName=\"ProjectID\" DisplayName=\"Project ID\" Required=\"TRUE\" Description=\"The project code, the same as Workstream code in PMO Workstreams. e.g. PRJ-2027-001.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "ProjectRef",
+                  "label": "Project reference",
+                  "indexed": true,
+                  "options": 24,
+                  "xml": "<Field Type=\"Text\" Name=\"ProjectRef\" StaticName=\"ProjectRef\" DisplayName=\"Project reference\" Required=\"FALSE\" Description=\"Project ID and item reference, e.g. PRJ-2027-001 T-004. Written by the build; stops a repeat run adding the row twice.\" MaxLength=\"255\"></Field>"
+                },
+                {
+                  "name": "PmDate",
+                  "label": "Report date",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"DateTime\" Name=\"PmDate\" StaticName=\"PmDate\" DisplayName=\"Report date\" Required=\"FALSE\" Format=\"DateOnly\" />"
+                },
+                {
+                  "name": "PmRag",
+                  "label": "Overall RAG",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Choice\" Name=\"PmRag\" StaticName=\"PmRag\" DisplayName=\"Overall RAG\" Required=\"FALSE\" Format=\"Dropdown\" FillInChoice=\"FALSE\"><CHOICES><CHOICE>Red</CHOICE><CHOICE>Amber</CHOICE><CHOICE>Green</CHOICE></CHOICES></Field>"
+                },
+                {
+                  "name": "PmTitle",
+                  "label": "Summary",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmTitle\" StaticName=\"PmTitle\" DisplayName=\"Summary\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "PmDone",
+                  "label": "Done this week",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmDone\" StaticName=\"PmDone\" DisplayName=\"Done this week\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "PmNext",
+                  "label": "Next two weeks",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmNext\" StaticName=\"PmNext\" DisplayName=\"Next two weeks\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                },
+                {
+                  "name": "PmNeeds",
+                  "label": "Help or decisions needed",
+                  "indexed": false,
+                  "options": 24,
+                  "xml": "<Field Type=\"Note\" Name=\"PmNeeds\" StaticName=\"PmNeeds\" DisplayName=\"Help or decisions needed\" Required=\"FALSE\" NumLines=\"6\" RichText=\"FALSE\" />"
+                }
+              ]
+            }
+          ],
+          "runAfter": {}
+        },
+        "Document_types": {
+          "type": "Compose",
+          "inputs": [
+            "Project Initiation Document (PID)",
+            "Business Case",
+            "Approved Baseline Charter",
+            "Stage Gate Submission",
+            "Closure Report",
+            "BAU Handover",
+            "Other"
+          ],
+          "runAfter": {
+            "Lists_to_have": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Sign_off_rules": {
+          "type": "Compose",
+          "inputs": [
+            {
+              "type": "Project Initiation Document (PID)",
+              "order": 1,
+              "role": "Service owner"
+            },
+            {
+              "type": "Project Initiation Document (PID)",
+              "order": 2,
+              "role": "PMO"
+            },
+            {
+              "type": "Project Initiation Document (PID)",
+              "order": 3,
+              "role": "Sponsor"
+            },
+            {
+              "type": "Business Case",
+              "order": 1,
+              "role": "Service owner"
+            },
+            {
+              "type": "Business Case",
+              "order": 2,
+              "role": "PMO"
+            },
+            {
+              "type": "Business Case",
+              "order": 3,
+              "role": "Sponsor"
+            },
+            {
+              "type": "Approved Baseline Charter",
+              "order": 1,
+              "role": "Service owner"
+            },
+            {
+              "type": "Approved Baseline Charter",
+              "order": 2,
+              "role": "PMO"
+            },
+            {
+              "type": "Approved Baseline Charter",
+              "order": 3,
+              "role": "Sponsor"
+            },
+            {
+              "type": "Stage Gate Submission",
+              "order": 1,
+              "role": "PMO"
+            },
+            {
+              "type": "Stage Gate Submission",
+              "order": 2,
+              "role": "Sponsor"
+            },
+            {
+              "type": "BAU Handover",
+              "order": 1,
+              "role": "Service owner"
+            },
+            {
+              "type": "BAU Handover",
+              "order": 2,
+              "role": "IT Operations"
+            },
+            {
+              "type": "Closure Report",
+              "order": 1,
+              "role": "Service owner"
+            },
+            {
+              "type": "Closure Report",
+              "order": 2,
+              "role": "PMO"
+            },
+            {
+              "type": "Closure Report",
+              "order": 3,
+              "role": "Sponsor"
+            },
+            {
+              "type": "Other",
+              "order": 1,
+              "role": "Project manager"
+            }
+          ],
+          "runAfter": {
+            "Document_types": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Site_lists": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ProjectsSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists?$select=Id,Title,RootFolder/ServerRelativeUrl&$expand=RootFolder&$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {
+            "Sign_off_rules": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Each_list": {
+          "type": "Foreach",
+          "description": "One at a time and in this order, because other lists look up PMO Workstreams.",
+          "foreach": "@outputs('Lists_to_have')",
+          "actions": {
+            "By_title": {
+              "type": "Query",
+              "inputs": {
+                "from": "@body('Site_lists')?['value']",
+                "where": "@equals(item()?['Title'], items('Each_list')?['title'])"
+              },
+              "runAfter": {}
+            },
+            "By_address": {
+              "type": "Query",
+              "inputs": {
+                "from": "@body('Site_lists')?['value']",
+                "where": "@equals(toLower(item()?['RootFolder']?['ServerRelativeUrl']), toLower(concat(uriPath(parameters('ProjectsSiteUrl')), '/', items('Each_list')?['url'])))"
+              },
+              "runAfter": {
+                "By_title": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "State": {
+              "type": "Compose",
+              "description": "Half made: an earlier run stopped before giving the list its proper name. Clash: another list already has this address.",
+              "inputs": "@{if(greater(length(body('By_title')), 0), 'exists', if(equals(length(body('By_address')), 0), 'new', if(equals(first(body('By_address'))?['Title'], items('Each_list')?['slug']), 'half made', 'clash')))}",
+              "runAfter": {
+                "By_address": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_new_list": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@equals(triggerBody()?['text'], 'Create what is missing')",
+                      true
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@outputs('State')",
+                      "new"
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Create_list": {
+                  "type": "OpenApiConnection",
+                  "description": "Created under its short name, which becomes the web address, then given its full name.",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ProjectsSiteUrl')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/lists",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata"
+                      },
+                      "parameters/body": {
+                        "Title": "@items('Each_list')?['slug']",
+                        "BaseTemplate": "@items('Each_list')?['template']",
+                        "Description": "@items('Each_list')?['description']"
+                      }
+                    },
+                    "retryPolicy": {
+                      "type": "none"
+                    }
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "State": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_id": {
+              "type": "Compose",
+              "inputs": "@{if(equals(outputs('State'), 'clash'), '', coalesce(body('Create_list')?['Id'], first(body('By_title'))?['Id'], first(body('By_address'))?['Id'], ''))}",
+              "runAfter": {
+                "Condition_new_list": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Condition_name_list": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@equals(triggerBody()?['text'], 'Create what is missing')",
+                      true
+                    ]
+                  },
+                  {
+                    "not": {
+                      "equals": [
+                        "@outputs('List_id')",
+                        ""
+                      ]
+                    }
+                  },
+                  {
+                    "not": {
+                      "equals": [
+                        "@outputs('State')",
+                        "exists"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "actions": {
+                "Name_list": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ProjectsSiteUrl')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/lists(guid'@{outputs('List_id')}')",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata",
+                        "X-HTTP-Method": "MERGE",
+                        "IF-MATCH": "*"
+                      },
+                      "parameters/body": {
+                        "Title": "@items('Each_list')?['title']",
+                        "EnableVersioning": true
+                      }
+                    }
+                  },
+                  "runAfter": {}
+                },
+                "Condition_title_column": {
+                  "type": "If",
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@items('Each_list')?['titleColumn']",
+                        ""
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "Name_title_column": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/lists(guid'@{outputs('List_id')}')/fields/getbyinternalnameortitle('Title')",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata",
+                            "X-HTTP-Method": "MERGE",
+                            "IF-MATCH": "*"
+                          },
+                          "parameters/body": {
+                            "Title": "@items('Each_list')?['titleColumn']"
+                          }
+                        }
+                      },
+                      "runAfter": {}
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Name_list": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Note_name_failed": {
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "Problems",
+                    "value": "@{concat(items('Each_list')?['title'], ': made, but its name could not be set')}"
+                  },
+                  "runAfter": {
+                    "Name_list": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "List_id": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_read_columns": {
+              "type": "If",
+              "expression": {
+                "not": {
+                  "equals": [
+                    "@outputs('List_id')",
+                    ""
+                  ]
+                }
+              },
+              "actions": {
+                "Existing_columns": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ProjectsSiteUrl')",
+                      "parameters/method": "GET",
+                      "parameters/uri": "_api/web/lists(guid'@{outputs('List_id')}')/fields?$select=InternalName&$top=1000",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata"
+                      }
+                    }
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Condition_name_list": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Note_columns_unread": {
+              "type": "AppendToArrayVariable",
+              "inputs": {
+                "name": "Problems",
+                "value": "@{concat(items('Each_list')?['title'], ': its columns could not be read, so none were added')}"
+              },
+              "runAfter": {
+                "Condition_read_columns": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Existing_names": {
+              "type": "Select",
+              "inputs": {
+                "from": "@coalesce(body('Existing_columns')?['value'], json('[]'))",
+                "select": "@item()?['InternalName']"
+              },
+              "runAfter": {
+                "Condition_read_columns": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Columns_to_add": {
+              "type": "Query",
+              "inputs": {
+                "from": "@items('Each_list')?['columns']",
+                "where": "@not(contains(body('Existing_names'), item()?['name']))"
+              },
+              "runAfter": {
+                "Existing_names": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Labels_to_add": {
+              "type": "Select",
+              "inputs": {
+                "from": "@body('Columns_to_add')",
+                "select": "@item()?['label']"
+              },
+              "runAfter": {
+                "Columns_to_add": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_report": {
+              "type": "If",
+              "expression": {
+                "or": [
+                  {
+                    "equals": [
+                      "@outputs('State')",
+                      "clash"
+                    ]
+                  },
+                  {
+                    "greater": [
+                      "@length(body('Columns_to_add'))",
+                      0
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Report_list": {
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "Report",
+                    "value": "@{if(equals(outputs('State'), 'clash'), concat(items('Each_list')?['title'], ': NOT created, because the list ', first(body('By_address'))?['Title'], ' already has its address'), if(equals(outputs('State'), 'exists'), concat(items('Each_list')?['title'], ': already there. Columns to add: ', join(body('Labels_to_add'), ', ')), concat(items('Each_list')?['title'], ': new, with ', string(length(items('Each_list')?['columns'])), ' columns')))}"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Labels_to_add": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_clash": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@outputs('State')",
+                  "clash"
+                ]
+              },
+              "actions": {
+                "Note_clash": {
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "Problems",
+                    "value": "@{concat(items('Each_list')?['title'], ': rename or move the list ', first(body('By_address'))?['Title'], ', then run this again')}"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Condition_report": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_not_made": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@equals(triggerBody()?['text'], 'Create what is missing')",
+                      true
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@outputs('List_id')",
+                      ""
+                    ]
+                  },
+                  {
+                    "not": {
+                      "equals": [
+                        "@outputs('State')",
+                        "clash"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "actions": {
+                "Note_not_made": {
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "Problems",
+                    "value": "@{concat(items('Each_list')?['title'], ': could not be created')}"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Condition_clash": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_add_columns": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@equals(triggerBody()?['text'], 'Create what is missing')",
+                      true
+                    ]
+                  },
+                  {
+                    "not": {
+                      "equals": [
+                        "@outputs('List_id')",
+                        ""
+                      ]
+                    }
+                  },
+                  {
+                    "greater": [
+                      "@length(body('Columns_to_add'))",
+                      0
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Condition_lookup": {
+                  "type": "If",
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@items('Each_list')?['lookup']",
+                        ""
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "Lookup_list": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "GET",
+                          "parameters/uri": "_api/web/lists/GetByTitle('@{items('Each_list')?['lookup']}')?$select=Id",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          }
+                        }
+                      },
+                      "runAfter": {}
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {}
+                },
+                "Each_column": {
+                  "type": "Foreach",
+                  "foreach": "@body('Columns_to_add')",
+                  "actions": {
+                    "Add_column": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/lists(guid'@{outputs('List_id')}')/fields/createfieldasxml",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=verbose",
+                            "Content-Type": "application/json;odata=verbose"
+                          },
+                          "parameters/body": {
+                            "parameters": {
+                              "__metadata": {
+                                "type": "SP.XmlSchemaFieldCreationInformation"
+                              },
+                              "SchemaXml": "@replace(items('Each_column')?['xml'], '#LOOKUP#', coalesce(body('Lookup_list')?['Id'], ''))",
+                              "Options": "@items('Each_column')?['options']"
+                            }
+                          }
+                        },
+                        "retryPolicy": {
+                          "type": "none"
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Condition_index": {
+                      "type": "If",
+                      "expression": {
+                        "equals": [
+                          "@items('Each_column')?['indexed']",
+                          true
+                        ]
+                      },
+                      "actions": {
+                        "Index_column": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "HttpRequest",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('ProjectsSiteUrl')",
+                              "parameters/method": "POST",
+                              "parameters/uri": "_api/web/lists(guid'@{outputs('List_id')}')/fields/getbyinternalnameortitle('@{items('Each_column')?['name']}')",
+                              "parameters/headers": {
+                                "Accept": "application/json;odata=nometadata",
+                                "Content-Type": "application/json;odata=nometadata",
+                                "X-HTTP-Method": "MERGE",
+                                "IF-MATCH": "*"
+                              },
+                              "parameters/body": {
+                                "Indexed": true
+                              }
+                            }
+                          },
+                          "runAfter": {}
+                        },
+                        "Note_index_failed": {
+                          "type": "AppendToArrayVariable",
+                          "inputs": {
+                            "name": "Problems",
+                            "value": "@{concat(items('Each_list')?['title'], ': ', items('Each_column')?['label'], ' has no index. Add it in List settings > Indexed columns')}"
+                          },
+                          "runAfter": {
+                            "Index_column": [
+                              "Failed",
+                              "TimedOut"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "runAfter": {
+                        "Add_column": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Note_column_failed": {
+                      "type": "AppendToArrayVariable",
+                      "inputs": {
+                        "name": "Problems",
+                        "value": "@{concat(items('Each_list')?['title'], ': column ', items('Each_column')?['label'], ' could not be added')}"
+                      },
+                      "runAfter": {
+                        "Add_column": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Condition_lookup": [
+                      "Succeeded",
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Condition_not_made": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Site_lists": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 1
+            }
+          }
+        },
+        "Type_column": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ProjectsSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('Portfolio Document Repository')/fields/getbyinternalnameortitle('DocumentType')?$select=Choices",
+              "parameters/headers": {
+                "Accept": "application/json;odata=verbose",
+                "Content-Type": "application/json;odata=verbose"
+              }
+            }
+          },
+          "runAfter": {
+            "Each_list": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        },
+        "Types_missing": {
+          "type": "Query",
+          "inputs": {
+            "from": "@outputs('Document_types')",
+            "where": "@not(contains(coalesce(body('Type_column')?['d']?['Choices']?['results'], outputs('Document_types')), item()))"
+          },
+          "runAfter": {
+            "Type_column": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Condition_types_missing": {
+          "type": "If",
+          "expression": {
+            "greater": [
+              "@length(body('Types_missing'))",
+              0
+            ]
+          },
+          "actions": {
+            "Report_types": {
+              "type": "AppendToArrayVariable",
+              "inputs": {
+                "name": "Report",
+                "value": "@{concat('Portfolio Document Repository: Document type needs the choices ', join(body('Types_missing'), ' and '), if(equals(triggerBody()?['boolean'], true), '', '. LEFT ALONE, because you did not agree to change this column. Sign-off for these types will not work until they are added'))}"
+              },
+              "runAfter": {}
+            },
+            "Condition_add_types": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@equals(triggerBody()?['text'], 'Create what is missing')",
+                      true
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@triggerBody()?['boolean']",
+                      true
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Add_types": {
+                  "type": "OpenApiConnection",
+                  "description": "Adds to the end of the list of choices. Keeps every choice that is there.",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('ProjectsSiteUrl')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/lists/GetByTitle('Portfolio Document Repository')/fields/getbyinternalnameortitle('DocumentType')",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=verbose",
+                        "Content-Type": "application/json;odata=verbose",
+                        "X-HTTP-Method": "MERGE",
+                        "IF-MATCH": "*"
+                      },
+                      "parameters/body": {
+                        "__metadata": {
+                          "type": "SP.FieldChoice"
+                        },
+                        "Choices": {
+                          "__metadata": {
+                            "type": "Collection(Edm.String)"
+                          },
+                          "results": "@union(body('Type_column')?['d']?['Choices']?['results'], body('Types_missing'))"
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {}
+                },
+                "Note_types_failed": {
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "Problems",
+                    "value": "Portfolio Document Repository: the new document types could not be added"
+                  },
+                  "runAfter": {
+                    "Add_types": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Report_types": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Types_missing": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Rules_now": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ProjectsSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Rules')/items?$select=DocumentType&$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {
+            "Condition_types_missing": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Types_with_rules": {
+          "type": "Select",
+          "inputs": {
+            "from": "@coalesce(body('Rules_now')?['value'], json('[]'))",
+            "select": "@item()?['DocumentType']"
+          },
+          "runAfter": {
+            "Rules_now": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Rules_to_add": {
+          "type": "Query",
+          "inputs": {
+            "from": "@outputs('Sign_off_rules')",
+            "where": "@not(contains(body('Types_with_rules'), item()?['type']))"
+          },
+          "runAfter": {
+            "Types_with_rules": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Condition_rules": {
+          "type": "If",
+          "description": "A document type that already has a rule keeps the PMO's own rules.",
+          "expression": {
+            "greater": [
+              "@length(body('Rules_to_add'))",
+              0
+            ]
+          },
+          "actions": {
+            "Report_rules": {
+              "type": "AppendToArrayVariable",
+              "inputs": {
+                "name": "Report",
+                "value": "@{concat('Document Sign-off Rules: ', string(length(body('Rules_to_add'))), ' rows. PMO is ', triggerBody()?['email'], ', IT Operations is ', triggerBody()?['email_1'])}"
+              },
+              "runAfter": {}
+            },
+            "Condition_add_rules": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@equals(triggerBody()?['text'], 'Create what is missing')",
+                      true
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@actions('Rules_now')?['status']",
+                      "Succeeded"
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Each_rule": {
+                  "type": "Foreach",
+                  "foreach": "@body('Rules_to_add')",
+                  "actions": {
+                    "Add_rule": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "HttpRequest",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('ProjectsSiteUrl')",
+                          "parameters/method": "POST",
+                          "parameters/uri": "_api/web/lists/GetByTitle('Document Sign-off Rules')/items",
+                          "parameters/headers": {
+                            "Accept": "application/json;odata=nometadata",
+                            "Content-Type": "application/json;odata=nometadata"
+                          },
+                          "parameters/body": {
+                            "Title": "@{concat(items('Each_rule')?['type'], ' ', string(items('Each_rule')?['order']), ' ', items('Each_rule')?['role'])}",
+                            "DocumentType": "@items('Each_rule')?['type']",
+                            "StepOrder": "@items('Each_rule')?['order']",
+                            "SignatoryRole": "@items('Each_rule')?['role']",
+                            "ApproverEmails": "@{if(equals(items('Each_rule')?['role'], 'PMO'), triggerBody()?['email'], if(equals(items('Each_rule')?['role'], 'IT Operations'), triggerBody()?['email_1'], ''))}",
+                            "Active": true
+                          }
+                        },
+                        "retryPolicy": {
+                          "type": "none"
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Note_rule_failed": {
+                      "type": "AppendToArrayVariable",
+                      "inputs": {
+                        "name": "Problems",
+                        "value": "@{concat('Document Sign-off Rules: ', items('Each_rule')?['type'], ', ', items('Each_rule')?['role'], ' could not be added')}"
+                      },
+                      "runAfter": {
+                        "Add_rule": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      }
+                    }
+                  },
+                  "runAfter": {},
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Report_rules": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Rules_to_add": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Condition_rules_unread": {
+          "type": "If",
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@equals(triggerBody()?['text'], 'Create what is missing')",
+                  true
+                ]
+              },
+              {
+                "not": {
+                  "equals": [
+                    "@actions('Rules_now')?['status']",
+                    "Succeeded"
+                  ]
+                }
+              }
+            ]
+          },
+          "actions": {
+            "Note_rules_unread": {
+              "type": "AppendToArrayVariable",
+              "inputs": {
+                "name": "Problems",
+                "value": "Document Sign-off Rules: could not be read, so no rows were added"
+              },
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Condition_rules": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Lists_now": {
+          "type": "OpenApiConnection",
+          "description": "Success is judged on what is on the site now.",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('ProjectsSiteUrl')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists?$select=Title&$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            }
+          },
+          "runAfter": {
+            "Condition_rules_unread": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Titles_now": {
+          "type": "Select",
+          "inputs": {
+            "from": "@coalesce(body('Lists_now')?['value'], json('[]'))",
+            "select": "@item()?['Title']"
+          },
+          "runAfter": {
+            "Lists_now": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Lists_still_missing": {
+          "type": "Query",
+          "inputs": {
+            "from": "@outputs('Lists_to_have')",
+            "where": "@not(contains(body('Titles_now'), item()?['title']))"
+          },
+          "runAfter": {
+            "Titles_now": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Names_still_missing": {
+          "type": "Select",
+          "inputs": {
+            "from": "@body('Lists_still_missing')",
+            "select": "@item()?['title']"
+          },
+          "runAfter": {
+            "Lists_still_missing": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Condition_still_missing": {
+          "type": "If",
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@equals(triggerBody()?['text'], 'Create what is missing')",
+                  true
+                ]
+              },
+              {
+                "greater": [
+                  "@length(body('Names_still_missing'))",
+                  0
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "Note_still_missing": {
+              "type": "AppendToArrayVariable",
+              "inputs": {
+                "name": "Problems",
+                "value": "@{concat('Still not on the site: ', join(body('Names_still_missing'), ', '))}"
+              },
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Names_still_missing": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Condition_plan_or_result": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@equals(triggerBody()?['text'], 'Create what is missing')",
+              true
+            ]
+          },
+          "actions": {
+            "Email_result": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@{triggerOutputs()?['headers']?['x-ms-user-email']}",
+                  "emailMessage/Subject": "@{if(empty(variables('Problems')), 'Project lists: ready', 'Project lists: finished with problems')}",
+                  "emailMessage/Body": "<p>Site: <a href=\"@{parameters('ProjectsSiteUrl')}/_layouts/15/viewlsts.aspx\">@{parameters('ProjectsSiteUrl')}</a></p><h3>Problems to fix</h3>@{if(empty(variables('Problems')), '<p>Nothing.</p>', concat('<ul><li>', join(variables('Problems'), '</li><li>'), '</li></ul>'))}<h3>What this run created or added, apart from any problems above</h3>@{if(empty(variables('Report')), '<p>Nothing.</p>', concat('<ul><li>', join(variables('Report'), '</li><li>'), '</li></ul>'))}<p>If there were problems, fix them and run the flow again. It only adds what is still missing.</p>",
+                  "emailMessage/Importance": "Normal"
+                }
+              },
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {
+              "Email_plan": {
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_office365",
+                    "operationId": "SendEmailV2",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                  },
+                  "parameters": {
+                    "emailMessage/To": "@{triggerOutputs()?['headers']?['x-ms-user-email']}",
+                    "emailMessage/Subject": "Project lists: plan, nothing changed yet",
+                    "emailMessage/Body": "<p>Site: <a href=\"@{parameters('ProjectsSiteUrl')}/_layouts/15/viewlsts.aspx\">@{parameters('ProjectsSiteUrl')}</a></p><p><b>Nothing has been changed.</b></p><h3>What would be created or added</h3>@{if(empty(variables('Report')), '<p>Nothing.</p>', concat('<ul><li>', join(variables('Report'), '</li><li>'), '</li></ul>'))}<h3>Problems to fix first</h3>@{if(empty(variables('Problems')), '<p>Nothing.</p>', concat('<ul><li>', join(variables('Problems'), '</li><li>'), '</li></ul>'))}<p>If this is right, run the flow again and choose <b>Create what is missing</b>. It never deletes anything.</p>",
+                    "emailMessage/Importance": "Normal"
+                  }
+                },
+                "runAfter": {}
+              }
+            }
+          },
+          "runAfter": {
+            "Condition_still_missing": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Initialize_Problems": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Catch_run_failed": {
+      "type": "Scope",
+      "description": "Any error in Scope_Main that no step handled.",
+      "actions": {
+        "Email_run_failed": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SendEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "emailMessage/To": "@{triggerOutputs()?['headers']?['x-ms-user-email']}",
+              "emailMessage/Subject": "Project lists: the set-up stopped",
+              "emailMessage/Body": "<p>The flow stopped with an error it did not handle, so some lists may be missing.</p><p>Run: <a href=\"@{concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'], '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])}\">@{workflow()?['run']?['name']}</a></p><p>Check that ProjectsSiteUrl is right and that the flow's SharePoint connection belongs to a Site Owner. Then run it again: it only adds what is missing.</p>",
+              "emailMessage/Importance": "Normal"
+            }
+          },
+          "runAfter": {}
+        }
+      },
+      "runAfter": {
+        "Scope_Main": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  }
+}

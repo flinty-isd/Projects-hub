@@ -45,6 +45,9 @@ the lists on the projects site". Claude:
 Capabilities > Skills*. Claude can't reach SharePoint from there, so it plans and gives you the
 commands to run yourself.
 
+The `pmo` and `project` sets can also be created without PowerShell, with flow PC0 in
+[ProjectControlCentre](../ProjectControlCentre/DEPLOY-AND-TEST.md).
+
 **Without Claude**, run the script directly:
 
 ```powershell

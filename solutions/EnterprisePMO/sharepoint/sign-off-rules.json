@@ -1,0 +1,36 @@
+{
+  "$comment": "Who signs each type of document, in order. Read by provisioning/Add-SignOffRules.ps1 and by ProjectControlCentre/tools/build_setup_flow.py (flow PC0). PMO and IT Operations get the addresses given when they run; the other roles come from the project.",
+  "rules": {
+    "Project Initiation Document (PID)": [
+      "Service owner",
+      "PMO",
+      "Sponsor"
+    ],
+    "Business Case": [
+      "Service owner",
+      "PMO",
+      "Sponsor"
+    ],
+    "Approved Baseline Charter": [
+      "Service owner",
+      "PMO",
+      "Sponsor"
+    ],
+    "Stage Gate Submission": [
+      "PMO",
+      "Sponsor"
+    ],
+    "BAU Handover": [
+      "Service owner",
+      "IT Operations"
+    ],
+    "Closure Report": [
+      "Service owner",
+      "PMO",
+      "Sponsor"
+    ],
+    "Other": [
+      "Project manager"
+    ]
+  }
+}

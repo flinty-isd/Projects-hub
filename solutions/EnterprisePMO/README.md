@@ -87,7 +87,8 @@ are then asked **one at a time**, in Teams and by email:
 | BAU handover | Service owner, IT Operations |
 | Other | Project manager |
 
-`provisioning/Add-SignOffRules.ps1` adds these rows. The PMO changes them in *Document Sign-off Rules*;
+Flow PC0 (in [ProjectControlCentre](../ProjectControlCentre/DEPLOY-AND-TEST.md)) or
+`provisioning/Add-SignOffRules.ps1` adds these rows from `sharepoint/sign-off-rules.json`. The PMO changes them in *Document Sign-off Rules*;
 a change applies to the next sign-off. The project manager, service owner and sponsor come from the
 project's row in *PMO Workstreams*.
 

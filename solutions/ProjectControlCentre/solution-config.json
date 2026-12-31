@@ -2,8 +2,8 @@
   "$comment": "Settings for SharePointGovernance/tools/build_solution.py --root solutions/ProjectControlCentre. Bump 'version' for every release you import.",
   "uniqueName": "ProjectSetUp",
   "displayName": "HPUK Project Set-up",
-  "description": "Sets up an approved project on the projects site: lists rows, documents and a page, from one build file.",
-  "version": "1.0.0.0",
+  "description": "Creates the project lists once (PC0), then sets up each approved project on the projects site from one build file: list rows, documents and a page (PC1).",
+  "version": "1.1.0.0",
   "kitInclude": [
     "README.md",
     "DEPLOY-AND-TEST.md",
